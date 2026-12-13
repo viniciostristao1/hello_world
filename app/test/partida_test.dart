@@ -188,7 +188,8 @@ void main() {
     Partida jogo({int rivais = 3}) {
       final p = nova(adversarios: rivais, semente: 4)
         ..iaAtiva = false
-        ..diplomaciaAtiva = false;
+        ..diplomaciaAtiva = false
+        ..exigeAvioesForcado = 1; // a IA sempre exige mais aviões: resultado determinístico
       p.estado[bra].tropas = 90; // o jogador é o mais forte
       return p;
     }
@@ -379,6 +380,161 @@ void main() {
       expect(Partida.deJson(mundo, {...j, 'v': 99}), isNull);
       expect(Partida.deJson(mundo, {...j, 'estado': []}), isNull);
       expect(Partida.deJson(mundo, {'v': 1}), isNull);
+    });
+  });
+
+  group('diplomacia por nível', () {
+    Partida comNivel(Dificuldade d, {int semente = 3}) => nova(semente: semente, d: d)
+      ..diplomaciaAtiva = true;
+
+    /// Segundo de jogo em que a primeira IA convida o jogador (ou 999 se não convidou em 600 s).
+    double primeiroConvite(Dificuldade d, int semente) {
+      final p = comNivel(d, semente: semente);
+      for (var t = 0.0; t < 600; t += 0.1) {
+        p.avancar(0.1);
+        if (p.pedido != null) return p.tempo;
+      }
+      return 999;
+    }
+
+    test('o nível manda: no fácil convida mais cedo e aceita mais; no difícil exige mais aviões', () {
+      const f = Dificuldade.facil, n = Dificuldade.normal, d = Dificuldade.dificil;
+      expect([f.pedidoDesde, n.pedidoDesde, d.pedidoDesde], [8, 25, 60]);
+      expect(f.pedidoDesde < n.pedidoDesde && n.pedidoDesde < d.pedidoDesde, isTrue);
+      expect(f.chancePedido > n.chancePedido && n.chancePedido > d.chancePedido, isTrue);
+      expect(f.exigeAvioes < n.exigeAvioes && n.exigeAvioes < d.exigeAvioes, isTrue);
+      expect(d.exigeAvioes, 0.8, reason: 'pedido do dono: no difícil, 80% das vezes ele só aceita com mais aviões');
+    });
+
+    test('no fácil as IAs convidam o jogador antes do que no difícil (e nunca antes do mínimo do nível)', () {
+      var somaFacil = 0.0, somaDificil = 0.0;
+      for (var semente = 1; semente <= 6; semente++) {
+        final tf = primeiroConvite(Dificuldade.facil, semente);
+        final td = primeiroConvite(Dificuldade.dificil, semente);
+        expect(tf, greaterThanOrEqualTo(Dificuldade.facil.pedidoDesde), reason: 'seed $semente');
+        expect(td, greaterThanOrEqualTo(Dificuldade.dificil.pedidoDesde), reason: 'seed $semente');
+        somaFacil += tf;
+        somaDificil += td;
+      }
+      expect(somaFacil / 6, lessThan(somaDificil / 6), reason: 'média do 1º convite: fácil ${somaFacil / 6}, difícil ${somaDificil / 6}');
+    });
+
+    /// Taxa de recusa de uma IA a um proponente mais fraco, medida em muitas propostas.
+    double taxaDeRecusa(Dificuldade d) {
+      final p = nova(adversarios: 2, semente: 8, d: d);
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.estado[i].tropas = 90;
+        if (p.estado[i].dono == 2) p.estado[i].tropas = 5;
+      }
+      var recusas = 0;
+      const n = 600;
+      for (var k = 0; k < n; k++) {
+        if (p.propor(2, 1) == RespostaAlianca.recusou) recusas++;
+        p.declararGuerra(2, 1); // desfaz a aliança, se saiu uma, para tentar de novo
+      }
+      return recusas / n;
+    }
+
+    test('proponente mais fraco: a IA recusa 40% no fácil, 60% no normal e 80% no difícil', () {
+      expect(taxaDeRecusa(Dificuldade.facil), closeTo(0.4, 0.07));
+      expect(taxaDeRecusa(Dificuldade.normal), closeTo(0.6, 0.07));
+      expect(taxaDeRecusa(Dificuldade.dificil), closeTo(0.8, 0.07));
+    });
+
+    test('proponente mais forte: a IA aceita sempre, em qualquer nível', () {
+      for (final d in Dificuldade.values) {
+        final p = nova(adversarios: 2, semente: 8, d: d);
+        for (final i in mundo.jogaveis) {
+          if (p.estado[i].dono == 1) p.estado[i].tropas = 5;
+          if (p.estado[i].dono == 2) p.estado[i].tropas = 90;
+        }
+        for (var k = 0; k < 50; k++) {
+          expect(p.propor(2, 1), RespostaAlianca.aceitou, reason: d.name);
+          p.declararGuerra(2, 1);
+        }
+      }
+    });
+
+    test('depois de recusar, o jogador espera 20 s de jogo para insistir com o mesmo', () {
+      final p = nova()..exigeAvioesForcado = 1;
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.estado[i].tropas = 90;
+      }
+      expect(p.propor(kJogador, 1), RespostaAlianca.recusou);
+      expect(p.esperaPara(1), closeTo(20, 1e-9));
+      expect(p.propor(kJogador, 1), RespostaAlianca.aguarde);
+      expect(p.propor(kJogador, 2), isNot(RespostaAlianca.aguarde), reason: 'a espera é por jogador');
+      for (var t = 0.0; t < 21; t += 0.05) {
+        p.avancar(0.05);
+      }
+      expect(p.esperaPara(1), 0);
+      expect(p.propor(kJogador, 1), RespostaAlianca.recusou, reason: 'pode tentar de novo (e é recusado de novo)');
+    });
+
+    test('a força que convence é a da aliança inteira, não só a do proponente', () {
+      // facção 2 com 70 aviões; o jogador com 50 e a facção 1 com 45
+      Partida montar() {
+        final p = nova(adversarios: 3, semente: 6)..exigeAvioesForcado = 1;
+        for (final i in mundo.jogaveis) {
+          final d = p.estado[i].dono;
+          if (d == kJogador) p.estado[i].tropas = 50;
+          if (d == 1) p.estado[i].tropas = 45;
+          if (d == 2) p.estado[i].tropas = 70;
+        }
+        return p;
+      }
+
+      // sozinho (50), o jogador não convence a facção 2 (70)
+      expect(montar().propor(kJogador, 2), RespostaAlianca.recusou);
+      // aliado à facção 1 (50 + 45 = 95), convence
+      final q = montar();
+      expect(q.propor(kJogador, 1), RespostaAlianca.aceitou, reason: '50 contra 45');
+      expect(q.forcaGrupo(kJogador), greaterThan(q.forca(2)));
+      expect(q.propor(kJogador, 2), RespostaAlianca.aceitou);
+    });
+
+    test('uma dupla de IAs convida o jogador: aceitar forma a aliança de três', () {
+      final p = nova(adversarios: 2, semente: 2)..exigeAvioesForcado = 1;
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.estado[i].tropas = 90;
+      }
+      expect(p.propor(1, 2), RespostaAlianca.aceitou, reason: 'a 1 (forte) leva a 2 para a aliança');
+      p.pedido = PedidoAlianca(1, p.tempo + 25);
+      p.responderPedido(true);
+      expect(p.membrosAlianca(kJogador), {0, 1, 2});
+    });
+
+    test('a IA não convida o jogador em nome de uma aliança em que alguém está em guerra com ele', () {
+      final p = nova(adversarios: 2, semente: 2, d: Dificuldade.facil)..exigeAvioesForcado = 1;
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.estado[i].tropas = 90;
+      }
+      p.propor(1, 2);
+      p.declararGuerra(kJogador, 2);
+      p.diplomaciaAtiva = true;
+      for (var t = 0.0; t < 400; t += 0.1) {
+        p.avancar(0.1);
+        expect(p.pedido, isNull, reason: 'a 2 está em guerra com o jogador (t=${p.tempo})');
+      }
+    });
+  });
+
+  group('aviões bônus', () {
+    test('o bônus vai só para o país inicial do jogador; as IAs começam com 25', () {
+      for (final b in [0, 10, 20, 30, 50]) {
+        final p = Partida.nova(mundo, Config(bonusAvioes: b))..iniciar(bra);
+        expect(p.estado[bra].inteiras, kTropasIniciais + b, reason: 'bônus $b');
+        for (final i in mundo.jogaveis) {
+          if (p.estado[i].dono > kJogador) expect(p.estado[i].inteiras, kTropasIniciais);
+        }
+      }
+    });
+
+    test('o bônus fica na configuração do jogo salvo', () {
+      final p = Partida.nova(mundo, const Config(bonusAvioes: 30))..iniciar(bra);
+      final q = Partida.deJson(mundo, jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>)!;
+      expect(q.config.bonusAvioes, 30);
+      expect(q.estado[bra].inteiras, kTropasIniciais + 30);
     });
   });
 }

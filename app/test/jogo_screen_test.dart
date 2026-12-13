@@ -199,6 +199,7 @@ void main() {
     expect(find.textContaining('aceitou'), findsOneWidget);
 
     s.partida.estado[bra].tropas = 1;
+    s.partida.exigeAvioesForcado = 1; // sem o sorteio do nível: a IA exige mais aviões
     for (final i in s.partida.mundo.jogaveis) {
       if (s.partida.estado[i].dono == 2) s.partida.estado[i].tropas = 90;
     }
@@ -473,5 +474,42 @@ void main() {
     }
     expect(s.camera.escala, parada, reason: 'o zoom automático parou quando o dedo assumiu');
     await g.up();
+  });
+
+  testWidgets('o convite de uma dupla de IAs diz quem convida; o de uma IA sozinha, também', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.pedido = PedidoAlianca(1, s.partida.tempo + 25);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Azuis convidam você para uma aliança'), findsOneWidget);
+
+    s.partida.pedido = null;
+    s.partida.exigeAvioesForcado = 0; // aceitam: o teste é do texto, não do sorteio
+    expect(s.partida.propor(1, 2), RespostaAlianca.aceitou);
+    s.partida.pedido = PedidoAlianca(1, s.partida.tempo + 25);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Azuis e Marrons convidam você para a aliança deles'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('aceitar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.membrosAlianca(kJogador), {0, 1, 2});
+  });
+
+  testWidgets('o painel diz a chance de a IA exigir mais aviões (60% no normal) e a espera depois de recusar', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.exigeAvioesForcado = 1;
+    s.partida.estado[bra].tropas = 1;
+    await tester.tap(find.byKey(const Key('jogadores')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('jogador_1')));
+    await bomba(tester);
+    expect(find.textContaining('60% das vezes'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('aliar')));
+    await bomba(tester);
+    expect(find.textContaining('recusou'), findsOneWidget);
+    expect(find.textContaining('Tente de novo em 20 s'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('jogador_1')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('aliar')));
+    await bomba(tester);
+    expect(find.textContaining('recusou há pouco'), findsOneWidget);
   });
 }

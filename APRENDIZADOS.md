@@ -2,6 +2,14 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-13 — v0.6.0 (diplomacia por nível, convite de dupla, aviões bônus, skill; push liberado)
+- **Causa:** o dono pediu: o convite de aliança pode vir de uma dupla (um dos dois convida um terceiro); níveis: fácil convida antes que difícil, e no difícil "geralmente 80%" a IA só aceita se o jogador tiver mais aviões; uma skill bem detalhada sobre alianças; escolher aviões bônus no início (10, 20, 30, 50); e "pode pushar tudo quando pronto".
+- **Feito:** `Dificuldade` virou enum com `pedidoDesde`, `diploMin/Max`, `chancePedido`, `exigeAvioes`; `propor` usa `forcaGrupo` e sorteia a exigência só quando o proponente é mais fraco; `aguarde` + `esperaPara` (20 s); `_diplomaciaIA` convida em nome da aliança e não convida se alguém da dupla está em guerra com o jogador; cartão do convite diz quem convida; `Config.bonusAvioes` + linha no menu; skill `diplomacia-aliancas`.
+- **Interpretação do "80%":** P(recusa | proponente mais fraco) = `exigeAvioes`; aceita sempre se mais forte. O dono só fixou o difícil; fácil 40% e normal 60% são minhas e estão marcadas para confirmação.
+- **Validação:** 79 testes, 12 novos (níveis em ordem, convite mais cedo no fácil em 6 sementes, taxas de recusa 40/60/80% em 600 propostas, espera de 20 s, força da aliança, dupla convida, ninguém convida com guerra na dupla, bônus 0 a 50, bônus no salvo, textos na tela e no painel, menu).
+- **Tropeços:** teste de aliança por força com empate (`<=` recusa); cartão do convite estourou a linha com o texto novo (agora `Flexible`); `toJson` não gravou o bônus porque o `dart format` havia mudado o recuo e meu `replace` não casou (o teste do salvo pegou); `dart format` espalhou formatação por arquivos sem mudança.
+- **Dívida:** o painel e o cartão só foram vistos em captura headless.
+
 ## 2026-12-13 — v0.5.0 (botão Continentes; commit local, sem push)
 - **Causa:** o dono pediu um botão "continentes" no topo que mostra embaixo 6 botõezinhos com o mapa de cada continente num quadrado; ao tocar, zoom automático no continente.
 - **Feito:** `Continente` (enum), `Mundo.vistas` (de `cv` no JSON), `gerar_mapa.py` com `VISTAS` (caixas lon/lat amostradas na projeção), `ContinentesBar` com miniaturas (`CustomPaint` recortando o mapa na janela), botão no HUD, `irParaContinente` com animação de câmera no ticker.

@@ -14,3 +14,4 @@ Fila de ideias; o que o dono aprovar sobe para o topo do §7 do `AGENTS.md`.
 - **Pontuação/ranking** no painel de jogadores (território, aviões, ordem).
 - **Vários jogos salvos** (hoje é um só) e histórico dos últimos jogos (vitórias, derrotas, tempo, % conquistado).
 - **Continentes com mais vida:** miniaturas coloridas pelos donos atuais, % do continente que você domina em cada botão, zoom também por toque duplo no continente.
+- **Diplomacia:** mostrar no painel a chance estimada de aceitar (com base nos aviões e no nível), e pedir ajuda ao aliado em guerra.

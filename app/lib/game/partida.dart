@@ -23,15 +23,60 @@ const int kMaxAdversarios = 11;
 /// Máximo de jogadores numa mesma aliança.
 const int kMaxAlianca = 3;
 
+/// Nível do jogo. Além do ritmo da IA, o nível manda na diplomacia: no fácil as IAs convidam o
+/// jogador cedo e com frequência e aceitam quase tudo; no difícil convidam tarde e raramente, e
+/// quase sempre exigem que o proponente tenha mais aviões.
 enum Dificuldade {
-  facil(3.6),
-  normal(2.2),
-  dificil(1.3);
+  facil(
+    intervaloIA: 3.6,
+    pedidoDesde: 8,
+    diploMin: 12,
+    diploMax: 25,
+    chancePedido: 0.7,
+    exigeAvioes: 0.4,
+  ),
+  normal(
+    intervaloIA: 2.2,
+    pedidoDesde: 25,
+    diploMin: 25,
+    diploMax: 50,
+    chancePedido: 0.5,
+    exigeAvioes: 0.6,
+  ),
+  dificil(
+    intervaloIA: 1.3,
+    pedidoDesde: 60,
+    diploMin: 40,
+    diploMax: 80,
+    chancePedido: 0.25,
+    exigeAvioes: 0.8,
+  );
 
-  const Dificuldade(this.intervaloIA);
+  const Dificuldade({
+    required this.intervaloIA,
+    required this.pedidoDesde,
+    required this.diploMin,
+    required this.diploMax,
+    required this.chancePedido,
+    required this.exigeAvioes,
+  });
 
-  /// Segundos médios entre duas jogadas de cada IA.
+  /// Segundos médios entre duas jogadas de combate de cada IA.
   final double intervaloIA;
+
+  /// Segundos de jogo antes de uma IA poder convidar o jogador para uma aliança.
+  final double pedidoDesde;
+
+  /// Intervalo (segundos de jogo) entre duas rodadas de diplomacia de cada IA.
+  final double diploMin;
+  final double diploMax;
+
+  /// Chance de uma rodada de diplomacia que sorteou o jogador virar convite a ele.
+  final double chancePedido;
+
+  /// Chance de a IA exigir que o proponente tenha mais aviões que ela para aceitar uma aliança.
+  /// Nas demais (1 menos isto) ela aceita mesmo sendo mais forte que o proponente.
+  final double exigeAvioes;
 }
 
 enum Resultado { andamento, vitoria, derrota }
@@ -39,7 +84,7 @@ enum Resultado { andamento, vitoria, derrota }
 enum Relacao { neutra, aliada, guerra }
 
 /// O que aconteceu quando alguém propôs uma aliança.
-enum RespostaAlianca { aceitou, recusou, cheia, jaAliados, eliminado }
+enum RespostaAlianca { aceitou, recusou, cheia, jaAliados, eliminado, aguarde }
 
 enum TipoAviso { alianca, guerra }
 
@@ -68,12 +113,16 @@ class Config {
     this.adversarios = 3,
     this.dificuldade = Dificuldade.normal,
     this.semente = 1,
+    this.bonusAvioes = 0,
   });
 
   /// De 1 a 11 facções controladas pela IA.
   final int adversarios;
   final Dificuldade dificuldade;
   final int semente;
+
+  /// Aviões a mais no país inicial do jogador (escolha do menu: 10, 20, 30 ou 50).
+  final int bonusAvioes;
 }
 
 class EstadoTerritorio {
@@ -152,6 +201,10 @@ class Partida {
   /// Desliga as jogadas das IAs (testes que precisam de um alvo que ninguém mais ataque).
   bool iaAtiva = true;
 
+  /// Testes: força a chance de a IA exigir mais aviões (1 = sempre exige, 0 = nunca).
+  @visibleForTesting
+  double? exigeAvioesForcado;
+
   /// Desliga só a diplomacia das IAs (aliar-se entre elas e pedir aliança ao jogador).
   bool diplomaciaAtiva = true;
   bool iniciada = false;
@@ -181,6 +234,7 @@ class Partida {
     assert(config.adversarios >= 1 && config.adversarios <= kMaxAdversarios);
     final escolhidos = <int>[inicioJogador];
     _tomar(inicioJogador, kJogador);
+    estado[inicioJogador].tropas += config.bonusAvioes;
     for (var f = 1; f < faccoes; f++) {
       final candidatos = <(double, int)>[];
       for (final i in mundo.jogaveis) {
@@ -198,7 +252,7 @@ class Partida {
       escolhidos.add(i);
       _tomar(i, f);
       _relogioIA[f] = config.dificuldade.intervaloIA * (1 + _rng.nextDouble());
-      _relogioDiplo[f] = 20 + _rng.nextDouble() * 25;
+      _relogioDiplo[f] = _rng.nextDouble() * config.dificuldade.diploMax;
     }
     iniciada = true;
     _recontar();
@@ -270,7 +324,7 @@ class Partida {
       for (var f = 1; f < faccoes; f++) {
         _relogioDiplo[f] -= dt;
         if (_relogioDiplo[f] <= 0) {
-          _relogioDiplo[f] += 25 + _rng.nextDouble() * 25;
+          _relogioDiplo[f] += _proximaDiplomacia();
           _diplomaciaIA(f);
         }
       }
@@ -356,15 +410,42 @@ class Partida {
   bool cabeAlianca(int a, int b) =>
       {...membrosAlianca(a), ...membrosAlianca(b)}.length <= kMaxAlianca;
 
-  /// [de] propõe aliança a [para]. A IA só aceita se [de] tiver mais aviões que ela (e que cada
-  /// membro da aliança dela). Quem aceita sai da guerra com todos os novos aliados.
+  /// Força da aliança inteira de [f] (ele sozinho, se não tem aliança): é ela que convence.
+  double forcaGrupo(int f) =>
+      membrosAlianca(f).fold(0.0, (s, m) => s + forca(m));
+
+  /// Chance de a IA exigir mais aviões do proponente (a do nível, salvo `exigeAvioesForcado`).
+  double get _exigeAvioes =>
+      exigeAvioesForcado ?? config.dificuldade.exigeAvioes;
+
+  /// Segundos de jogo até o jogador poder propor de novo a quem recusou.
+  static const double kEsperaAposRecusa = 20;
+  final Map<int, double> _esperaAte = {};
+
+  /// Segundos que faltam para o jogador poder propor de novo a [f] (0 = já pode).
+  double esperaPara(int f) => math.max(0, (_esperaAte[f] ?? 0) - tempo);
+
+  double _proximaDiplomacia() {
+    final d = config.dificuldade;
+    return d.diploMin + _rng.nextDouble() * (d.diploMax - d.diploMin);
+  }
+
+  /// [de] propõe aliança a [para], em nome da aliança dele (a força que conta é a do grupo).
+  /// Cada membro da aliança de [para] decide: se [de] é mais forte, aceita; se não é, só aceita
+  /// quando não exige mais aviões (chance `1 - exigeAvioes` do nível: 60% no fácil, 40% no normal,
+  /// 20% no difícil). Quem aceita sai da guerra com todos os novos aliados. Quando o jogador é
+  /// recusado, espera [kEsperaAposRecusa] segundos de jogo para insistir com o mesmo.
   RespostaAlianca propor(int de, int para) {
     if (!viva(para)) return RespostaAlianca.eliminado;
     if (aliados(de, para)) return RespostaAlianca.jaAliados;
     if (!cabeAlianca(de, para)) return RespostaAlianca.cheia;
-    final fd = forca(de);
+    if (de == kJogador && esperaPara(para) > 0) return RespostaAlianca.aguarde;
+    final fd = forcaGrupo(de);
     for (final m in membrosAlianca(para)) {
-      if (fd <= forca(m)) return RespostaAlianca.recusou;
+      if (fd <= forca(m) && _rng.nextDouble() < _exigeAvioes) {
+        if (de == kJogador) _esperaAte[para] = tempo + kEsperaAposRecusa;
+        return RespostaAlianca.recusou;
+      }
     }
     _unir(de, para);
     return RespostaAlianca.aceitou;
@@ -421,10 +502,16 @@ class Partida {
     if (cands.isEmpty) return;
     final g = cands[_rng.nextInt(cands.length)];
     if (g == kJogador) {
-      if (pedido == null && tempo > 20 && _rng.nextDouble() < 0.5) {
+      // o convite vale em nome da aliança de [f]: ninguém da dupla pode estar em guerra com o jogador
+      final d = config.dificuldade;
+      final limpo = membrosAlianca(f).every((m) => !emGuerra(m, kJogador));
+      if (pedido == null &&
+          limpo &&
+          tempo >= d.pedidoDesde &&
+          _rng.nextDouble() < d.chancePedido) {
         pedido = PedidoAlianca(f, tempo + 25);
       }
-    } else if (forca(f) > forca(g) && _rng.nextDouble() < 0.5) {
+    } else if (forcaGrupo(f) > forca(g) && _rng.nextDouble() < 0.5) {
       propor(f, g);
     }
   }
@@ -516,6 +603,7 @@ class Partida {
     'adv': config.adversarios,
     'dif': config.dificuldade.name,
     'sem': config.semente,
+    'bon': config.bonusAvioes,
     'tempo': tempo,
     'estado': [
       for (final e in estado) [e.dono, e.tropas, e.mudouEm],
@@ -540,6 +628,7 @@ class Partida {
         adversarios: j['adv'] as int,
         dificuldade: Dificuldade.values.byName(j['dif'] as String),
         semente: j['sem'] as int,
+        bonusAvioes: (j['bon'] as int?) ?? 0,
       );
       final p = Partida.nova(mundo, config);
       final est = j['estado'] as List;

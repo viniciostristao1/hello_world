@@ -23,6 +23,9 @@ class _MenuScreenState extends State<MenuScreen> {
   int _jogadores = 4; // total, contando você (até 12)
   Dificuldade _dificuldade = Dificuldade.normal;
 
+  /// Aviões a mais no país inicial (10, 20, 30 ou 50).
+  int _bonus = 10;
+
   /// Jogo em andamento salvo (botão Retomar); nulo se não há.
   Map<String, dynamic>? _salvo;
 
@@ -88,6 +91,7 @@ class _MenuScreenState extends State<MenuScreen> {
         config: Config(
           adversarios: _jogadores - 1,
           dificuldade: _dificuldade,
+          bonusAvioes: _bonus,
           semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
         ),
       ),
@@ -148,6 +152,8 @@ class _MenuScreenState extends State<MenuScreen> {
                         child: _Painel(
                           jogadores: _jogadores,
                           dificuldade: _dificuldade,
+                          bonus: _bonus,
+                          aoMudarBonus: (b) => setState(() => _bonus = b),
                           nomesNivel: _nomesNivel,
                           aoMudarJogadores: (n) =>
                               setState(() => _jogadores = n),
@@ -249,6 +255,8 @@ class _Painel extends StatelessWidget {
     required this.nomesNivel,
     required this.aoMudarJogadores,
     required this.aoMudarNivel,
+    required this.bonus,
+    required this.aoMudarBonus,
     required this.mundo,
     required this.aoJogar,
     required this.salvo,
@@ -260,6 +268,8 @@ class _Painel extends StatelessWidget {
   final Map<Dificuldade, String> nomesNivel;
   final ValueChanged<int> aoMudarJogadores;
   final ValueChanged<Dificuldade> aoMudarNivel;
+  final int bonus;
+  final ValueChanged<int> aoMudarBonus;
   final Mundo? mundo;
   final ValueChanged<Mundo> aoJogar;
   final Map<String, dynamic>? salvo;
@@ -320,7 +330,23 @@ class _Painel extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+          const _Rotulo('AVIÕES BÔNUS NO SEU PAÍS'),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final b in const [10, 20, 30, 50])
+                _Opcao(
+                  key: Key('bonus_$b'),
+                  texto: '+$b',
+                  marcada: bonus == b,
+                  aoTocar: () => aoMudarBonus(b),
+                  largura: 72,
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
           SizedBox(
             height: 60,
             child: FilledButton.icon(

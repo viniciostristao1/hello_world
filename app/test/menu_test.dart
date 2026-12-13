@@ -41,6 +41,11 @@ void main() {
 
     // (no mesmo teste: o rootBundle guarda em cache o carregamento do mapa, e um 2º teste
     // herdaria um Future de outra zona de tempo falso, que nunca completa)
+    expect(find.byKey(const Key('bonus_10')), findsOneWidget);
+    for (final b in [10, 20, 30, 50]) {
+      expect(find.byKey(Key('bonus_$b')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const Key('bonus_30')));
     await tester.tap(find.byKey(const Key('jogadores_12')));
     await tester.tap(find.byKey(const Key('nivel_dificil')));
     await tester.pump();
@@ -49,6 +54,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
     expect(jogo.config.adversarios, 11, reason: '12 jogadores = você + 11 rivais');
+    expect(jogo.config.bonusAvioes, 30);
     expect(jogo.config.dificuldade, Dificuldade.dificil);
   });
 

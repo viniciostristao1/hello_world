@@ -10,17 +10,24 @@ String nomeDe(int f) => Cores.nomesFaccoes[f];
 
 /// Texto curto de um fato diplomático (sem verbo, para não errar a concordância com "Você").
 String textoDoAviso(Aviso a) => switch (a.tipo) {
-      TipoAviso.alianca => '${nomeDe(a.a)} + ${nomeDe(a.b)}: aliança formada',
-      TipoAviso.guerra => '${nomeDe(a.a)} → guerra contra ${nomeDe(a.b)}',
-    };
+  TipoAviso.alianca => '${nomeDe(a.a)} + ${nomeDe(a.b)}: aliança formada',
+  TipoAviso.guerra => '${nomeDe(a.a)} → guerra contra ${nomeDe(a.b)}',
+};
 
-String textoDaResposta(RespostaAlianca r, int outro) => switch (r) {
-      RespostaAlianca.aceitou => '${nomeDe(outro)} aceitou a aliança!',
-      RespostaAlianca.recusou => '${nomeDe(outro)} recusou: você precisa ter mais aviões que eles.',
-      RespostaAlianca.cheia => 'Uma aliança só pode ter $kMaxAlianca jogadores.',
-      RespostaAlianca.jaAliados => 'Vocês já são aliados.',
-      RespostaAlianca.eliminado => '${nomeDe(outro)} já foi eliminado.',
-    };
+String textoDaResposta(
+  RespostaAlianca r,
+  int outro, {
+  double espera = 0,
+}) => switch (r) {
+  RespostaAlianca.aceitou => '${nomeDe(outro)} aceitou a aliança!',
+  RespostaAlianca.recusou =>
+    '${nomeDe(outro)} recusou: queria um aliado com mais aviões. Tente de novo em ${espera.ceil()} s.',
+  RespostaAlianca.aguarde =>
+    '${nomeDe(outro)} recusou há pouco. Tente de novo em ${espera.ceil()} s.',
+  RespostaAlianca.cheia => 'Uma aliança só pode ter $kMaxAlianca jogadores.',
+  RespostaAlianca.jaAliados => 'Vocês já são aliados.',
+  RespostaAlianca.eliminado => '${nomeDe(outro)} já foi eliminado.',
+};
 
 /// Bolinha na cor da facção com o emblema dela.
 class EmblemaIcone extends StatelessWidget {
@@ -30,8 +37,10 @@ class EmblemaIcone extends StatelessWidget {
   final double tamanho;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(tamanho), painter: _EmblemaIconePainter(faccao));
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(tamanho),
+    painter: _EmblemaIconePainter(faccao),
+  );
 }
 
 class _EmblemaIconePainter extends CustomPainter {
@@ -84,17 +93,27 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
             'Aviões: ${p.forca(f).round()} (você: ${p.forca(kJogador).round()})\n'
             'Territórios: ${p.contagem[f]}\n'
             'Relação: ${_rotulo(rel)}\n\n'
-            'Aliar-se: eles só aceitam se você tiver mais aviões.',
+            'Aliar-se: ${(p.config.dificuldade.exigeAvioes * 100).round()}% das vezes ele só aceita '
+            'se a sua aliança tiver mais aviões que ele.',
           ),
           actions: [
-            TextButton(key: const Key('aliar'), onPressed: () => Navigator.pop(ctx, 'aliar'), child: const Text('Aliar-se')),
+            TextButton(
+              key: const Key('aliar'),
+              onPressed: () => Navigator.pop(ctx, 'aliar'),
+              child: const Text('Aliar-se'),
+            ),
             TextButton(
               key: const Key('guerra'),
               style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
               onPressed: () => Navigator.pop(ctx, 'guerra'),
-              child: Text(rel == Relacao.guerra ? 'Já em guerra' : 'Declarar guerra'),
+              child: Text(
+                rel == Relacao.guerra ? 'Já em guerra' : 'Declarar guerra',
+              ),
             ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Fechar'),
+            ),
           ],
         );
       },
@@ -102,7 +121,8 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     if (escolha == null) return;
     setState(() {
       if (escolha == 'aliar') {
-        _mensagem = textoDaResposta(p.propor(kJogador, f), f);
+        final r = p.propor(kJogador, f);
+        _mensagem = textoDaResposta(r, f, espera: p.esperaPara(f));
       } else {
         p.declararGuerra(kJogador, f);
         _mensagem = 'Guerra declarada a ${nomeDe(f)}.';
@@ -111,10 +131,10 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
   }
 
   static String _rotulo(Relacao r) => switch (r) {
-        Relacao.aliada => 'Aliado',
-        Relacao.guerra => 'Em guerra',
-        Relacao.neutra => 'Neutro',
-      };
+    Relacao.aliada => 'Aliado',
+    Relacao.guerra => 'Em guerra',
+    Relacao.neutra => 'Neutro',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -125,38 +145,59 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560, maxHeight: 340),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
-            child: Row(children: [
-              const Expanded(child: Text('Jogadores', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
-              IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                minha.length > 1
-                    ? 'Sua aliança: ${minha.map(nomeDe).join(', ')}'
-                    : 'Você não tem aliança (máximo $kMaxAlianca jogadores). Para vencer é preciso eliminar todos os rivais, aliados inclusive.',
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Jogadores',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
               ),
             ),
-          ),
-          if (_mensagem != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-              child: Text(_mensagem!, key: const Key('mensagem'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  minha.length > 1
+                      ? 'Sua aliança: ${minha.map(nomeDe).join(', ')}'
+                      : 'Você não tem aliança (máximo $kMaxAlianca jogadores). Para vencer é preciso eliminar todos os rivais, aliados inclusive.',
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ),
             ),
-          Flexible(
-            child: ListView(shrinkWrap: true, children: [
-              for (final f in rivais) _linha(f),
-            ]),
-          ),
-          const SizedBox(height: 8),
-        ]),
+            if (_mensagem != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                child: Text(
+                  _mensagem!,
+                  key: const Key('mensagem'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [for (final f in rivais) _linha(f)],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
   }
@@ -177,9 +218,19 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
       dense: true,
       visualDensity: VisualDensity.compact,
       leading: EmblemaIcone(f, tamanho: 30),
-      title: Text(nomeDe(f), style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: Text(viva ? '${p.contagem[f]} territórios · ${p.forca(f).round()} aviões' : 'Eliminado'),
-      trailing: Text(viva ? _rotulo(rel) : '—', style: TextStyle(fontWeight: FontWeight.w800, color: cor)),
+      title: Text(
+        nomeDe(f),
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text(
+        viva
+            ? '${p.contagem[f]} territórios · ${p.forca(f).round()} aviões'
+            : 'Eliminado',
+      ),
+      trailing: Text(
+        viva ? _rotulo(rel) : '—',
+        style: TextStyle(fontWeight: FontWeight.w800, color: cor),
+      ),
       onTap: viva ? () => _acoes(f) : null,
     );
   }

@@ -13,11 +13,15 @@ class Camera {
 
   /// Enquadra o mapa inteiro na tela e centraliza. Os limites de zoom nascem daqui.
   void ajustar(Size tela, Size mundo) {
-    final e = math.min(tela.width / mundo.width, tela.height / mundo.height) * 0.96;
+    final e =
+        math.min(tela.width / mundo.width, tela.height / mundo.height) * 0.96;
     escala = e;
     escalaMin = e * 0.9;
     escalaMax = e * 14;
-    desloc = Offset((tela.width - mundo.width * e) / 2, (tela.height - mundo.height * e) / 2);
+    desloc = Offset(
+      (tela.width - mundo.width * e) / 2,
+      (tela.height - mundo.height * e) / 2,
+    );
   }
 
   /// Muda a escala mantendo parado o ponto do mapa que está sob [focoTela].

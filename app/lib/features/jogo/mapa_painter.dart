@@ -45,11 +45,16 @@ class MapaPainter extends CustomPainter {
   static final Map<int, TextPainter> _numeros = {};
 
   /// Número de tropas em [fonte] px (cache por número e tamanho: o painter repinta todo quadro).
-  static TextPainter _numero(int n, double fonte) => _numeros.putIfAbsent(n * 100 + fonte.round(), () {
+  static TextPainter _numero(int n, double fonte) =>
+      _numeros.putIfAbsent(n * 100 + fonte.round(), () {
         return TextPainter(
           text: TextSpan(
             text: '$n',
-            style: TextStyle(color: Cores.texto, fontSize: fonte.roundToDouble(), fontWeight: FontWeight.w900),
+            style: TextStyle(
+              color: Cores.texto,
+              fontSize: fonte.roundToDouble(),
+              fontWeight: FontWeight.w900,
+            ),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -106,10 +111,18 @@ class MapaPainter extends CustomPainter {
       if (!tela.inflate(30).contains(pos)) continue;
       final lado = math.sqrt(t.area) * camera.escala;
       if (lado < 5) {
-        if (e.dono != kNeutro) canvas.drawCircle(pos, 2.2, Paint()..color = Cores.emblemas[e.dono]);
+        if (e.dono != kNeutro) {
+          canvas.drawCircle(pos, 2.2, Paint()..color = Cores.emblemas[e.dono]);
+        }
         continue;
       }
-      desenharEmblema(canvas, pos, r, e.dono, e.dono == kNeutro ? Colors.white : Cores.emblemas[e.dono]);
+      desenharEmblema(
+        canvas,
+        pos,
+        r,
+        e.dono,
+        e.dono == kNeutro ? Colors.white : Cores.emblemas[e.dono],
+      );
       final tp = _numero(e.inteiras, (r * 1.3).clamp(8.0, 18.0));
       tp.paint(canvas, pos + Offset(-tp.width / 2, r));
     }
@@ -160,8 +173,13 @@ class MapaPainter extends CustomPainter {
     final alvoPos = g.alvo != null ? mundo.territorios[g.alvo!].ancora : g.dedo;
     final para = camera.paraTela(alvoPos);
     for (final o in g.origens) {
-      desenharSeta(canvas, camera.paraTela(mundo.territorios[o].ancora), para, 13,
-          g.reforco ? Cores.setaAliada : Cores.seta);
+      desenharSeta(
+        canvas,
+        camera.paraTela(mundo.territorios[o].ancora),
+        para,
+        13,
+        g.reforco ? Cores.setaAliada : Cores.seta,
+      );
     }
     if (g.alvo != null) {
       final r = raioEmblema() + 7;

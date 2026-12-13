@@ -45,7 +45,17 @@ abstract final class Cores {
   ];
 
   static const List<String> nomesFaccoes = [
-    'Você', 'Azuis', 'Marrons', 'Verdes', 'Amarelos', 'Roxos', 'Rosas',
-    'Laranjas', 'Turquesas', 'Vinhos', 'Limões', 'Índigos',
+    'Você',
+    'Azuis',
+    'Marrons',
+    'Verdes',
+    'Amarelos',
+    'Roxos',
+    'Rosas',
+    'Laranjas',
+    'Turquesas',
+    'Vinhos',
+    'Limões',
+    'Índigos',
   ];
 }

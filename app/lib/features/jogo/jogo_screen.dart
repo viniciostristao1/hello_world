@@ -263,7 +263,12 @@ class JogoScreenState extends State<JogoScreen>
         .min(area.width / v.width, area.height / v.height)
         .clamp(camera.escalaMin, camera.escalaMax)
         .toDouble();
-    _animCamera = _AnimacaoCamera(camera.escala, camera.desloc, e, area.center - v.center * e);
+    _animCamera = _AnimacaoCamera(
+      camera.escala,
+      camera.desloc,
+      e,
+      area.center - v.center * e,
+    );
     setState(() => barraContinentes = false);
   }
 
@@ -571,9 +576,13 @@ class _PedidoEAvisos extends StatelessWidget {
                   children: [
                     EmblemaIcone(ped.de, tamanho: 30),
                     const SizedBox(width: 10),
-                    Text(
-                      '${nomeDe(ped.de)} pedem aliança',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    Flexible(
+                      child: Text(
+                        _textoDoConvite(partida, ped),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
                     const SizedBox(width: 10),
                     FilledButton(
@@ -612,4 +621,12 @@ class _PedidoEAvisos extends StatelessWidget {
       );
     },
   );
+}
+
+/// "Azuis convidam você para uma aliança" ou, se quem convida já tem aliado,
+/// "Azuis e Verdes convidam você para a aliança deles" (um da dupla convida o terceiro).
+String _textoDoConvite(Partida p, PedidoAlianca ped) {
+  final outros = p.membrosAlianca(ped.de).where((m) => m != ped.de).toList();
+  if (outros.isEmpty) return '${nomeDe(ped.de)} convidam você para uma aliança';
+  return '${[ped.de, ...outros].map(nomeDe).join(' e ')} convidam você para a aliança deles';
 }

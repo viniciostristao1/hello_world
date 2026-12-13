@@ -2,7 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
-## v0.5.0 — 2026-12-13 (ainda não publicada; reúne Continentes e Retomar)
+## v0.6.0 — 2026-12-13 (reúne Retomar, Continentes e as novidades abaixo)
+- **Aviões bônus:** no menu, escolha +10, +20, +30 ou +50 aviões a mais no seu país inicial.
+- **Convites de aliança mais espertos:** uma dupla de aliados pode convidar você para a aliança deles ("Azuis e Verdes convidam você..."). No nível fácil os convites chegam mais cedo e mais vezes; no difícil, tarde e raramente.
+- **Aliar-se depende do nível:** no difícil, em 80% das vezes a IA só aceita se a sua aliança tiver mais aviões que ela (no normal 60%, no fácil 40%). Se ela recusar, espere 20 s para insistir.
 - Botão **Continentes** no topo: abre uma barra embaixo com um quadradinho do mapa de cada continente (América do Sul, América do Norte com a Central, África, Europa, Oceania e Ásia). Toque em um e a tela dá zoom nele, animado. Arrastar o mapa cancela o zoom.
 - Botão **RETOMAR** no menu, como no Mateflow: continua o jogo de onde você parou, e mostra quantos minutos você jogou e quanto do mundo (em área) você já conquistou. O jogo se salva sozinho; ao ganhar ou perder, o salvo some. Começar um jogo novo com um salvo pede confirmação.
 
