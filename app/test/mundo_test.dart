@@ -1,3 +1,4 @@
+import 'package:conquista_mundo/models/continente.dart';
 import 'package:conquista_mundo/models/mundo.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,5 +51,30 @@ void main() {
         expect(dentro.contem(r.first), isFalse, reason: '${t.id} tem enclave desenhado por dentro');
       }
     }
+  });
+
+  test('cada continente tem a sua janela no mapa, e os países conhecidos caem na janela certa', () {
+    for (final c in Continente.values) {
+      final v = mundo.vistas[c]!;
+      expect(v.width, greaterThan(200), reason: c.nome);
+      expect(v.height, greaterThan(200), reason: c.nome);
+    }
+    bool dentro(String id, Continente c) => mundo.vistas[c]!.contains(mundo.territorios[idx(mundo, id)].ancora);
+    const certos = {
+      Continente.americaSul: ['BRA', 'ARG', 'PER', 'COL', 'CHL', 'BOL', 'VEN'],
+      Continente.americaNorte: ['USA', 'CAN', 'MEX', 'NIC', 'CUB'],
+      Continente.africa: ['EGY', 'NGA', 'ZAF', 'COD', 'DZA', 'ETH', 'SDN', 'MDG'],
+      Continente.europa: ['FRA', 'DEU', 'POL', 'ESP', 'GBR', 'UKR', 'SWE', 'FIN', 'NOR'],
+      Continente.oceania: ['AUS', 'PNG'],
+      Continente.asia: ['IND', 'CHN', 'SAU', 'KAZ', 'IRN', 'TUR', 'JPN', 'MNG', 'RUS'],
+    };
+    certos.forEach((c, ids) {
+      for (final id in ids) {
+        final i = mundo.indiceDe(id);
+        if (i == null) continue;
+        expect(dentro(id, c), isTrue, reason: '$id deveria estar na janela de ${c.nome}');
+      }
+    });
+    expect(dentro('RUS', Continente.europa), isFalse, reason: 'a Rússia é Ásia no zoom: o território dela vai até o Pacífico');
   });
 }

@@ -2,7 +2,8 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
-## v0.4.0 — 2026-12-13 (ainda não publicada)
+## v0.5.0 — 2026-12-13 (ainda não publicada; reúne Continentes e Retomar)
+- Botão **Continentes** no topo: abre uma barra embaixo com um quadradinho do mapa de cada continente (América do Sul, América do Norte com a Central, África, Europa, Oceania e Ásia). Toque em um e a tela dá zoom nele, animado. Arrastar o mapa cancela o zoom.
 - Botão **RETOMAR** no menu, como no Mateflow: continua o jogo de onde você parou, e mostra quantos minutos você jogou e quanto do mundo (em área) você já conquistou. O jogo se salva sozinho; ao ganhar ou perder, o salvo some. Começar um jogo novo com um salvo pede confirmação.
 
 ## v0.3.1 — 2026-12-13

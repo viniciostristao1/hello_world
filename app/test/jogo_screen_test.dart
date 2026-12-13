@@ -1,5 +1,6 @@
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
+import 'package:conquista_mundo/models/continente.dart';
 import 'package:conquista_mundo/theme/cores.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter/material.dart';
@@ -408,5 +409,69 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(s2.partida.resultado, Resultado.vitoria);
     expect(await tester.runAsync(JogoSalvo.carregar), isNull);
+  });
+
+  testWidgets('o botão Continentes abre a barra com os 6 continentes; tocar num dá zoom animado nele', (tester) async {
+    final s = await abrir(tester);
+    for (final c in Continente.values) {
+      expect(find.byKey(Key('continente_${c.chave}')), findsNothing, reason: 'barra fechada');
+    }
+    await tester.tap(find.byKey(const Key('continentes')));
+    await tester.pump(const Duration(milliseconds: 100));
+    for (final c in Continente.values) {
+      expect(find.byKey(Key('continente_${c.chave}')), findsOneWidget, reason: c.nome);
+      expect(find.text(c.nome), findsOneWidget);
+    }
+    final e0 = s.camera.escala;
+    await tester.tap(find.byKey(const Key('continente_africa')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('continente_africa')), findsNothing, reason: 'a barra se fecha para o zoom usar a tela toda');
+    expect(s.camera.escala, lessThan(e0 * 1.5), reason: 'o zoom é animado, não pula');
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(s.camera.escala, greaterThan(e0 * 1.7));
+    final vista = mundo.vistas[Continente.africa]!;
+    final centro = s.camera.paraTela(vista.center);
+    expect(centro.dx, closeTo(400, 3));
+    expect(centro.dy, closeTo((60 + 400 - 8) / 2, 3), reason: 'centrado na área abaixo dos botões do topo');
+    final nigeria = s.telaDe(idx(mundo, 'NGA'));
+    expect(Rect.fromLTRB(0, 60, 800, 392).contains(nigeria), isTrue, reason: 'a Nigéria aparece na tela');
+
+    // outro continente: reabre a barra e a câmera vai para lá
+    await tester.tap(find.byKey(const Key('continentes')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('continente_oceania')));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(s.camera.paraTela(mundo.vistas[Continente.oceania]!.center).dx, closeTo(400, 3));
+    expect(s.telaDe(idx(mundo, 'AUS')).dx, inInclusiveRange(100, 700));
+
+    // o botão também fecha a barra sem escolher nada
+    await tester.tap(find.byKey(const Key('continentes')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('continente_africa')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('continentes')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('continente_africa')), findsNothing);
+  });
+
+  testWidgets('um arrasto no mapa cancela o zoom automático em andamento', (tester) async {
+    final s = await abrir(tester);
+    await tester.tap(find.byKey(const Key('continentes')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('continente_asia')));
+    await tester.pump(const Duration(milliseconds: 200));
+    final g = await tester.startGesture(const Offset(300, 200));
+    await g.moveTo(const Offset(340, 210));
+    await g.moveTo(const Offset(380, 220));
+    await tester.pump(const Duration(milliseconds: 50));
+    final parada = s.camera.escala;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(s.camera.escala, parada, reason: 'o zoom automático parou quando o dedo assumiu');
+    await g.up();
   });
 }

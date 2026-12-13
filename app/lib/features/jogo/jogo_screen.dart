@@ -1,11 +1,16 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../game/partida.dart';
+import '../../models/continente.dart';
 import '../../models/mundo.dart';
 import '../../services/jogo_salvo.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
+import 'continentes_bar.dart';
 import 'jogadores_panel.dart';
 import 'mapa_painter.dart';
 
@@ -14,6 +19,22 @@ const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
 
 String rotuloVelocidade(double v) =>
     '${v.toString().replaceAll('.', ',').replaceAll(RegExp(r',0$'), '')}×';
+
+/// Zoom animado da câmera até um continente (0,7 s).
+class _AnimacaoCamera {
+  _AnimacaoCamera(
+    this.deEscala,
+    this.deDesloc,
+    this.paraEscala,
+    this.paraDesloc,
+  );
+
+  final double deEscala;
+  final Offset deDesloc;
+  final double paraEscala;
+  final Offset paraDesloc;
+  double t = 0;
+}
 
 /// Tela da partida. Um dedo começando num país seu arrasta a seta; começando fora, move o mapa;
 /// dois dedos dão zoom.
@@ -51,6 +72,10 @@ class JogoScreenState extends State<JogoScreen>
 
   GestoSeta? _gesto;
   final Set<int> _selecao = {};
+
+  /// Barra inferior com os continentes aberta?
+  bool barraContinentes = false;
+  _AnimacaoCamera? _animCamera;
 
   /// Onde o último dedo encostou. O `onScaleStart` só chega depois de o dedo já ter andado alguns
   /// pixels; a origem do arrasto tem de ser decidida pelo ponto do toque, não por esse.
@@ -119,6 +144,14 @@ class JogoScreenState extends State<JogoScreen>
         _desdeSalvar += dt;
       }
     }
+    final anim = _animCamera;
+    if (anim != null) {
+      anim.t = math.min(1, anim.t + dt / 0.7);
+      final k = Curves.easeInOutCubic.transform(anim.t);
+      camera.escala = lerpDouble(anim.deEscala, anim.paraEscala, k)!;
+      camera.desloc = Offset.lerp(anim.deDesloc, anim.paraDesloc, k)!;
+      if (anim.t >= 1) _animCamera = null;
+    }
     if (_desdeSalvar >= 5) {
       _desdeSalvar = 0;
       _salvar();
@@ -173,6 +206,7 @@ class JogoScreenState extends State<JogoScreen>
   }
 
   void _inicio(ScaleStartDetails d) {
+    _animCamera = null; // o dedo manda: cancela o zoom automático
     _escalaInicio = camera.escala;
     _zoom = d.pointerCount >= 2;
     _gesto = null;
@@ -218,6 +252,19 @@ class JogoScreenState extends State<JogoScreen>
       partida.enviar(g.origens, g.alvo!, kJogador);
     }
     if (d.pointerCount == 0) _gesto = null;
+  }
+
+  /// Zoom animado no continente. A barra de continentes se fecha ao escolher: assim o continente usa a
+  /// tela inteira (abaixo dos botões do topo); com a barra aberta sobraria pouca altura e o zoom ficaria tímido.
+  void irParaContinente(Continente c) {
+    final v = widget.mundo.vistas[c]!;
+    final area = Rect.fromLTRB(8, 60, _tela.width - 8, _tela.height - 8);
+    final e = math
+        .min(area.width / v.width, area.height / v.height)
+        .clamp(camera.escalaMin, camera.escalaMax)
+        .toDouble();
+    _animCamera = _AnimacaoCamera(camera.escala, camera.desloc, e, area.center - v.center * e);
+    setState(() => barraContinentes = false);
   }
 
   /// Abre o painel de jogadores; o jogo fica parado enquanto o jogador decide.
@@ -300,6 +347,21 @@ class JogoScreenState extends State<JogoScreen>
                         ),
                         const Spacer(),
                         IconButton.filled(
+                          key: const Key('continentes'),
+                          style: IconButton.styleFrom(
+                            backgroundColor: barraContinentes
+                                ? Colors.white
+                                : Colors.white70,
+                            foregroundColor: Cores.texto,
+                          ),
+                          onPressed: () => setState(
+                            () => barraContinentes = !barraContinentes,
+                          ),
+                          icon: const Icon(Icons.public),
+                          tooltip: 'Continentes',
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filled(
                           key: const Key('jogadores'),
                           style: IconButton.styleFrom(
                             backgroundColor: Colors.white70,
@@ -370,19 +432,38 @@ class JogoScreenState extends State<JogoScreen>
                 ),
               ),
               if (partida.iniciada && _selecao.isNotEmpty)
-                const Align(
+                Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
-                    padding: EdgeInsets.only(bottom: 24),
-                    child: _Faixa('Agora toque no destino (inimigo ou aliado)'),
+                    padding: EdgeInsets.only(
+                      bottom:
+                          24 + (barraContinentes ? ContinentesBar.altura : 0),
+                    ),
+                    child: const _Faixa(
+                      'Agora toque no destino (inimigo ou aliado)',
+                    ),
                   ),
                 ),
               if (!partida.iniciada)
-                const Align(
+                Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
-                    padding: EdgeInsets.only(bottom: 24),
-                    child: _Faixa('Toque no país onde você quer começar'),
+                    padding: EdgeInsets.only(
+                      bottom:
+                          24 + (barraContinentes ? ContinentesBar.altura : 0),
+                    ),
+                    child: const _Faixa('Toque no país onde você quer começar'),
+                  ),
+                ),
+              if (barraContinentes)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ContinentesBar(
+                      mundo: widget.mundo,
+                      aoEscolher: irParaContinente,
+                    ),
                   ),
                 ),
               if (partida.acabou)

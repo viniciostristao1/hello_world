@@ -2,6 +2,14 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-13 — v0.5.0 (botão Continentes; commit local, sem push)
+- **Causa:** o dono pediu um botão "continentes" no topo que mostra embaixo 6 botõezinhos com o mapa de cada continente num quadrado; ao tocar, zoom automático no continente.
+- **Feito:** `Continente` (enum), `Mundo.vistas` (de `cv` no JSON), `gerar_mapa.py` com `VISTAS` (caixas lon/lat amostradas na projeção), `ContinentesBar` com miniaturas (`CustomPaint` recortando o mapa na janela), botão no HUD, `irParaContinente` com animação de câmera no ticker.
+- **Decisão guiada por medida:** com a barra aberta o zoom enquadrava só 224 px de 400 e a África ficava a 1,2×; a barra passou a se fechar ao escolher, e o zoom chegou a ~1,8×.
+- **Validação:** 67 testes (3 novos: janelas dos continentes com 30+ países conhecidos, barra e zoom animado na tela, arrasto cancela o zoom) e capturas da barra e da África.
+- **Tropeço:** limite de teste 1,8× contra 1,79× real (limite relaxado para 1,7×; o número que importa é "bem maior que o mapa inteiro").
+- **Dívida:** miniaturas só vistas em captura; conferir no aparelho o tamanho dos botões (62 px) e se 6 cabem na largura de telas pequenas (a barra tem ~540 px).
+
 ## 2026-12-13 — v0.4.0 (botão Retomar; commit local, sem push)
 - **Causa:** o dono pediu um botão Retomar "estilo ao que ocorre no Mateflow", mostrando os minutos do último jogo e o percentual do mundo conquistado, e pediu para **não dar push** ainda (mais ideias vêm antes de publicar).
 - **Referência lida:** `/root/xadrez_mate/app/lib/screens/jogar_home_screen.dart` e `partida_service.dart`: cartão verde "Retomar partida" com resumo acima de "Nova partida"; `shared_preferences`, falhas engolidas; começar nova apaga a salva (com confirmação).

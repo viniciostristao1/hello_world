@@ -18,8 +18,9 @@ Países menores que o Paraguai são juntados (`unir`): primeiro ao vizinho com q
 ilha sem fronteira, ao vizinho mais perto do mesmo continente (até DIST_MAX). O território leva o nome e o
 id do maior membro, e "m" lista todos os ids do grupo.
 
-Formato (coordenadas em décimos de unidade, inteiros, para o arquivo ficar pequeno):
-  {"v":1,"w":<largura>,"h":<altura>,"t":[{"id":"BRA","n":"Brasil","c":"South America","j":1,
+Formato (coordenadas em décimos de unidade, inteiros, para o arquivo ficar pequeno; "cv" = janela de
+cada continente, de VISTAS, para o botão Continentes):
+  {"v":2,"w":<largura>,"h":<altura>,"cv":{"africa":[x0,y0,x1,y1],...},"t":[{"id":"BRA","n":"Brasil","c":"South America","j":1,
     "a":[x,y],"p":[[x0,y0,x1,y1,...],...]}]}
 Cada "p" é um anel externo; buracos (lagos, Lesoto dentro da África do Sul) são ignorados de
 propósito: o jogo é de áreas grandes, e o buraco do Lesoto é desenhado por cima, como país.
@@ -33,6 +34,17 @@ TOL = 0.9            # tolerância do Douglas-Peucker, em unidades do mapa
 MIN_RING = 4.0       # anel com menos área que isto (unidades²) some, exceto o maior do país
 PAIS_REFERENCIA = 'PRY'  # país menor que o Paraguai é juntado a um vizinho (pedido do dono, 13/12/2026)
 DIST_MAX = 450.0     # ilha sem fronteira só se junta a vizinho do mesmo continente a até isto (unidades)
+# Janela geográfica de cada continente (lon0, lon1, lat0, lat1) para o botão Continentes do jogo: o
+# zoom enquadra esta janela e o desenho em miniatura recorta o mapa nela. Janela, e não a caixa dos
+# territórios: a Rússia é "Europa" no Natural Earth mas vai até o Pacífico.
+VISTAS = {
+    'americaSul': (-82, -34, -56, 13),
+    'americaNorte': (-170, -50, 7, 72),  # com a América Central e o Caribe
+    'africa': (-20, 52, -36, 38),
+    'europa': (-25, 45, 34, 72),
+    'oceania': (112, 180, -48, 2),
+    'asia': (26, 170, -11, 77),
+}
 MIN_AREA = 14.0      # maior anel com menos área que isto: país não jogável (pequeno demais para tocar)
 
 
@@ -265,7 +277,14 @@ def main():
             'p': [[round(v * 10) for x, y in r for v in (x - x0, y - y0)] for r in c['ring']],
         })
     t.sort(key=lambda c: c['id'])
-    dados = {'v': 2, 'w': round((max(xs) - x0) * 10), 'h': round((max(ys) - y0) * 10), 't': t}
+    cv = {}
+    for nome, (lo0, lo1, la0, la1) in VISTAS.items():
+        amostras = [natural_earth(lo0 + (lo1 - lo0) * i / 20, la0 + (la1 - la0) * j / 20)
+                    for i in range(21) for j in range(21)]
+        px = [q[0] - x0 for q in amostras]
+        py = [q[1] - y0 for q in amostras]
+        cv[nome] = [round(min(px) * 10), round(min(py) * 10), round(max(px) * 10), round(max(py) * 10)]
+    dados = {'v': 2, 'w': round((max(xs) - x0) * 10), 'h': round((max(ys) - y0) * 10), 'cv': cv, 't': t}
     with open(out, 'w', encoding='utf-8') as fh:
         json.dump(dados, fh, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(t)} territórios, {sum(c["j"] for c in t)} jogáveis, {dados["w"]}x{dados["h"]}, '

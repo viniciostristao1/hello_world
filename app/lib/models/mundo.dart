@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'continente.dart';
+
 /// Um país do mapa. Coordenadas em "unidades de mapa" (projeção Natural Earth, ~1781 de largura).
 class Territorio {
   Territorio({
@@ -92,19 +94,28 @@ class Territorio {
 
 /// O mapa-múndi inteiro, carregado de `assets/mundo.json` (gerado por `scripts/gerar_mapa.py`).
 class Mundo {
-  Mundo._(this.largura, this.altura, this.territorios) {
-    jogaveis = [for (final t in territorios) if (t.jogavel) t.indice];
+  Mundo._(this.largura, this.altura, this.territorios, this.vistas) {
+    jogaveis = [
+      for (final t in territorios)
+        if (t.jogavel) t.indice,
+    ];
     areaMax = jogaveis.map((i) => territorios[i].area).reduce(math.max);
     ordemDesenho = [for (final t in territorios) t.indice]
       ..sort((a, b) => territorios[b].area.compareTo(territorios[a].area));
     _porId = {
-      for (final t in territorios) ...{for (final m in t.membros) m: t.indice, t.id: t.indice},
+      for (final t in territorios) ...{
+        for (final m in t.membros) m: t.indice,
+        t.id: t.indice,
+      },
     };
   }
 
   final double largura;
   final double altura;
   final List<Territorio> territorios;
+
+  /// Janela do mapa que cada continente enquadra (zoom e miniatura), em unidades de mapa.
+  final Map<Continente, Rect> vistas;
 
   /// Índices dos territórios que entram no jogo.
   late final List<int> jogaveis;
@@ -123,26 +134,44 @@ class Mundo {
     for (var i = 0; i < lista.length; i++) {
       final m = lista[i];
       final a = (m['a'] as List).cast<num>();
-      ts.add(Territorio(
-        indice: i,
-        id: m['id'] as String,
-        nome: m['n'] as String,
-        continente: m['c'] as String,
-        jogavel: m['j'] == 1,
-        ancora: Offset(a[0] / 10, a[1] / 10),
-        aneis: [for (final p in m['p'] as List) _anel((p as List).cast<num>())],
-        membros: [for (final x in (m['m'] as List? ?? const [])) x as String],
-      ));
+      ts.add(
+        Territorio(
+          indice: i,
+          id: m['id'] as String,
+          nome: m['n'] as String,
+          continente: m['c'] as String,
+          jogavel: m['j'] == 1,
+          ancora: Offset(a[0] / 10, a[1] / 10),
+          aneis: [
+            for (final p in m['p'] as List) _anel((p as List).cast<num>()),
+          ],
+          membros: [for (final x in (m['m'] as List? ?? const [])) x as String],
+        ),
+      );
     }
-    return Mundo._((j['w'] as num) / 10, (j['h'] as num) / 10, ts);
+    final cv = j['cv'] as Map<String, dynamic>;
+    final vistas = {
+      for (final c in Continente.values)
+        c: () {
+          final r = (cv[c.chave] as List).cast<num>();
+          return Rect.fromLTRB(r[0] / 10, r[1] / 10, r[2] / 10, r[3] / 10);
+        }(),
+    };
+    return Mundo._((j['w'] as num) / 10, (j['h'] as num) / 10, ts, vistas);
   }
 
   static Future<Mundo> carregar() async =>
       // sem cache: o rootBundle guardaria a string de ~700 KB para sempre (e, nos testes, um Future de outra zona de tempo)
-      Mundo.fromJson(jsonDecode(await rootBundle.loadString('assets/mundo.json', cache: false)) as Map<String, dynamic>);
+      Mundo.fromJson(
+        jsonDecode(
+              await rootBundle.loadString('assets/mundo.json', cache: false),
+            )
+            as Map<String, dynamic>,
+      );
 
-  static List<Offset> _anel(List<num> v) =>
-      [for (var i = 0; i < v.length; i += 2) Offset(v[i] / 10, v[i + 1] / 10)];
+  static List<Offset> _anel(List<num> v) => [
+    for (var i = 0; i < v.length; i += 2) Offset(v[i] / 10, v[i + 1] / 10),
+  ];
 
   /// Território jogável sob o ponto [p] (coordenadas de mapa). O menor que contém o ponto vence.
   /// Sem acerto direto, aceita a âncora mais próxima dentro de [tolerancia] (dedo em país pequeno).
