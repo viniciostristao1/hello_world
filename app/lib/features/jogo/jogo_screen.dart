@@ -7,6 +7,11 @@ import '../../theme/cores.dart';
 import 'camera.dart';
 import 'mapa_painter.dart';
 
+/// Velocidades escolhíveis no jogo (a de 1× é a padrão).
+const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
+
+String rotuloVelocidade(double v) => '${v.toString().replaceAll('.', ',').replaceAll(RegExp(r',0$'), '')}×';
+
 /// Tela da partida. Um dedo começando num país seu arrasta a seta; começando fora, move o mapa;
 /// dois dedos dão zoom.
 class JogoScreen extends StatefulWidget {
@@ -28,7 +33,7 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
   GestoSeta? _gesto;
   bool _pausado = false;
 
-  /// Velocidade do jogo (a produção de 1 tropa/s e o voo andam juntos): 0,5×, 1× ou 2×.
+  /// Velocidade do jogo (a produção de 1 tropa/s, o voo e a IA andam juntos). Uma das `kVelocidades`.
   double velocidade = 1;
   Duration _ultimo = Duration.zero;
   Size _tela = Size.zero;
@@ -172,16 +177,22 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
                 const SizedBox(width: 12),
                 Expanded(child: BarraDominio(partida: partida, repaint: _quadro)),
                 const SizedBox(width: 12),
-                TextButton(
+                PopupMenuButton<double>(
                   key: const Key('velocidade'),
-                  style: TextButton.styleFrom(
-                    backgroundColor: Colors.white70,
-                    foregroundColor: Cores.texto,
-                    minimumSize: const Size(56, 48),
-                    textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  tooltip: 'Velocidade',
+                  initialValue: velocidade,
+                  onSelected: (v) => setState(() => velocidade = v),
+                  itemBuilder: (_) => [
+                    for (final v in kVelocidades) PopupMenuItem(value: v, child: Text(rotuloVelocidade(v))),
+                  ],
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.rectangle, borderRadius: BorderRadius.all(Radius.circular(24))),
+                    child: Text(rotuloVelocidade(velocidade),
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Cores.texto)),
                   ),
-                  onPressed: () => setState(() => velocidade = velocidade == 1 ? 2 : (velocidade == 2 ? 0.5 : 1)),
-                  child: Text(velocidade == 0.5 ? '0,5×' : '${velocidade.toInt()}×'),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(

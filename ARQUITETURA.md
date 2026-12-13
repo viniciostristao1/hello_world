@@ -3,8 +3,9 @@
 Padrão: regras separadas da tela. O que decide o jogo (`game/`) não importa nada de widget e roda em teste sem Flutter de tela.
 
 ```
-scripts/gerar_mapa.py     Natural Earth 50m → app/assets/mundo.json (rodar só se o mapa mudar)
-app/assets/mundo.json     países: id ISO, nome pt, continente, jogável, âncora, anéis (décimos de unidade)
+scripts/gerar_mapa.py     Natural Earth 50m → app/assets/mundo.json; junta os países pequenos (rodar só se o mapa mudar)
+app/assets/mundo.json     territórios: id ISO, nome pt, continente, jogável, membros, âncora, anéis (décimos de unidade)
+app/assets/fundo_menu.jpg arte de fundo do menu (enviada pelo dono em 13/12/2026)
 app/lib/models/mundo.dart Territorio (geometria, `contem`) e Mundo (carrega, `ondeToca`)
 app/lib/game/partida.dart Partida: estado, produção, voo, chegada, IA, fim de jogo (sem tela)
 app/lib/features/jogo/    JogoScreen (gestos + ticker), MapaPainter (desenho), Camera, desenho.dart
@@ -20,5 +21,7 @@ app/lib/theme/cores.dart  todas as cores
 - Território com dono produz 1 tropa/s até o teto de 99; neutro não produz.
 - Arrastar de um território seu para outro envia todas as tropas inteiras, em aviões; vários territórios seus no mesmo arrasto atacam juntos.
 - Chegada: no território próprio soma; no alheio subtrai, e só conquista quem passa de zero (empate mantém a defesa); o que sobra vira a guarnição.
-- Os aviões voam em linha reta a 260 unidades/s, por cima de tudo (não há fronteira a respeitar: o jogo é mundial).
+- Os aviões voam em linha reta a 65 unidades/s (1/4 da v0.1, pedido do dono), por cima de tudo: não há fronteira a respeitar, o jogo é mundial.
+- A velocidade do jogo (0,25×, 0,5×, 1×, 1,5×, 2×, 3×) multiplica o `dt` da partida: produção, voo e IA andam juntos.
+- **Territórios = países juntados.** País menor que o Paraguai vira parte do vizinho com quem mais divide fronteira (ilha: vizinho mais perto do mesmo continente, até 450 unidades). O grupo leva o id e o nome do maior membro; `Territorio.membros` lista todos, e `Mundo.indiceDe('LSO')` devolve o território da África do Sul.
 - Vence quem elimina todos os rivais; perde quem fica sem território e sem avião no ar.

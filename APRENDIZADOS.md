@@ -2,6 +2,15 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-13 — v0.2.0 (voo a 1/4, velocidades, países juntados, mar azul, menu novo)
+- **Causa:** pedidos do dono depois de jogar a v0.1.1: aviões rápidos demais; seletor de velocidade 0,25× a 3×; juntar países menores que o Paraguai ("haverão menos países para conquistar, o que é melhor de momento"); mar azul-claro; menu com a arte dele e botões em outro layout.
+- **Feito:**
+  - `gerar_mapa.py` junta os países: vizinho de maior fronteira comum, ou vizinho mais perto do mesmo continente para ilha (até 450 unidades); `unir` cancela as arestas percorridas nos dois sentidos e costura o contorno, descarta enclave. Resultado: 135 territórios, 73 jogáveis (eram 241 e 169). Nome e id do maior membro; `"m"` lista os membros (`Mundo.indiceDe` resolve qualquer um).
+  - `kVelocidadeAviao` 260 → 65; `PopupMenuButton` com 6 velocidades; `Cores.oceano` azul-claro; menu com `fundo_menu.jpg` (JPG 82, 556 KB, convertido do PNG do dono), painel translúcido e botões em pílula.
+- **Validação:** 29 testes (novos: países juntados, sem enclave desenhado por dentro, voo a 65, menu de velocidade, menu inteiro) e capturas da tela real: jogo, zoom na Europa (sem linha interna nos grupos) e menu.
+- **Tropeços:** 3 testes meus falharam por suposições, não por bug (IA atacando o alvo durante o voo mais longo → `iaAtiva`; limite de tempo de voo errado; cache do `rootBundle` entre testes, ver §2 do AGENTS).
+- **Decisões minhas:** a regra "menor que o Paraguai" usa a área total do país (com ilhas) na projeção Natural Earth; o grupo de Caribe + América Central ficou com o nome de Nicarágua (maior membro), e a Europa Ocidental com o da França. Se o dono quiser outro agrupamento ou nome, é ajuste no script.
+
 ## 2026-12-13 — v0.1.1 (mapa só pintava e respondia numa faixa de 64 px)
 - **Causa:** o dono jogou a v0.1.0 e não viu as quantidades nem conseguiu arrastar. No `Stack` da `JogoScreen`, o aviso "Toque no país…" (filho não posicionado que expande) mantinha a pilha em tela cheia; ao começar a partida ele some e a pilha encolhe para o maior filho restante, a barra do topo (64 px). O `Positioned.fill` do mapa seguiu a pilha: pintura e toque só nessa faixa.
 - **Por que passou:** meus testes de arrasto iniciavam a partida chamando `partida.iniciar` direto, sem o `setState` do toque, então o aviso nunca sumia. A prévia estática também não mostrava (pintava o painter sozinho, fora do widget).

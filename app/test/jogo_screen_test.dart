@@ -88,30 +88,43 @@ void main() {
     expect(s.partida.esquadroes.length, 1);
   });
 
-  testWidgets('o botão de velocidade alterna 1×, 2× e 0,5× e muda o ritmo da produção', (tester) async {
+  testWidgets('o menu de velocidade oferece 0,25× 0,5× 1× 1,5× 2× 3× e a escolha muda o ritmo da produção', (tester) async {
     final s = await abrir(tester);
     await tester.tapAt(s.telaDe(bra));
     await tester.pump(const Duration(milliseconds: 50));
-    final t0 = s.partida.estado[bra].tropas;
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    final normal = s.partida.estado[bra].tropas - t0; // ~1 s a 1×
-    await tester.tap(find.byKey(const Key('velocidade')));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.velocidade, 2);
-    final t1 = s.partida.estado[bra].tropas;
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    final dobro = s.partida.estado[bra].tropas - t1;
-    expect(dobro, closeTo(normal * 2, 0.15));
-    await tester.tap(find.byKey(const Key('velocidade')));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.velocidade, 0.5);
-    await tester.tap(find.byKey(const Key('velocidade')));
-    await tester.pump(const Duration(milliseconds: 50));
     expect(s.velocidade, 1);
+
+    Future<double> ganhoEm1s() async {
+      final antes = s.partida.estado[bra].tropas;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      return s.partida.estado[bra].tropas - antes;
+    }
+
+    Future<void> escolher(String rotulo) async {
+      await tester.tap(find.byKey(const Key('velocidade')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(rotulo).last);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    final normal = await ganhoEm1s();
+    await tester.tap(find.byKey(const Key('velocidade')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    for (final r in ['0,25×', '0,5×', '1×', '1,5×', '2×', '3×']) {
+      expect(find.text(r), findsWidgets, reason: r);
+    }
+    await tester.tap(find.text('3×').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(s.velocidade, 3);
+    expect(await ganhoEm1s(), closeTo(normal * 3, 0.3));
+
+    await escolher('0,25×');
+    expect(s.velocidade, 0.25);
+    expect(await ganhoEm1s(), closeTo(normal * 0.25, 0.1));
   });
 
   testWidgets('a barra do topo fica no topo, sem cobrir o meio do mapa', (tester) async {

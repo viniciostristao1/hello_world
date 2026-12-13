@@ -1,3 +1,4 @@
+import 'package:conquista_mundo/models/mundo.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'ajuda.dart';
@@ -5,8 +6,8 @@ import 'ajuda.dart';
 void main() {
   final mundo = carregarMundoDeTeste();
 
-  test('o mapa tem o mundo todo: muitos países jogáveis, ids únicos, continentes', () {
-    expect(mundo.jogaveis.length, greaterThanOrEqualTo(150));
+  test('o mapa tem o mundo todo, com países pequenos juntados: ids únicos, continentes', () {
+    expect(mundo.jogaveis.length, inInclusiveRange(55, 100));
     expect(mundo.territorios.map((t) => t.id).toSet().length, mundo.territorios.length);
     for (final id in ['BRA', 'USA', 'RUS', 'CHN', 'AUS', 'ZAF', 'EGY', 'IND']) {
       expect(mundo.indiceDe(id), isNotNull, reason: id);
@@ -25,13 +26,29 @@ void main() {
   test('ondeToca acerta o país certo, o pequeno vence o grande e o oceano não é nada', () {
     final bra = idx(mundo, 'BRA');
     expect(mundo.ondeToca(mundo.territorios[bra].ancora), bra);
-    final lso = idx(mundo, 'LSO');
-    if (mundo.territorios[lso].jogavel) {
-      expect(mundo.ondeToca(mundo.territorios[lso].ancora), lso, reason: 'Lesoto dentro da África do Sul');
-    }
     expect(mundo.ondeToca(const Offset(5, 5)), isNull);
     // perto de um país pequeno, a tolerância acha a âncora
     final perto = mundo.territorios[bra].ancora + const Offset(2, 2);
     expect(mundo.ondeToca(perto, tolerancia: 10), bra);
+  });
+
+  test('países menores que o Paraguai foram juntados ao vizinho (os membros apontam para o grupo)', () {
+    final pry = mundo.territorios[idx(mundo, 'PRY')].area;
+    expect(idx(mundo, 'LSO'), idx(mundo, 'ZAF'), reason: 'Lesoto virou parte da África do Sul');
+    expect(idx(mundo, 'LUX'), idx(mundo, 'FRA'));
+    expect(idx(mundo, 'URY'), idx(mundo, 'BRA'));
+    expect(mundo.territorios[idx(mundo, 'ZAF')].membros, containsAll(['ZAF', 'LSO', 'SWZ']));
+    // quem sobrou pequeno é ilha sem vizinho por perto; são poucos
+    final pequenos = [for (final i in mundo.jogaveis) if (mundo.territorios[i].area < pry * 0.5) mundo.territorios[i].id];
+    expect(pequenos.length, lessThan(20), reason: '$pequenos');
+  });
+
+  test('a união some com as fronteiras de dentro: nenhum anel fica dentro do maior do mesmo território', () {
+    for (final t in mundo.territorios) {
+      for (final r in t.aneis.skip(1)) {
+        final dentro = Territorio(indice: 0, id: 'x', nome: 'x', continente: 'x', jogavel: true, ancora: r.first, aneis: [t.aneis.first]);
+        expect(dentro.contem(r.first), isFalse, reason: '${t.id} tem enclave desenhado por dentro');
+      }
+    }
   });
 }

@@ -14,6 +14,7 @@ class Territorio {
     required this.jogavel,
     required this.ancora,
     required this.aneis,
+    this.membros = const [],
   });
 
   final int indice;
@@ -27,6 +28,9 @@ class Territorio {
   /// Ponto interno onde ficam o emblema e a contagem de tropas.
   final Offset ancora;
   final List<List<Offset>> aneis;
+
+  /// Ids de todos os países juntados neste território (o `id` é o do maior deles).
+  final List<String> membros;
 
   late final List<Rect> _caixasAneis = [for (final r in aneis) _caixaDe(r)];
   late final Rect caixa = _caixasAneis.reduce((a, b) => a.expandToInclude(b));
@@ -93,7 +97,9 @@ class Mundo {
     areaMax = jogaveis.map((i) => territorios[i].area).reduce(math.max);
     ordemDesenho = [for (final t in territorios) t.indice]
       ..sort((a, b) => territorios[b].area.compareTo(territorios[a].area));
-    _porId = {for (final t in territorios) t.id: t.indice};
+    _porId = {
+      for (final t in territorios) ...{for (final m in t.membros) m: t.indice, t.id: t.indice},
+    };
   }
 
   final double largura;
@@ -108,6 +114,7 @@ class Mundo {
   late final List<int> ordemDesenho;
   late final Map<String, int> _porId;
 
+  /// Território que contém o país [id] (o próprio, ou o grupo em que ele foi juntado).
   int? indiceDe(String id) => _porId[id];
 
   factory Mundo.fromJson(Map<String, dynamic> j) {
@@ -124,6 +131,7 @@ class Mundo {
         jogavel: m['j'] == 1,
         ancora: Offset(a[0] / 10, a[1] / 10),
         aneis: [for (final p in m['p'] as List) _anel((p as List).cast<num>())],
+        membros: [for (final x in (m['m'] as List? ?? const [])) x as String],
       ));
     }
     return Mundo._((j['w'] as num) / 10, (j['h'] as num) / 10, ts);

@@ -31,7 +31,8 @@ void main() {
     final p = Partida.nova(mundo, const Config());
     expect(p.iniciada, isFalse);
     expect(p.estado.every((e) => e.dono == kNeutro), isTrue);
-    final pequeno = p.estado[idx(mundo, 'LSO')].tropas, grande = p.estado[idx(mundo, 'RUS')].tropas;
+    final menor = mundo.jogaveis.reduce((a, b) => mundo.territorios[a].area < mundo.territorios[b].area ? a : b);
+    final pequeno = p.estado[menor].tropas, grande = p.estado[idx(mundo, 'RUS')].tropas;
     expect(pequeno, inInclusiveRange(8, 30));
     expect(grande, greaterThan(pequeno));
     p.avancar(5);
@@ -104,7 +105,7 @@ void main() {
   });
 
   test('várias origens: cada uma manda o seu esquadrão e as tropas se somam no alvo', () {
-    final p = nova();
+    final p = nova()..iaAtiva = false; // com voo lento, uma IA poderia atacar o alvo no caminho
     final mex = idx(mundo, 'MEX');
     p.estado[mex]
       ..dono = kJogador
@@ -167,5 +168,14 @@ void main() {
     final c = jogo();
     expect(c.skip(1).any((n) => n >= 3), isTrue, reason: 'alguma IA cresceu: $c');
     expect(jogo(), c);
+  });
+
+  test('os aviões voam a 1/4 da velocidade original: 65 unidades de mapa por segundo', () {
+    final p = nova();
+    p.enviar([bra], arg, kJogador);
+    final s = p.esquadroes.single;
+    expect(kVelocidadeAviao, 65);
+    expect(s.duracao, closeTo((s.para - s.de).distance / 65, 1e-9));
+    expect(s.duracao, greaterThan(1.5), reason: 'Brasil–Argentina levava ~0,5 s antes');
   });
 }

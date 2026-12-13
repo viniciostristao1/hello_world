@@ -1,7 +1,7 @@
 name: conquista_mundo
 description: "Hello World — jogo de conquista de territórios no mapa-múndi inteiro."
 publish_to: 'none'
-version: 0.1.1+2
+version: 0.2.0+3
 
 environment:
   sdk: ^3.12.2
@@ -19,3 +19,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/mundo.json
+    - assets/fundo_menu.jpg

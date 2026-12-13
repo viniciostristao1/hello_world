@@ -42,6 +42,8 @@ Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa
 - Pacotes: só o SDK do Flutter por enquanto.
 
 **Armadilhas que valem hoje:**
+- **`rootBundle` guarda o carregamento em cache:** num 2º `testWidgets` do mesmo arquivo, o `Mundo.carregar()` herda um Future de outra zona de tempo falso e nunca completa. Um teste só por arquivo que carrega o mapa pela tela, ou carregar do arquivo (`test/ajuda.dart`) (v0.2.0).
+- **Voo lento + IA:** com os aviões a 65 unidades/s, uma IA pode atacar o alvo no meio do voo de um teste; use `partida.iaAtiva = false` quando o teste precisa de um alvo parado (v0.2.0).
 - **Stack da `JogoScreen`:** tem de ser `StackFit.expand`, e a barra do topo vai em `Positioned`. Sem isso o mapa encolhe para a faixa do HUD quando o aviso de início some. Teste de gesto tem de começar a partida pelo toque, não por `partida.iniciar` (v0.1.1).
 - **Toque sob o HUD:** os botões do topo cobrem o mapa. Em teste de gesto, comece o arrasto longe do canto superior (v0.1.0).
 - **Animação sem fim:** o `Ticker` da partida nunca termina, então `pumpAndSettle` trava. Nos testes, `pump` com duração fixa (v0.1.0).
@@ -52,7 +54,8 @@ Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa
 - `Partida.enviar` manda `floor(tropas)` de cada origem e deixa a fração; chegada em território alheio só conquista com mais aviões que a defesa.
 - A produção do `avancar` roda antes das chegadas do mesmo quadro: por isso, nos testes, os números no instante do pouso são exatos.
 - `Mundo.ondeToca`: o menor país que contém o ponto vence (Lesoto dentro da África do Sul); sem acerto, vale a âncora mais próxima dentro da tolerância (dedo em país pequeno).
-- Países com maior anel abaixo de `MIN_AREA` (14 unidades²) em `gerar_mapa.py` ficam só no desenho (`jogavel: false`).
+- **Países pequenos são juntados** em `gerar_mapa.py`: menor que o Paraguai (`PAIS_REFERENCIA`) vira parte do vizinho de maior fronteira comum, e as arestas comuns somem (`unir`) para não aparecer linha por dentro do território; enclave (Lesoto) é descartado. Ilhotas sem vizinho com maior anel abaixo de `MIN_AREA` (14 unidades²) ficam só no desenho (`jogavel: false`).
+- `Mundo.indiceDe(id)` aceita o id de qualquer país: devolve o território que o contém (nos testes, `LSO` e `ZAF` dão o mesmo índice).
 
 ## 3. Verificação local
 Pelo `PROTOCOLO_VPS.md` (um `flutter` por vez, em segundo plano com log), em `app/`:
@@ -83,14 +86,14 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
 ## 7. Estado atual (2026-12-13)
-- A versão `0.1.1+2` está no GitHub (`viniciostristao1/hello_world`, público); **v0.1.1 publicada em 2026-12-13** (release `v0.1.1`; a v0.1.0 tinha o mapa preso numa faixa do topo, APK universal de 42,6 MB, arm64-v8a + armeabi-v7a + x86_64, com o `mundo.json` dentro). Link fixo: `https://github.com/viniciostristao1/hello_world/releases/latest/download/hello-world.apk`. A 1ª CI precisou de `workflow_dispatch` (o push inicial não casou o filtro `app/**`).
-- **Testes:** 25 verdes (`mundo`, `partida`, `jogo_screen`, `versao`), `analyze` limpo. Guarda de docs: "ok".
-- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, barra de domínio, pausa, tela de vitória e derrota.
-- **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 169 países, tamanho dos toques); o APK foi baixado e aberto como zip, mas não instalado.
+- A versão `0.2.0+3` está no GitHub (`viniciostristao1/hello_world`, público); **v0.2.0 em publicação em 2026-12-13** (v0.1.1 foi a última publicada e conferida; a v0.1.0 tinha o mapa preso numa faixa do topo; APK universal de 42,6 MB, arm64-v8a + armeabi-v7a + x86_64, com o `mundo.json` dentro). Link fixo: `https://github.com/viniciostristao1/hello_world/releases/latest/download/hello-world.apk`. A 1ª CI precisou de `workflow_dispatch` (o push inicial não casou o filtro `app/**`).
+- **Testes:** 29 verdes (`mundo`, `partida`, `jogo_screen`, `menu`, `versao`), `analyze` limpo. Guarda de docs: "ok".
+- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, velocidade do jogo 0,25× a 3×, aviões a 1/4 da velocidade original, mar azul-claro, menu com a arte do dono, barra de domínio, pausa, tela de vitória e derrota.
+- **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 73 territórios jogáveis, tamanho dos toques); o APK foi baixado e aberto como zip, mas não instalado.
 - **Decisões minhas que o dono ainda não viu** (mudar se não gostar):
   - jogo deitado (paisagem) e em tela cheia;
   - vitória = eliminar todos os rivais, como no State.io (não precisa tomar os neutros);
-  - 169 dos 241 países do mapa são jogáveis; os micro-países (Mônaco, Malta, Singapura...) ficam só no desenho;
+  - dos 135 territórios do mapa, 73 são jogáveis; ilhotas (Maldivas, Tuvalu...) ficam só no desenho;
   - emblemas das facções são formas simples (escudo, asas, coração, estrela...), não os leões e águias do State.io.
 - **Pendências (precisam do dono):** ícone do app (hoje é o padrão do Flutter) e jogar a primeira versão para dizer o que ajustar.
 - **Próximos passos prováveis** (em `IDEIAS.md`): ajustes de fidelidade ao State.io depois que o dono jogar a primeira versão.
@@ -107,9 +110,9 @@ Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 AGENTS.md CLAUDE.md README.md ARQUITETURA.md PROTOCOLO_VPS.md APRENDIZADOS.md ATUALIZACOES.md IDEIAS.md
 .claude/skills/publicar-conquista/   .github/workflows/build-apk.yml
 scripts/   gerar_mapa.py  guarda_docs.py  release.sh
-app/       pubspec.yaml  assets/mundo.json  android/  lib/  test/
+app/       pubspec.yaml  assets/{mundo.json,fundo_menu.jpg}  android/  lib/  test/
 app/lib/   main.dart  game/  models/  theme/  util/  features/{jogo,menu}/
-app/test/  ajuda.dart  mundo_test.dart  partida_test.dart  jogo_screen_test.dart  versao_test.dart
+app/test/  ajuda.dart  mundo_test.dart  partida_test.dart  jogo_screen_test.dart  menu_test.dart  versao_test.dart
 ```
 
 **Ambiente:** Flutter em `/root/flutter` (rodar como root avisa, mas funciona); CI com Flutter 3.44.7 e Java 17.

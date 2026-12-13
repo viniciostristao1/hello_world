@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 /// Todas as cores do jogo. Cor nova entra aqui, não solta no código.
 abstract final class Cores {
-  static const Color oceano = Color(0xFFE6E6E6);
+  static const Color oceano = Color(0xFFAEDCF4);
   static const Color neutro = Color(0xFFA2A2A2);
-  static const Color terraMorta = Color(0xFFD3D3D3);
+  static const Color terraMorta = Color(0xFFDADFE3);
   static const Color borda = Color(0xFFF2F2F2);
   static const Color texto = Color(0xFF1A1A1A);
   static const Color seta = Color(0x996A4CE0);

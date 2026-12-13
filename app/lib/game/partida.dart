@@ -11,7 +11,7 @@ const int kJogador = 0;
 
 const double kProducaoPorSeg = 1.0;
 const double kTetoProducao = 99;
-const double kVelocidadeAviao = 260; // unidades de mapa por segundo
+const double kVelocidadeAviao = 65; // unidades de mapa por segundo (1/4 da v0.1; pedido do dono)
 const int kTropasIniciais = 25;
 
 enum Dificuldade {
@@ -98,6 +98,9 @@ class Partida {
   final List<double> _relogioIA;
 
   double tempo = 0;
+
+  /// Desliga as jogadas das IAs (testes que precisam de um alvo que ninguém mais ataque).
+  bool iaAtiva = true;
   bool iniciada = false;
   Resultado resultado = Resultado.andamento;
 
@@ -180,7 +183,7 @@ class Partida {
         _chegada(s);
       }
     }
-    for (var f = 1; f < faccoes; f++) {
+    for (var f = 1; iaAtiva && f < faccoes; f++) {
       _relogioIA[f] -= dt;
       if (_relogioIA[f] <= 0) {
         _relogioIA[f] += config.dificuldade.intervaloIA * (0.7 + 0.6 * _rng.nextDouble());

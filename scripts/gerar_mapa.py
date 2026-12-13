@@ -14,6 +14,10 @@ O que faz (só biblioteca padrão, para rodar na VPS sem instalar nada):
  5. marca como jogável (j=1) o país cujo maior anel passa de MIN_AREA; os pequenos demais
     continuam no desenho, mas sem dono (fundo).
 
+Países menores que o Paraguai são juntados (`unir`): primeiro ao vizinho com quem mais dividem fronteira;
+ilha sem fronteira, ao vizinho mais perto do mesmo continente (até DIST_MAX). O território leva o nome e o
+id do maior membro, e "m" lista todos os ids do grupo.
+
 Formato (coordenadas em décimos de unidade, inteiros, para o arquivo ficar pequeno):
   {"v":1,"w":<largura>,"h":<altura>,"t":[{"id":"BRA","n":"Brasil","c":"South America","j":1,
     "a":[x,y],"p":[[x0,y0,x1,y1,...],...]}]}
@@ -27,6 +31,8 @@ import sys
 ESCALA = 330.0       # unidades do mapa por unidade de projeção (largura total ~ 2000)
 TOL = 0.9            # tolerância do Douglas-Peucker, em unidades do mapa
 MIN_RING = 4.0       # anel com menos área que isto (unidades²) some, exceto o maior do país
+PAIS_REFERENCIA = 'PRY'  # país menor que o Paraguai é juntado a um vizinho (pedido do dono, 13/12/2026)
+DIST_MAX = 450.0     # ilha sem fronteira só se junta a vizinho do mesmo continente a até isto (unidades)
 MIN_AREA = 14.0      # maior anel com menos área que isto: país não jogável (pequeno demais para tocar)
 
 
@@ -110,43 +116,163 @@ def ancora(r):
     return bx, by
 
 
+def orienta(r):
+    """Anel em sentido anti-horário (lon/lat), sem o ponto de fechamento: vizinhos passam a
+    percorrer a fronteira em sentidos opostos, e é isso que permite cancelar a aresta comum."""
+    if r[0] == r[-1]:
+        r = r[:-1]
+    s = sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r)))
+    return r if s > 0 else r[::-1]
+
+
+def chave(p):
+    return (round(p[0] * 1e5), round(p[1] * 1e5))
+
+
+def unir(aneis):
+    """União de anéis vizinhos: arestas percorridas nos dois sentidos (fronteira comum) somem e o
+    que sobra é costurado em contornos novos. Anel inteiro dentro de outro (enclave: Lesoto na
+    África do Sul, San Marino na Itália) é descartado, senão o contorno dele aparece por dentro."""
+    arestas = {}
+    for r in aneis:
+        for i in range(len(r)):
+            a, b = r[i], r[(i + 1) % len(r)]
+            arestas[(chave(a), chave(b))] = (a, b)
+    for k in list(arestas):
+        if k in arestas and (k[1], k[0]) in arestas:
+            del arestas[k]
+            del arestas[(k[1], k[0])]
+    saem = {}
+    pts = {}
+    for (ka, kb), (a, b) in arestas.items():
+        saem.setdefault(ka, []).append(kb)
+        pts[ka], pts[kb] = a, b
+    out = []
+    while saem:
+        ini = next(iter(saem))
+        ring, cur = [pts[ini]], ini
+        while True:
+            prox = saem.get(cur)
+            if not prox:
+                break
+            nxt = prox.pop()
+            if not prox:
+                del saem[cur]
+            if nxt == ini:
+                break
+            ring.append(pts[nxt])
+            cur = nxt
+        if len(ring) >= 3:
+            out.append(ring)
+    out.sort(key=lambda r: -abs(area(r)))
+    return [r for k, r in enumerate(out) if not any(j != k and abs(area(out[j])) > abs(area(r)) and dentro(out[j], *r[0]) for j in range(len(out)))]
+
+
 def main():
     src = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else 'app/assets/mundo.json'
     feats = json.load(open(src, encoding='utf-8'))['features']
-    paises = []
+    cs = []
     for f in feats:
         p = f['properties']
         if p['ADM0_A3'] == 'ATA':
             continue
         g = f['geometry']
         polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
-        aneis = []
-        for poly in polys:
-            ring = [natural_earth(lon, lat) for lon, lat in poly[0]]
-            aneis.append(simplifica(ring))
+        aneis = [orienta([tuple(q) for q in poly[0]]) for poly in polys]
+        proj = [[natural_earth(*q) for q in r] for r in aneis]
+        areas = sorted((area(r) for r in proj), reverse=True)
+        maior = max(proj, key=area)
+        xs, ys = [q[0] for q in maior], [q[1] for q in maior]
+        cs.append({'id': p['ADM0_A3'], 'n': p.get('NAME_PT') or p['NAME'], 'c': p['CONTINENT'],
+                   'aneis': aneis, 'area': sum(areas), 'maior': areas[0],
+                   'centro': ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)})
+    por_id = {c['id']: k for k, c in enumerate(cs)}
+    limite = cs[por_id[PAIS_REFERENCIA]]['area']
+
+    # fronteiras: quantos vértices dois países compartilham
+    donos = {}
+    for k, c in enumerate(cs):
+        for r in c['aneis']:
+            for q in r:
+                donos.setdefault(chave(q), set()).add(k)
+    adj = {}
+    for ks in donos.values():
+        if len(ks) > 1:
+            for a in ks:
+                for b in ks:
+                    if a != b:
+                        adj.setdefault(a, {}).setdefault(b, 0)
+                        adj[a][b] += 1
+
+    grupos = {k: {'ids': [k], 'area': c['area'], 'maior': c['maior']} for k, c in enumerate(cs)}
+    de = {k: k for k in grupos}
+    fixos = set()
+    while True:
+        cand = [g for g in grupos if g not in fixos and grupos[g]['area'] < limite]
+        if not cand:
+            break
+        g = min(cand, key=lambda k: grupos[k]['area'])
+        soma = {}
+        for a in grupos[g]['ids']:
+            for b, n in adj.get(a, {}).items():
+                if de[b] != g:
+                    soma[de[b]] = soma.get(de[b], 0) + n
+        if soma:
+            h = max(soma, key=soma.get)
+        else:
+            if grupos[g]['maior'] < MIN_AREA:
+                fixos.add(g)  # ilhotas sem vizinho: só desenho
+                continue
+            cont = cs[g]['c']
+            ops = sorted((math.dist(cs[g]['centro'], cs[h]['centro']), h) for h in grupos
+                         if h != g and cs[h]['c'] == cont and grupos[h]['maior'] >= MIN_AREA)
+            if not ops or ops[0][0] > DIST_MAX:
+                fixos.add(g)  # ilha longe de tudo: fica sozinha
+                continue
+            h = ops[0][1]
+        # o nome e o centro do grupo são os do maior membro
+        principal = max(grupos[g]['ids'] + grupos[h]['ids'], key=lambda k: cs[k]['area'])
+        grupos[h]['ids'] += grupos[g]['ids']
+        grupos[h]['area'] += grupos[g]['area']
+        grupos[h]['maior'] = max(grupos[h]['maior'], grupos[g]['maior'])
+        grupos[h]['principal'] = principal
+        for k in grupos[g]['ids']:
+            de[k] = h
+        del grupos[g]
+        fixos.discard(h)
+
+    brutos = []
+    for g, d in grupos.items():
+        ids = d['ids']
+        principal = d.get('principal', ids[0])
+        aneis = unir([r for k in ids for r in cs[k]['aneis']]) if len(ids) > 1 else cs[ids[0]]['aneis']
+        aneis = [simplifica([natural_earth(*q) for q in r]) for r in aneis]
         aneis.sort(key=area, reverse=True)
         maior = aneis[0]
         aneis = [maior] + [r for r in aneis[1:] if area(r) >= MIN_RING]
-        paises.append({'id': p['ADM0_A3'], 'n': p.get('NAME_PT') or p['NAME'], 'c': p['CONTINENT'],
-                       'ring': aneis, 'area': area(maior)})
-    xs = [x for c in paises for r in c['ring'] for x, _ in r]
-    ys = [y for c in paises for r in c['ring'] for _, y in r]
+        brutos.append({'id': cs[principal]['id'], 'n': cs[principal]['n'], 'c': cs[principal]['c'],
+                       'm': sorted(cs[k]['id'] for k in ids), 'ring': aneis, 'area': area(maior)})
+    xs = [x for c in brutos for r in c['ring'] for x, _ in r]
+    ys = [y for c in brutos for r in c['ring'] for _, y in r]
     x0, y0 = min(xs), min(ys)
     t = []
-    for c in paises:
+    for c in brutos:
         ax, ay = ancora(c['ring'][0])
         t.append({
-            'id': c['id'], 'n': c['n'], 'c': c['c'], 'j': 1 if c['area'] >= MIN_AREA else 0,
+            'id': c['id'], 'n': c['n'], 'c': c['c'], 'j': 1 if c['area'] >= MIN_AREA else 0, 'm': c['m'],
             'a': [round((ax - x0) * 10), round((ay - y0) * 10)],
             'p': [[round(v * 10) for x, y in r for v in (x - x0, y - y0)] for r in c['ring']],
         })
     t.sort(key=lambda c: c['id'])
-    dados = {'v': 1, 'w': round((max(xs) - x0) * 10), 'h': round((max(ys) - y0) * 10), 't': t}
+    dados = {'v': 2, 'w': round((max(xs) - x0) * 10), 'h': round((max(ys) - y0) * 10), 't': t}
     with open(out, 'w', encoding='utf-8') as fh:
         json.dump(dados, fh, ensure_ascii=False, separators=(',', ':'))
-    print(f'{len(t)} países, {sum(c["j"] for c in t)} jogáveis, {dados["w"]}x{dados["h"]}, '
+    print(f'{len(t)} territórios, {sum(c["j"] for c in t)} jogáveis, {dados["w"]}x{dados["h"]}, '
           f'{sum(len(c["p"]) for c in t)} anéis, {len(open(out, "rb").read()) // 1024} KB -> {out}')
+    for c in t:
+        if len(c['m']) > 1 and c['j']:
+            print('  junta:', c['n'], '<-', ', '.join(c['m']))
 
 
 main()
