@@ -1,0 +1,21 @@
+# Build / caches do Flutter (não versionar)
+app/build/
+app/.dart_tool/
+app/.flutter-plugins-dependencies
+app/.idea/
+app/*.iml
+
+# IDE / OS
+.idea/
+.DS_Store
+
+# Segredos de assinatura (keystore de upload — só se formos à Play Store)
+app/android/key.properties
+app/android/app/*.jks
+# EXCEÇÃO: o debug.keystore é versionado DE PROPÓSITO (credenciais padrão do Android debug, não
+# são segredo): a assinatura estável permite atualizar o APK por cima do instalado.
+!app/android/app/debug.keystore
+
+# APK/AAB soltos (o build sai na nuvem)
+*.apk
+*.aab

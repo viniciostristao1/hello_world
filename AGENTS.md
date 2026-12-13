@@ -1,0 +1,112 @@
+# AGENTS.md — Conquista Mundo
+
+Entrada única do projeto: regras, estado atual e referência. O `CLAUDE.md` só aponta para cá.
+
+Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa-múndi inteiro** (cada país é um território). Mapa: §0 ordem de leitura · §1 regras de ouro · §2 código, armadilhas e lógica central · §3 verificação · §4 versão e publicação · §5 pronto · §6 canal externo (não se aplica) · **§7 estado atual** · **§8 o jogo**.
+
+## 0. Ordem de leitura
+1. **Este `AGENTS.md` inteiro** (§0–§8).
+2. **Ao abrir a sessão:** `git log -5` e o §7. É a memória entre sessões.
+3. **A skill do pedido** (tabela abaixo), antes de agir.
+4. [`APRENDIZADOS.md`](APRENDIZADOS.md): só as ~5 entradas do topo.
+5. [`ARQUITETURA.md`](ARQUITETURA.md): como o jogo é montado e as regras de jogo.
+6. [`IDEIAS.md`](IDEIAS.md): o que vem. Se existir `IMPOSSIVEL.md`, consultar antes de propor algo novo.
+7. [`PROTOCOLO_VPS.md`](PROTOCOLO_VPS.md): antes de rodar `analyze` ou `test`.
+8. O código da parte que vai tocar (`app/lib/game/` para regra, `app/lib/features/jogo/` para tela).
+
+**Papéis dos docs:** `AGENTS` regras, estado e referência · `ARQUITETURA` estrutura e regras de jogo · `APRENDIZADOS` diário técnico (topo = mais recente) · `ATUALIZACOES` o que mudou para o jogador · `IDEIAS` futuro · `PROTOCOLO_VPS` como rodar na VPS · `scripts/guarda_docs.py` confere os docs (§3).
+
+**Skills** (`.claude/skills/`; skill fora desta tabela é skill esquecida):
+
+| Skill | Por que existe | Quando usar | Como operar | Fonte da verdade |
+|---|---|---|---|---|
+| [`publicar-conquista`](.claude/skills/publicar-conquista/SKILL.md) | Publicar tem ordem fixa (versão, CI, release) | terminou uma mudança do app e vai entregar o APK | verificar → versão → push → CI verde → `release.sh` → conferir o APK → link | §4 e `PROTOCOLO_VPS.md` |
+
+## 1. Regras de ouro
+- **Só esta pasta** (`/root/conquista_mundo/`): o trading mexe com dinheiro real, e os outros apps têm repositório e regras próprios.
+- **Fidelidade ao State.io é o alvo.** Arrastar de um país seu até outro manda todas as tropas em aviões, com a seta indicando o destino antes de soltar. Mudança que afasta disso é decisão do dono, não minha. O que o jogo tem de diferente de propósito: o mapa é o mundo inteiro.
+- **Dados do mapa:** Natural Earth (domínio público). O `mundo.json` é gerado por `scripts/gerar_mapa.py`; mudar o mapa é mudar o script e regerar, nunca editar o JSON à mão.
+- **Sem build de APK na VPS:** ela é fraca e dividida com o robô do trading; o APK sai só pela CI. Verificação local pelo `PROTOCOLO_VPS.md` (§3).
+- **Assinatura estável:** `app/android/app/debug.keystore` é versionada de propósito (credencial padrão de debug, não é segredo). Apagar ou regenerar faz o Android recusar a atualização por cima da versão instalada.
+- **Sem segredo no repositório.** O jogo é offline e não precisa de chave.
+- **Pode reorganizar o código** quando ajudar (juntar o que se repete, extrair, renomear), com a suíte inteira verde antes e depois. Apagar teste ou asset: dizer o motivo no commit e ao dono.
+- **A regra do jogo mora em `game/`**, sem import de widget, para continuar testável sem tela.
+
+## 2. Código: convenções, armadilhas e lógica central
+**Convenções** (conferidas em 2026-12-13):
+- Texto de UI em português (pt-BR); código e comentários em português.
+- Cores só em `Cores` (`app/lib/theme/cores.dart`).
+- Estado de tela com `StatefulWidget`; a partida é um objeto de Dart puro (`Partida`), repintado por `ValueNotifier` (sem `setState` por quadro).
+- Pacotes: só o SDK do Flutter por enquanto.
+
+**Armadilhas que valem hoje:**
+- **Toque sob o HUD:** os botões do topo cobrem o mapa. Em teste de gesto, comece o arrasto longe do canto superior (v0.1.0).
+- **Animação sem fim:** o `Ticker` da partida nunca termina, então `pumpAndSettle` trava. Nos testes, `pump` com duração fixa (v0.1.0).
+- **Texto no teste headless vira quadrado preto** (sem fonte). A prévia em PNG serve para forma, cor e posição, não para ler números.
+- **Fim do arrasto:** `onScaleEnd` dispara também quando entra um segundo dedo; só se envia com `pointerCount == 0` (v0.1.0).
+
+**Lógica central:**
+- `Partida.enviar` manda `floor(tropas)` de cada origem e deixa a fração; chegada em território alheio só conquista com mais aviões que a defesa.
+- A produção do `avancar` roda antes das chegadas do mesmo quadro: por isso, nos testes, os números no instante do pouso são exatos.
+- `Mundo.ondeToca`: o menor país que contém o ponto vence (Lesoto dentro da África do Sul); sem acerto, vale a âncora mais próxima dentro da tolerância (dedo em país pequeno).
+- Países com maior anel abaixo de `MIN_AREA` (14 unidades²) em `gerar_mapa.py` ficam só no desenho (`jogavel: false`).
+
+## 3. Verificação local
+Pelo `PROTOCOLO_VPS.md` (um `flutter` por vez, em segundo plano com log), em `app/`:
+```bash
+/root/flutter/bin/flutter analyze lib/ test/
+/root/flutter/bin/flutter test --concurrency=1
+python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
+```
+**Prévia em PNG** (sem emulador): teste temporário `test/_previa_test.dart` que desenha o `MapaPainter` num `PictureRecorder`, converte com `toByteData(rawRgba)` dentro de `tester.runAsync`, monta o PNG em Dart puro, imprime em base64 (linhas `PNGB64:`) e o Python decodifica no scratchpad; abrir com o Read e apagar o teste. Funcionou em 2026-12-13 (uma captura por processo). Para ver de perto, mudar `Camera.zoomEm`.
+
+## 4. Versão e publicação
+- **Versão nos dois lugares:** `app/pubspec.yaml` (`X.Y.Z+N`, o `+N` sempre cresce) e `app/lib/util/versao.dart` (`kVersao`). O `versao_test` e o guarda de docs travam a igualdade.
+- **CI:** `.github/workflows/build-apk.yml` compila o APK universal a cada push em `app/**` e publica no release rolling `ci-latest`. Push só de docs, skills e scripts não dispara a CI.
+- **Release:** `scripts/release.sh vX.Y.Z "nota"` corta a versão nomeada, com o asset de nome fixo `conquista-mundo.apk` (link perene em `releases/latest/download/`). A skill `publicar-conquista` tem a ordem.
+- **Autorização:** com o repositório remoto criado, fechar o ciclo (commit, push, release, link) sem pedir, como nos outros apps. **O remoto ainda não existe** (§7).
+- Commit sempre com `git add` pelos caminhos, nunca `-A`.
+
+## 5. Pronto (Definition of Done)
+- [ ] `flutter analyze lib/ test/` sem avisos e a suíte inteira verde (um comando por vez).
+- [ ] Mudou tela ou desenho: prévia em PNG conferida.
+- [ ] Mudou regra: teste novo em `test/partida_test.dart` (primeiro o que falha, depois o conserto).
+- [ ] Versão nos dois lugares, `ATUALIZACOES.md` e `APRENDIZADOS.md` (topo) em dia.
+- [ ] §7 deste arquivo atualizado e `python3 scripts/guarda_docs.py` imprimindo "ok".
+- [ ] Erro que custou caro: lição de uma linha no §2, no mesmo commit da correção.
+- [ ] Correção que o dono teve de pedir: entrada no `APRENDIZADOS.md` (o diário também mede a qualidade).
+
+## 6. Canal externo
+Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
+
+## 7. Estado atual (2026-12-13)
+- A versão `0.1.0+1` está só local: ainda **não há repositório remoto nem APK**. O `git init` foi feito e há um commit local.
+- **Testes:** 22 verdes (`mundo`, `partida`, `jogo_screen`, `versao`), `analyze` limpo. Guarda de docs: "ok".
+- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, barra de domínio, pausa, tela de vitória e derrota.
+- **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 169 países, tamanho dos toques); nenhum build de APK foi feito.
+- **Decisões minhas que o dono ainda não viu** (mudar se não gostar):
+  - jogo deitado (paisagem) e em tela cheia;
+  - vitória = eliminar todos os rivais, como no State.io (não precisa tomar os neutros);
+  - 169 dos 241 países do mapa são jogáveis; os micro-países (Mônaco, Malta, Singapura...) ficam só no desenho;
+  - emblemas das facções são formas simples (escudo, asas, coração, estrela...), não os leões e águias do State.io.
+- **Pendências (precisam do dono):** criar o repositório no GitHub (sugestão: `viniciostristao1/conquista_mundo`, público para a CI de graça, como o Primeiras Palavras) e então publicar o primeiro APK; nome definitivo do jogo e ícone.
+- **Próximos passos prováveis** (em `IDEIAS.md`): ajustes de fidelidade ao State.io depois que o dono jogar a primeira versão.
+
+## 8. O jogo (referência)
+**O que é:** guerra por territórios no mapa-múndi. Cada país é um território que produz tropas; você arrasta de um país seu até outro e as tropas voam em aviõezinhos; passando da defesa, o país é seu. As regras estão no `ARQUITETURA.md`.
+
+**Público:** o dono (jogador casual de celular); sem login, sem internet, sem anúncios.
+
+**Técnico:** Flutter (Dart `^3.12.2`), Android, offline; `CustomPainter` desenha o mapa e os aviões; mapa de países do Natural Earth 50m em `app/assets/mundo.json` (~841 KB).
+
+**Estrutura** (conferida com `ls` em 2026-12-13):
+```
+AGENTS.md CLAUDE.md README.md ARQUITETURA.md PROTOCOLO_VPS.md APRENDIZADOS.md ATUALIZACOES.md IDEIAS.md
+.claude/skills/publicar-conquista/   .github/workflows/build-apk.yml
+scripts/   gerar_mapa.py  guarda_docs.py  release.sh
+app/       pubspec.yaml  assets/mundo.json  android/  lib/  test/
+app/lib/   main.dart  game/  models/  theme/  util/  features/{jogo,menu}/
+app/test/  ajuda.dart  mundo_test.dart  partida_test.dart  jogo_screen_test.dart  versao_test.dart
+```
+
+**Ambiente:** Flutter em `/root/flutter` (rodar como root avisa, mas funciona); CI com Flutter 3.44.7 e Java 17.
