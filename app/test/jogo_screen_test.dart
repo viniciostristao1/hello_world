@@ -1,4 +1,5 @@
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
+import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,5 +70,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     expect(s.camera.desloc, isNot(antes));
     expect(s.partida.esquadroes, isEmpty);
+  });
+
+  testWidgets('depois de escolher o país o mapa continua ocupando a tela inteira e dá para arrastar', (tester) async {
+    final s = await abrir(tester);
+    final mapa = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is MapaPainter);
+    expect(tester.getSize(mapa), const Size(800, 400));
+    await tester.tapAt(s.telaDe(bra)); // o caminho real: o aviso "toque no país" some e o layout muda
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getSize(mapa), const Size(800, 400), reason: 'o mapa encolheu para a faixa do topo');
+    final de = s.telaDe(bra), para = s.telaDe(arg);
+    final g = await tester.startGesture(de);
+    await g.moveTo(Offset.lerp(de, para, 0.5)!);
+    await g.moveTo(para);
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.partida.esquadroes.length, 1);
+  });
+
+  testWidgets('o botão de velocidade alterna 1×, 2× e 0,5× e muda o ritmo da produção', (tester) async {
+    final s = await abrir(tester);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 50));
+    final t0 = s.partida.estado[bra].tropas;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final normal = s.partida.estado[bra].tropas - t0; // ~1 s a 1×
+    await tester.tap(find.byKey(const Key('velocidade')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.velocidade, 2);
+    final t1 = s.partida.estado[bra].tropas;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final dobro = s.partida.estado[bra].tropas - t1;
+    expect(dobro, closeTo(normal * 2, 0.15));
+    await tester.tap(find.byKey(const Key('velocidade')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.velocidade, 0.5);
+    await tester.tap(find.byKey(const Key('velocidade')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.velocidade, 1);
+  });
+
+  testWidgets('a barra do topo fica no topo, sem cobrir o meio do mapa', (tester) async {
+    final s = await abrir(tester);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getTopLeft(find.byKey(const Key('velocidade'))).dy, lessThan(80));
   });
 }

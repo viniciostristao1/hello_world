@@ -27,6 +27,9 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
 
   GestoSeta? _gesto;
   bool _pausado = false;
+
+  /// Velocidade do jogo (a produção de 1 tropa/s e o voo andam juntos): 0,5×, 1× ou 2×.
+  double velocidade = 1;
   Duration _ultimo = Duration.zero;
   Size _tela = Size.zero;
   bool _ajustado = false;
@@ -50,7 +53,7 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
   void _aCadaQuadro(Duration t) {
     final dt = ((t - _ultimo).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _ultimo = t;
-    if (!_pausado) partida.avancar(dt);
+    if (!_pausado) partida.avancar(dt * velocidade);
     _quadro.value++;
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
@@ -130,7 +133,9 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
           camera.ajustar(_tela, Size(widget.mundo.largura, widget.mundo.altura));
           _ajustado = true;
         }
-        return Stack(children: [
+        // expand: sem isso a pilha encolhe para o maior filho não posicionado (a barra do topo, 64 px)
+        // assim que o aviso "toque no país" some, e o mapa só pinta e só recebe toque nessa faixa
+        return Stack(fit: StackFit.expand, children: [
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -150,8 +155,12 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
               ),
             ),
           ),
-          SafeArea(
-            child: Padding(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
               padding: const EdgeInsets.all(8),
               child: Row(children: [
                 IconButton.filled(
@@ -163,6 +172,18 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
                 const SizedBox(width: 12),
                 Expanded(child: BarraDominio(partida: partida, repaint: _quadro)),
                 const SizedBox(width: 12),
+                TextButton(
+                  key: const Key('velocidade'),
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.white70,
+                    foregroundColor: Cores.texto,
+                    minimumSize: const Size(56, 48),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  ),
+                  onPressed: () => setState(() => velocidade = velocidade == 1 ? 2 : (velocidade == 2 ? 0.5 : 1)),
+                  child: Text(velocidade == 0.5 ? '0,5×' : '${velocidade.toInt()}×'),
+                ),
+                const SizedBox(width: 8),
                 IconButton.filled(
                   style: IconButton.styleFrom(backgroundColor: Colors.white70, foregroundColor: Cores.texto),
                   onPressed: () => setState(() => _pausado = !_pausado),
@@ -170,6 +191,7 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
                   tooltip: _pausado ? 'Continuar' : 'Pausar',
                 ),
               ]),
+            ),
             ),
           ),
           if (!partida.iniciada)
