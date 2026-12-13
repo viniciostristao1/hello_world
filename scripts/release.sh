@@ -13,9 +13,9 @@
 #   2. cria o release <versao> com asset versionado + de NOME FIXO (hello-world.apk).
 #
 # O nome fixo faz o link abaixo apontar SEMPRE pro APK mais novo (sem trocar de URL):
-#   https://github.com/viniciostristao1/conquista_mundo/releases/latest/download/hello-world.apk
+#   https://github.com/viniciostristao1/hello_world/releases/latest/download/hello-world.apk
 set -euo pipefail
-REPO=viniciostristao1/conquista_mundo
+REPO=viniciostristao1/hello_world
 
 VER="${1:?uso: scripts/release.sh <versao> \"<nota>\"  (ex: v0.1.0)}"
 NOTA="${2:-$VER}"

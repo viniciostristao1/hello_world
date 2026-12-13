@@ -66,7 +66,7 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 - **Versão nos dois lugares:** `app/pubspec.yaml` (`X.Y.Z+N`, o `+N` sempre cresce) e `app/lib/util/versao.dart` (`kVersao`). O `versao_test` e o guarda de docs travam a igualdade.
 - **CI:** `.github/workflows/build-apk.yml` compila o APK universal a cada push em `app/**` e publica no release rolling `ci-latest`. Push só de docs, skills e scripts não dispara a CI.
 - **Release:** `scripts/release.sh vX.Y.Z "nota"` corta a versão nomeada, com o asset de nome fixo `hello-world.apk` (link perene em `releases/latest/download/`). A skill `publicar-conquista` tem a ordem.
-- **Autorização:** com o repositório remoto criado, fechar o ciclo (commit, push, release, link) sem pedir, como nos outros apps. **O remoto ainda não existe** (§7).
+- **Autorização:** com o repositório remoto criado, fechar o ciclo (commit, push, release, link) sem pedir, como nos outros apps. Remoto: `viniciostristao1/hello_world` (público, criado em 2026-12-13).
 - Commit sempre com `git add` pelos caminhos, nunca `-A`.
 
 ## 5. Pronto (Definition of Done)
@@ -82,7 +82,7 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
 ## 7. Estado atual (2026-12-13)
-- A versão `0.1.0+1` está só local: ainda **não há repositório remoto nem APK**. O `git init` foi feito e há um commit local.
+- A versão `0.1.0+1` está no GitHub (`viniciostristao1/hello_world`, público); o primeiro APK sai pela CI (ver o fim deste §7).
 - **Testes:** 22 verdes (`mundo`, `partida`, `jogo_screen`, `versao`), `analyze` limpo. Guarda de docs: "ok".
 - **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, barra de domínio, pausa, tela de vitória e derrota.
 - **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 169 países, tamanho dos toques); nenhum build de APK foi feito.
@@ -91,7 +91,7 @@ Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
   - vitória = eliminar todos os rivais, como no State.io (não precisa tomar os neutros);
   - 169 dos 241 países do mapa são jogáveis; os micro-países (Mônaco, Malta, Singapura...) ficam só no desenho;
   - emblemas das facções são formas simples (escudo, asas, coração, estrela...), não os leões e águias do State.io.
-- **Pendências (precisam do dono):** criar o repositório no GitHub (sugestão: `viniciostristao1/hello_world`; a pasta local continua `conquista_mundo`, e o `release.sh` ainda aponta para esse nome de repositório, a ajustar ao criar) e então publicar o primeiro APK; ícone do app.
+- **Pendências (precisam do dono):** ícone do app (hoje é o padrão do Flutter) e jogar a primeira versão para dizer o que ajustar.
 - **Próximos passos prováveis** (em `IDEIAS.md`): ajustes de fidelidade ao State.io depois que o dono jogar a primeira versão.
 
 ## 8. O jogo (referência)
