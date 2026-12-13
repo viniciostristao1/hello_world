@@ -8,7 +8,10 @@ void main() {
   final bra = idx(mundo, 'BRA'), arg = idx(mundo, 'ARG'), usa = idx(mundo, 'USA');
 
   Partida nova({int adversarios = 3, int semente = 7, Dificuldade d = Dificuldade.normal}) {
-    final p = Partida.nova(mundo, Config(adversarios: adversarios, semente: semente, dificuldade: d));
+    // IAs desligadas por padrão: os testes de regra precisam de alvo e chegada que ninguém mais mexe
+    final p = Partida.nova(mundo, Config(adversarios: adversarios, semente: semente, dificuldade: d))
+      ..iaAtiva = false
+      ..diplomaciaAtiva = false;
     p.iniciar(bra);
     return p;
   }
@@ -160,7 +163,7 @@ void main() {
 
   test('as IAs se expandem sozinhas e a mesma semente dá o mesmo jogo', () {
     List<int> jogo() {
-      final p = nova(semente: 11, d: Dificuldade.dificil);
+      final p = nova(semente: 11, d: Dificuldade.dificil)..iaAtiva = true;
       rodar(p, 90);
       return p.contagem;
     }
@@ -170,12 +173,149 @@ void main() {
     expect(jogo(), c);
   });
 
-  test('os aviões voam a 1/4 da velocidade original: 65 unidades de mapa por segundo', () {
+  test('os aviões voam a 1/8 da velocidade original: 32,5 unidades de mapa por segundo', () {
     final p = nova();
     p.enviar([bra], arg, kJogador);
     final s = p.esquadroes.single;
-    expect(kVelocidadeAviao, 65);
-    expect(s.duracao, closeTo((s.para - s.de).distance / 65, 1e-9));
-    expect(s.duracao, greaterThan(1.5), reason: 'Brasil–Argentina levava ~0,5 s antes');
+    expect(kVelocidadeAviao, 32.5);
+    expect(s.duracao, closeTo((s.para - s.de).distance / 32.5, 1e-9));
+    expect(s.duracao, greaterThan(3), reason: 'Brasil–Argentina levava ~0,5 s na v0.1');
+  });
+
+  group('diplomacia', () {
+    Partida jogo({int rivais = 3}) {
+      final p = nova(adversarios: rivais, semente: 4)
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false;
+      p.estado[bra].tropas = 90; // o jogador é o mais forte
+      return p;
+    }
+
+    test('a IA aceita a aliança se o jogador tem mais aviões, e a guerra entre eles acaba', () {
+      final p = jogo();
+      p.declararGuerra(kJogador, 1);
+      expect(p.relacao(kJogador, 1), Relacao.guerra);
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      expect(p.relacao(kJogador, 1), Relacao.aliada);
+      expect(p.emGuerra(kJogador, 1), isFalse);
+      expect(p.avisos.last.tipo, TipoAviso.alianca);
+    });
+
+    test('a IA recusa se o jogador tem menos aviões que ela', () {
+      final p = jogo();
+      p.estado[bra].tropas = 5;
+      expect(p.propor(kJogador, 1), RespostaAlianca.recusou);
+      expect(p.aliados(kJogador, 1), isFalse);
+    });
+
+    test('uma aliança tem no máximo 3 jogadores', () {
+      final p = jogo(rivais: 4);
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      expect(p.propor(kJogador, 2), RespostaAlianca.aceitou);
+      expect(p.membrosAlianca(kJogador), {0, 1, 2});
+      expect(p.propor(kJogador, 3), RespostaAlianca.cheia);
+      p.estado[p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 3)].tropas = 99;
+      expect(p.propor(3, 1), RespostaAlianca.cheia, reason: 'juntaria 3 + 2');
+      expect(p.propor(kJogador, 1), RespostaAlianca.jaAliados);
+    });
+
+    test('declarar guerra a um aliado tira você da aliança; os outros continuam aliados', () {
+      final p = jogo(rivais: 3);
+      p.propor(kJogador, 1);
+      p.propor(kJogador, 2);
+      p.declararGuerra(kJogador, 1);
+      expect(p.emGuerra(kJogador, 1), isTrue);
+      expect(p.aliados(kJogador, 1), isFalse);
+      expect(p.aliados(kJogador, 2), isFalse, reason: 'quem sai deixa a aliança inteira');
+      expect(p.aliados(1, 2), isTrue);
+      expect(p.avisos.last.tipo, TipoAviso.guerra);
+    });
+
+    test('tropas mandadas a território de aliado reforçam em vez de atacar', () {
+      final p = jogo();
+      p.propor(kJogador, 1);
+      final dele = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      p.estado[dele].tropas = 10;
+      p.enviar([bra], dele, kJogador);
+      final voo = p.esquadroes.single.duracao; // o território do aliado também produz durante o voo
+      ateChegar(p);
+      expect(p.estado[dele].dono, 1);
+      expect(p.estado[dele].tropas, closeTo(100 + voo, 0.3));
+    });
+
+    /// Deixa só dois alvos baratos para a IA [f]: um neutro e um território do jogador.
+    ({int neutro, int jogador}) cenario(Partida p, int f) {
+      final base = p.mundo.territorios[p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == f)].ancora;
+      for (final i in p.mundo.jogaveis) {
+        if (p.estado[i].dono != f) p.estado[i].tropas = 99;
+      }
+      final neutro = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro && i != arg && i != usa);
+      double d(int i) => (p.mundo.territorios[i].ancora - base).distance / 50;
+      p.estado[neutro].tropas = 20;
+      // sem guerra o neutro ganha por 12 pontos; com guerra o jogador ganha por 8
+      p.estado[bra].tropas = p.estado[neutro].tropas + d(neutro) - d(bra) + 12;
+      if (p.estado[bra].tropas < 0) p.estado[bra].tropas = 0;
+      return (neutro: neutro, jogador: bra);
+    }
+
+    test('a IA prioriza atacar quem declarou guerra a ela', () {
+      final p = jogo();
+      final c = cenario(p, 1);
+      if (p.estado[bra].tropas == 0) return; // geometria sem folga para o teste
+      expect(p.alvoDaIA(1), c.neutro, reason: 'sem guerra, o mais barato');
+      p.declararGuerra(kJogador, 1);
+      expect(p.alvoDaIA(1), c.jogador, reason: 'em guerra, o inimigo vem primeiro');
+    });
+
+    test('a IA nunca escolhe território de aliado como alvo', () {
+      final p = jogo();
+      cenario(p, 1);
+      p.estado[bra].tropas = 1; // o mais barato do mapa
+      expect(p.alvoDaIA(1), bra, reason: 'sem aliança a IA ataca o território mais fraco');
+      p.estado[bra].tropas = 90;
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      p.estado[bra].tropas = 1; // continua o mais barato, mas agora é de aliado
+      for (var k = 0; k < 20; k++) {
+        expect(p.estado[p.alvoDaIA(1)!].dono, isNot(kJogador));
+      }
+    });
+
+    test('a IA pede aliança ao jogador; ele aceita (ou deixa expirar)', () {
+      final p = nova(semente: 9)..diplomaciaAtiva = true;
+      for (var t = 0.0; t < 400 && p.pedido == null; t += 0.05) {
+        p.avancar(0.05);
+      }
+      expect(p.pedido, isNotNull, reason: 'em 400 s alguma IA deveria pedir');
+      final de = p.pedido!.de;
+      p.responderPedido(true);
+      expect(p.pedido, isNull);
+      expect(p.aliados(kJogador, de), isTrue);
+
+      final q = nova(semente: 9)..diplomaciaAtiva = true;
+      q.pedido = PedidoAlianca(1, q.tempo + 25);
+      for (var t = 0.0; t < 30; t += 0.05) {
+        q.avancar(0.05);
+        if (q.pedido == null) break;
+      }
+      expect(q.aliados(kJogador, 1), isFalse);
+    });
+
+    test('as IAs se aliam entre si: a mais forte propõe e a mais fraca aceita', () {
+      final p = nova(adversarios: 2, semente: 5)..diplomaciaAtiva = true;
+      for (final i in p.mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.estado[i].tropas = 99;
+        if (p.estado[i].dono == 2) p.estado[i].tropas = 5;
+      }
+      for (var t = 0.0; t < 600 && !p.aliados(1, 2); t += 0.05) {
+        p.avancar(0.05);
+      }
+      expect(p.aliados(1, 2), isTrue);
+    });
+
+    test('12 jogadores: 11 rivais cabem no mapa, cada um com o seu território', () {
+      final p = nova(adversarios: 11, semente: 2);
+      expect(p.faccoes, 12);
+      expect(p.contagem, List.filled(12, 1));
+    });
   });
 }

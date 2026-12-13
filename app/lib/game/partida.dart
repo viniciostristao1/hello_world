@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../models/mundo.dart';
 
 /// Dono de um território sem facção.
@@ -11,8 +13,14 @@ const int kJogador = 0;
 
 const double kProducaoPorSeg = 1.0;
 const double kTetoProducao = 99;
-const double kVelocidadeAviao = 65; // unidades de mapa por segundo (1/4 da v0.1; pedido do dono)
+const double kVelocidadeAviao = 32.5; // unidades de mapa por segundo (1/8 da v0.1; o dono pediu 1/4 e depois a metade disso)
 const int kTropasIniciais = 25;
+
+/// Máximo de facções controladas pela IA (12 jogadores no total, contando o jogador).
+const int kMaxAdversarios = 11;
+
+/// Máximo de jogadores numa mesma aliança.
+const int kMaxAlianca = 3;
 
 enum Dificuldade {
   facil(3.6),
@@ -27,10 +35,37 @@ enum Dificuldade {
 
 enum Resultado { andamento, vitoria, derrota }
 
+enum Relacao { neutra, aliada, guerra }
+
+/// O que aconteceu quando alguém propôs uma aliança.
+enum RespostaAlianca { aceitou, recusou, cheia, jaAliados, eliminado }
+
+enum TipoAviso { alianca, guerra }
+
+/// Fato diplomático para a tela mostrar ("Azuis + Verdes: aliança formada").
+class Aviso {
+  Aviso(this.tipo, this.a, this.b, this.em);
+
+  final TipoAviso tipo;
+  final int a;
+  final int b;
+
+  /// `Partida.tempo` em que aconteceu.
+  final double em;
+}
+
+/// Uma IA pede aliança ao jogador; some sozinho se ele não responder até [expira].
+class PedidoAlianca {
+  PedidoAlianca(this.de, this.expira);
+
+  final int de;
+  final double expira;
+}
+
 class Config {
   const Config({this.adversarios = 3, this.dificuldade = Dificuldade.normal, this.semente = 1});
 
-  /// De 1 a 6 facções controladas pela IA.
+  /// De 1 a 11 facções controladas pela IA.
   final int adversarios;
   final Dificuldade dificuldade;
   final int semente;
@@ -76,7 +111,8 @@ class Esquadrao {
 /// Regras do jogo, sem nada de tela: dá para testar e rodar sem Flutter.
 class Partida {
   Partida._(this.mundo, this.config, this._rng, this.estado)
-      : _relogioIA = List.filled(config.adversarios + 1, 0.0);
+      : _relogioIA = List.filled(config.adversarios + 1, 0.0),
+        _relogioDiplo = List.filled(config.adversarios + 1, 0.0);
 
   factory Partida.nova(Mundo mundo, Config config) {
     final rng = math.Random(config.semente);
@@ -96,11 +132,21 @@ class Partida {
   final List<EstadoTerritorio> estado;
   final List<Esquadrao> esquadroes = [];
   final List<double> _relogioIA;
+  final List<double> _relogioDiplo;
+
+  /// Alianças vigentes (2 ou 3 facções cada). Quem está fora de todas está sozinho.
+  final List<Set<int>> aliancas = [];
+  final Set<int> _guerras = {};
+  final List<Aviso> avisos = [];
+  PedidoAlianca? pedido;
 
   double tempo = 0;
 
   /// Desliga as jogadas das IAs (testes que precisam de um alvo que ninguém mais ataque).
   bool iaAtiva = true;
+
+  /// Desliga só a diplomacia das IAs (aliar-se entre elas e pedir aliança ao jogador).
+  bool diplomaciaAtiva = true;
   bool iniciada = false;
   Resultado resultado = Resultado.andamento;
 
@@ -114,6 +160,7 @@ class Partida {
   /// Fixa o país do jogador e espalha as IAs pelo mundo (cada uma bem longe das anteriores).
   void iniciar(int inicioJogador) {
     assert(mundo.territorios[inicioJogador].jogavel);
+    assert(config.adversarios >= 1 && config.adversarios <= kMaxAdversarios);
     final escolhidos = <int>[inicioJogador];
     _tomar(inicioJogador, kJogador);
     for (var f = 1; f < faccoes; f++) {
@@ -130,6 +177,7 @@ class Partida {
       escolhidos.add(i);
       _tomar(i, f);
       _relogioIA[f] = config.dificuldade.intervaloIA * (1 + _rng.nextDouble());
+      _relogioDiplo[f] = 20 + _rng.nextDouble() * 25;
     }
     iniciada = true;
     _recontar();
@@ -190,12 +238,23 @@ class Partida {
         _jogadaIA(f);
       }
     }
+    if (diplomaciaAtiva) {
+      for (var f = 1; f < faccoes; f++) {
+        _relogioDiplo[f] -= dt;
+        if (_relogioDiplo[f] <= 0) {
+          _relogioDiplo[f] += 25 + _rng.nextDouble() * 25;
+          _diplomaciaIA(f);
+        }
+      }
+    }
+    final p = pedido;
+    if (p != null && (tempo > p.expira || !viva(p.de) || aliados(p.de, kJogador))) pedido = null;
     _recontar();
   }
 
   void _chegada(Esquadrao s) {
     final e = estado[s.destino];
-    if (e.dono == s.dono) {
+    if (e.dono != kNeutro && aliados(e.dono, s.dono)) {
       e.tropas += s.quantidade;
       return;
     }
@@ -226,28 +285,147 @@ class Partida {
     }
   }
 
-  /// IA simples: escolhe o alvo mais barato e mais perto da sua maior base e junta as origens
-  /// (das mais próximas do alvo) até somar mais tropas que a defesa.
-  void _jogadaIA(int f) {
+  // ---- diplomacia ----
+
+  /// Alianças valem entre quem está no mesmo conjunto; cada um é aliado de si mesmo.
+  Set<int> membrosAlianca(int f) {
+    for (final a in aliancas) {
+      if (a.contains(f)) return a;
+    }
+    return {f};
+  }
+
+  bool aliados(int a, int b) => a == b || (a >= 0 && b >= 0 && membrosAlianca(a).contains(b));
+
+  static int _chave(int a, int b) => a < b ? a * 100 + b : b * 100 + a;
+
+  bool emGuerra(int a, int b) => a != b && _guerras.contains(_chave(a, b));
+
+  Relacao relacao(int a, int b) =>
+      aliados(a, b) ? Relacao.aliada : (emGuerra(a, b) ? Relacao.guerra : Relacao.neutra);
+
+  /// Força de uma facção: aviões parados nos territórios mais os que estão voando.
+  double forca(int f) {
+    var s = 0.0;
+    for (final i in mundo.jogaveis) {
+      if (estado[i].dono == f) s += estado[i].inteiras;
+    }
+    for (final e in esquadroes) {
+      if (e.dono == f) s += e.quantidade;
+    }
+    return s;
+  }
+
+  /// As duas alianças juntas ainda cabem no limite de [kMaxAlianca]?
+  bool cabeAlianca(int a, int b) => {...membrosAlianca(a), ...membrosAlianca(b)}.length <= kMaxAlianca;
+
+  /// [de] propõe aliança a [para]. A IA só aceita se [de] tiver mais aviões que ela (e que cada
+  /// membro da aliança dela). Quem aceita sai da guerra com todos os novos aliados.
+  RespostaAlianca propor(int de, int para) {
+    if (!viva(para)) return RespostaAlianca.eliminado;
+    if (aliados(de, para)) return RespostaAlianca.jaAliados;
+    if (!cabeAlianca(de, para)) return RespostaAlianca.cheia;
+    final fd = forca(de);
+    for (final m in membrosAlianca(para)) {
+      if (fd <= forca(m)) return RespostaAlianca.recusou;
+    }
+    _unir(de, para);
+    return RespostaAlianca.aceitou;
+  }
+
+  void _unir(int a, int b) {
+    final novo = {...membrosAlianca(a), ...membrosAlianca(b)};
+    aliancas.removeWhere((g) => g.any(novo.contains));
+    aliancas.add(novo);
+    for (final x in novo) {
+      for (final y in novo) {
+        if (x < y) _guerras.remove(_chave(x, y));
+      }
+    }
+    avisos.add(Aviso(TipoAviso.alianca, a, b, tempo));
+  }
+
+  /// [de] declara guerra a [contra]. Se eram aliados, [de] sai da aliança (os outros seguem).
+  /// A partir daí [contra] passa a priorizar [de] como alvo.
+  void declararGuerra(int de, int contra) {
+    if (de == contra || contra == kNeutro || de == kNeutro) return;
+    if (aliados(de, contra)) {
+      final g = membrosAlianca(de);
+      g.remove(de);
+      if (g.length < 2) aliancas.remove(g);
+    }
+    _guerras.add(_chave(de, contra));
+    avisos.add(Aviso(TipoAviso.guerra, de, contra, tempo));
+  }
+
+  /// O jogador responde ao pedido de aliança de uma IA (sem a regra dos aviões: a decisão é dele).
+  void responderPedido(bool aceitar) {
+    final p = pedido;
+    pedido = null;
+    if (p == null || !aceitar || !viva(p.de) || !cabeAlianca(p.de, kJogador)) return;
+    _unir(p.de, kJogador);
+  }
+
+  /// A IA [f] tenta uma aliança: com outra IA mais fraca (que aceita pela regra dos aviões) ou,
+  /// pedindo ao jogador, que decide.
+  void _diplomaciaIA(int f) {
+    if (!viva(f)) return;
+    final cands = [
+      for (var g = 0; g < faccoes; g++)
+        if (g != f && viva(g) && !aliados(f, g) && !emGuerra(f, g) && cabeAlianca(f, g)) g,
+    ];
+    if (cands.isEmpty) return;
+    final g = cands[_rng.nextInt(cands.length)];
+    if (g == kJogador) {
+      if (pedido == null && tempo > 20 && _rng.nextDouble() < 0.5) pedido = PedidoAlianca(f, tempo + 25);
+    } else if (forca(f) > forca(g) && _rng.nextDouble() < 0.5) {
+      propor(f, g);
+    }
+  }
+
+  /// Aliado de alguém com quem [f] está em guerra.
+  bool _aliadoDeInimigo(int f, int dono) =>
+      membrosAlianca(dono).any((m) => m != dono && emGuerra(f, m));
+
+  // ---- IA de combate ----
+
+  /// Alvo escolhido pela IA [f]: o território mais barato e mais perto da sua maior base, nunca de
+  /// aliado; quem está em guerra com [f] (e, menos, os aliados dele) tem prioridade.
+  @visibleForTesting
+  int? alvoDaIA(int f) {
     final meus = [for (final i in mundo.jogaveis) if (estado[i].dono == f) i];
-    if (meus.isEmpty) return;
+    if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     final base = mundo.territorios[meus.first].ancora;
-    if (estado[meus.first].inteiras < 6) return;
-
     int? alvo;
     var melhor = double.infinity;
     for (final j in mundo.jogaveis) {
-      if (estado[j].dono == f) continue;
-      final pts = estado[j].tropas +
-          (mundo.territorios[j].ancora - base).distance / 50 +
-          _rng.nextDouble() * 3 -
-          (estado[j].dono == kJogador ? 3 : 0);
+      final dono = estado[j].dono;
+      if (aliados(f, dono)) continue;
+      var pts = estado[j].tropas + (mundo.territorios[j].ancora - base).distance / 50 + _rng.nextDouble() * 3;
+      if (dono != kNeutro) {
+        if (emGuerra(f, dono)) {
+          pts -= 20;
+        } else if (_aliadoDeInimigo(f, dono)) {
+          pts -= 8;
+        }
+      }
       if (pts < melhor) {
         melhor = pts;
         alvo = j;
       }
     }
+    return alvo;
+  }
+
+  /// IA: ataca o [alvoDaIA] juntando as origens (das mais próximas do alvo) até somar mais tropas
+  /// que a defesa.
+  void _jogadaIA(int f) {
+    final meus = [for (final i in mundo.jogaveis) if (estado[i].dono == f) i];
+    if (meus.isEmpty) return;
+    meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
+    if (estado[meus.first].inteiras < 6) return;
+    final alvo = alvoDaIA(f);
     if (alvo == null) return;
 
     final pAlvo = mundo.territorios[alvo].ancora;

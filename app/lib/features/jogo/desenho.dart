@@ -86,6 +86,46 @@ final List<Path> _emblemas = [
   _poligono(6, 1),
   // losango
   _poligono(4, 1),
+  // cruz
+  Path()
+    ..moveTo(-0.3, -1)
+    ..lineTo(0.3, -1)
+    ..lineTo(0.3, -0.3)
+    ..lineTo(1, -0.3)
+    ..lineTo(1, 0.3)
+    ..lineTo(0.3, 0.3)
+    ..lineTo(0.3, 1)
+    ..lineTo(-0.3, 1)
+    ..lineTo(-0.3, 0.3)
+    ..lineTo(-1, 0.3)
+    ..lineTo(-1, -0.3)
+    ..lineTo(-0.3, -0.3)
+    ..close(),
+  // meia-lua
+  Path()
+    ..moveTo(0.35, -1)
+    ..cubicTo(-1.1, -0.9, -1.1, 0.9, 0.35, 1)
+    ..cubicTo(-0.45, 0.55, -0.45, -0.55, 0.35, -1)
+    ..close(),
+  // raio
+  Path()
+    ..moveTo(0.35, -1)
+    ..lineTo(-0.6, 0.15)
+    ..lineTo(-0.05, 0.15)
+    ..lineTo(-0.35, 1)
+    ..lineTo(0.65, -0.2)
+    ..lineTo(0.05, -0.2)
+    ..close(),
+  // seta para cima
+  Path()
+    ..moveTo(0, -1)
+    ..lineTo(0.95, 0.1)
+    ..lineTo(0.4, 0.1)
+    ..lineTo(0.4, 1)
+    ..lineTo(-0.4, 1)
+    ..lineTo(-0.4, 0.1)
+    ..lineTo(-0.95, 0.1)
+    ..close(),
 ];
 
 Path _poligono(int lados, double raio) {

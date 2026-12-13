@@ -2,6 +2,12 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.3.0 — 2026-12-13
+- Novo ícone do app: o logo com a bandeira e a coroa.
+- Diplomacia: botão Jogadores no topo. Toque num jogador para se aliar (ele só aceita se você tiver mais aviões) ou declarar guerra (ele passa a atacar você primeiro). Aliança de no máximo 3 jogadores; aliados não se atacam. As IAs se aliam entre si e podem pedir aliança a você.
+- Até 12 jogadores (você + 11).
+- Aviões ainda mais lentos (metade da v0.2.0), mar azul mais escuro e a barra cinza do topo saiu.
+
 ## v0.2.0 — 2026-12-13
 - Aviões 4 vezes mais lentos (dá para acompanhar o voo e planejar o ataque).
 - Velocidade do jogo à escolha no topo: 0,25×, 0,5×, 1×, 1,5×, 2× e 3×.

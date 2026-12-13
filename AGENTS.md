@@ -42,6 +42,8 @@ Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa
 - Pacotes: só o SDK do Flutter por enquanto.
 
 **Armadilhas que valem hoje:**
+- **Prévia do painel de jogadores:** o diálogo vive no `Overlay`, fora do `RepaintBoundary` da tela; para fotografar, envolver o `MaterialApp` inteiro (v0.3.0).
+- **Testes de regra com IA desligada:** em `partida_test.dart`, `nova()` desliga `iaAtiva` e `diplomaciaAtiva`; quem precisa delas liga de propósito. Com voo lento, esquadrões de IA mantêm `esquadroes` não vazio e atrasam o "pouso" que `ateChegar` espera (v0.3.0).
 - **`rootBundle` guarda o carregamento em cache:** num 2º `testWidgets` do mesmo arquivo, o `Mundo.carregar()` herda um Future de outra zona de tempo falso e nunca completa. Um teste só por arquivo que carrega o mapa pela tela, ou carregar do arquivo (`test/ajuda.dart`) (v0.2.0).
 - **Voo lento + IA:** com os aviões a 65 unidades/s, uma IA pode atacar o alvo no meio do voo de um teste; use `partida.iaAtiva = false` quando o teste precisa de um alvo parado (v0.2.0).
 - **Stack da `JogoScreen`:** tem de ser `StackFit.expand`, e a barra do topo vai em `Positioned`. Sem isso o mapa encolhe para a faixa do HUD quando o aviso de início some. Teste de gesto tem de começar a partida pelo toque, não por `partida.iniciar` (v0.1.1).
@@ -51,6 +53,7 @@ Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa
 - **Fim do arrasto:** `onScaleEnd` dispara também quando entra um segundo dedo; só se envia com `pointerCount == 0` (v0.1.0).
 
 **Lógica central:**
+- **Diplomacia** (`Partida`, v0.3.0): relações entre facções são neutra, aliada ou em guerra. `aliancas` guarda conjuntos de 2 a 3 facções (`kMaxAlianca`); a guerra é simétrica (`declararGuerra`) e, entre aliados, tira quem declarou da aliança (os outros seguem). `propor(de, para)`: a IA só aceita se `forca(de)` (aviões parados mais voando) for maior que a de cada membro da aliança dela. Aliança desfaz a guerra entre os novos aliados. A IA nunca ataca aliado (`alvoDaIA`), prioriza quem está em guerra com ela (−20 pontos) e, menos, aliados dos inimigos (−8); a guerra não aumenta a frequência dos ataques. Tropas mandadas a território de aliado reforçam. IAs se aliam entre si (proponente mais forte) e pedem aliança ao jogador (`pedido`, 25 s; ele decide sem a regra dos aviões). Vitória segue sendo eliminar todos os rivais, aliados inclusive.
 - `Partida.enviar` manda `floor(tropas)` de cada origem e deixa a fração; chegada em território alheio só conquista com mais aviões que a defesa.
 - A produção do `avancar` roda antes das chegadas do mesmo quadro: por isso, nos testes, os números no instante do pouso são exatos.
 - `Mundo.ondeToca`: o menor país que contém o ponto vence (Lesoto dentro da África do Sul); sem acerto, vale a âncora mais próxima dentro da tolerância (dedo em país pequeno).
@@ -86,11 +89,17 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
 ## 7. Estado atual (2026-12-13)
-- A versão `0.2.0+3` está no GitHub (`viniciostristao1/hello_world`, público); **v0.2.0 publicada em 2026-12-13** (APK baixado e aberto como zip, com `mundo.json` e `fundo_menu.jpg`; a v0.1.0 tinha o mapa preso numa faixa do topo; APK universal de 42,6 MB, arm64-v8a + armeabi-v7a + x86_64, com o `mundo.json` dentro). Link fixo: `https://github.com/viniciostristao1/hello_world/releases/latest/download/hello-world.apk`. A 1ª CI precisou de `workflow_dispatch` (o push inicial não casou o filtro `app/**`).
-- **Testes:** 29 verdes (`mundo`, `partida`, `jogo_screen`, `menu`, `versao`), `analyze` limpo. Guarda de docs: "ok".
-- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, velocidade do jogo 0,25× a 3×, aviões a 1/4 da velocidade original, mar azul-claro, menu com a arte do dono, barra de domínio, pausa, tela de vitória e derrota.
+- A versão `0.3.0+4` está no GitHub (`viniciostristao1/hello_world`, público); **v0.3.0 em publicação em 2026-12-13** (a v0.2.0 foi a última conferida no APK; a v0.1.0 tinha o mapa preso numa faixa do topo; APK universal de 42,6 MB, arm64-v8a + armeabi-v7a + x86_64, com o `mundo.json` dentro). Link fixo: `https://github.com/viniciostristao1/hello_world/releases/latest/download/hello-world.apk`. A 1ª CI precisou de `workflow_dispatch` (o push inicial não casou o filtro `app/**`).
+- **Testes:** 44 verdes (`mundo`, `partida`, `jogo_screen`, `menu`, `versao`), `analyze` limpo. Guarda de docs: "ok".
+- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, velocidade do jogo 0,25× a 3×, aviões a 1/8 da velocidade original, mar azul médio, menu com a arte do dono, até 12 jogadores, painel de jogadores com diplomacia (aliar-se, declarar guerra, pedidos de aliança das IAs, aliança de até 3), logo do dono como ícone, sem a barra superior, barra de domínio, pausa, tela de vitória e derrota.
 - **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 73 territórios jogáveis, tamanho dos toques); o APK foi baixado e aberto como zip, mas não instalado.
-- **Decisões minhas que o dono ainda não viu** (mudar se não gostar):
+- **Decisões minhas na diplomacia (v0.3.0), a confirmar com o dono:**
+  - "mais aviões" = total de aviões (parados mais voando), não só os do território;
+  - a guerra só dá prioridade de alvo, não ataca mais vezes;
+  - o painel pausa o jogo enquanto está aberto;
+  - IA que pede aliança ao jogador não depende de aviões (a decisão é dele); IA com IA segue a regra dos aviões;
+  - para vencer ainda é preciso eliminar todos, aliados inclusive (declarar guerra antes).
+- **Decisões minhas anteriores que o dono ainda não viu** (mudar se não gostar):
   - jogo deitado (paisagem) e em tela cheia;
   - vitória = eliminar todos os rivais, como no State.io (não precisa tomar os neutros);
   - dos 135 territórios do mapa, 73 são jogáveis; ilhotas (Maldivas, Tuvalu...) ficam só no desenho;
@@ -110,8 +119,9 @@ Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 AGENTS.md CLAUDE.md README.md ARQUITETURA.md PROTOCOLO_VPS.md APRENDIZADOS.md ATUALIZACOES.md IDEIAS.md
 .claude/skills/publicar-conquista/   .github/workflows/build-apk.yml
 scripts/   gerar_mapa.py  guarda_docs.py  release.sh
-app/       pubspec.yaml  assets/{mundo.json,fundo_menu.jpg}  android/  lib/  test/
-app/lib/   main.dart  game/  models/  theme/  util/  features/{jogo,menu}/
+app/       pubspec.yaml  assets/{mundo.json,fundo_menu.jpg}  android/ (ícone: res/mipmap-*, drawable-xxxhdpi, mipmap-anydpi-v26)  lib/  test/
+app/lib/   main.dart  game/  models/  theme/  util/  features/{jogo,menu}/   (jogo/jogadores_panel.dart = painel de diplomacia)
+docs/      logo_hello_world.png (arte do logo/ícone, enviada pelo dono em 2026-12-13)
 app/test/  ajuda.dart  mundo_test.dart  partida_test.dart  jogo_screen_test.dart  menu_test.dart  versao_test.dart
 ```
 

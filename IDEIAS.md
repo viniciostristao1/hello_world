@@ -10,3 +10,5 @@ Fila de ideias; o que o dono aprovar sobe para o topo do §7 do `AGENTS.md`.
 - **IA melhor:** cercar rivais, defender território ameaçado, reforçar a fronteira.
 - **Ícone do app** e tela de abertura (hoje o ícone é o padrão do Flutter).
 - **Multijogador** online (só depois do jogo solo estar redondo).
+- **Diplomacia mais rica:** paz depois de guerra, IA declarando guerra ao jogador, aliança que pede ajuda (mandar tropas), traição, aliados desenhados no mapa (borda ou tom comum), alianças de IA contra o líder.
+- **Pontuação/ranking** no painel de jogadores (território, aviões, ordem).

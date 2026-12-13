@@ -5,6 +5,7 @@ import '../../game/partida.dart';
 import '../../models/mundo.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
+import 'jogadores_panel.dart';
 import 'mapa_painter.dart';
 
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
@@ -32,6 +33,7 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
 
   GestoSeta? _gesto;
   bool _pausado = false;
+  bool _painelAberto = false;
 
   /// Velocidade do jogo (a produção de 1 tropa/s, o voo e a IA andam juntos). Uma das `kVelocidades`.
   double velocidade = 1;
@@ -58,7 +60,7 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
   void _aCadaQuadro(Duration t) {
     final dt = ((t - _ultimo).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _ultimo = t;
-    if (!_pausado) partida.avancar(dt * velocidade);
+    if (!_pausado && !_painelAberto) partida.avancar(dt * velocidade);
     _quadro.value++;
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
@@ -121,6 +123,13 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
     if (d.pointerCount == 0) _gesto = null;
   }
 
+  /// Abre o painel de jogadores; o jogo fica parado enquanto o jogador decide.
+  Future<void> abrirJogadores() async {
+    setState(() => _painelAberto = true);
+    await showDialog<void>(context: context, builder: (_) => JogadoresPanel(partida: partida));
+    if (mounted) setState(() => _painelAberto = false);
+  }
+
   void _reiniciar() => setState(() {
         partida = Partida.nova(widget.mundo, widget.config);
         _gesto = null;
@@ -174,9 +183,15 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
                   icon: const Icon(Icons.arrow_back),
                   tooltip: 'Menu',
                 ),
-                const SizedBox(width: 12),
-                Expanded(child: BarraDominio(partida: partida, repaint: _quadro)),
-                const SizedBox(width: 12),
+                const Spacer(),
+                IconButton.filled(
+                  key: const Key('jogadores'),
+                  style: IconButton.styleFrom(backgroundColor: Colors.white70, foregroundColor: Cores.texto),
+                  onPressed: partida.iniciada ? abrirJogadores : null,
+                  icon: const Icon(Icons.groups),
+                  tooltip: 'Jogadores',
+                ),
+                const SizedBox(width: 8),
                 PopupMenuButton<double>(
                   key: const Key('velocidade'),
                   tooltip: 'Velocidade',
@@ -204,6 +219,12 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
               ]),
             ),
             ),
+          ),
+          Positioned(
+            top: 72,
+            left: 0,
+            right: 0,
+            child: Center(child: _PedidoEAvisos(partida: partida, repaint: _quadro)),
           ),
           if (!partida.iniciada)
             const Align(
@@ -234,38 +255,6 @@ class _Faixa extends StatelessWidget {
       );
 }
 
-/// Barra no topo com a fatia do mundo de cada facção (cinza = ainda sem dono).
-class BarraDominio extends StatelessWidget {
-  const BarraDominio({super.key, required this.partida, required this.repaint});
-
-  final Partida partida;
-  final Listenable repaint;
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: repaint,
-        builder: (context, _) {
-          final total = partida.totalJogaveis;
-          final donos = partida.contagem.fold<int>(0, (a, b) => a + b);
-          return Container(
-            height: 22,
-            decoration: BoxDecoration(
-              color: Cores.neutro,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: Colors.white, width: 3),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Row(children: [
-              for (var f = 0; f < partida.contagem.length; f++)
-                if (partida.contagem[f] > 0)
-                  Expanded(flex: partida.contagem[f], child: ColoredBox(color: Cores.faccoes[f], child: const SizedBox.expand())),
-              if (total - donos > 0) Expanded(flex: total - donos, child: const SizedBox.expand()),
-            ]),
-          );
-        },
-      );
-}
-
 class _FimDeJogo extends StatelessWidget {
   const _FimDeJogo({required this.venceu, required this.aoJogar});
 
@@ -289,5 +278,57 @@ class _FimDeJogo extends StatelessWidget {
             ),
           ]),
         ),
+      );
+}
+
+/// Pedido de aliança de uma IA (Aceitar / Recusar) e os últimos fatos diplomáticos.
+class _PedidoEAvisos extends StatelessWidget {
+  const _PedidoEAvisos({required this.partida, required this.repaint});
+
+  final Partida partida;
+  final Listenable repaint;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: repaint,
+        builder: (context, _) {
+          final ped = partida.pedido;
+          final recentes = partida.avisos.where((a) => partida.tempo - a.em < 8).toList();
+          final ultimos = recentes.length > 3 ? recentes.sublist(recentes.length - 3) : recentes;
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            if (ped != null)
+              Card(
+                key: const Key('pedido'),
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    EmblemaIcone(ped.de, tamanho: 30),
+                    const SizedBox(width: 10),
+                    Text('${nomeDe(ped.de)} pedem aliança', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(width: 10),
+                    FilledButton(
+                      key: const Key('aceitar'),
+                      onPressed: () => partida.responderPedido(true),
+                      child: const Text('Aceitar'),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      key: const Key('recusar'),
+                      onPressed: () => partida.responderPedido(false),
+                      child: const Text('Recusar'),
+                    ),
+                  ]),
+                ),
+              ),
+            for (final a in ultimos)
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(14)),
+                child: Text(textoDoAviso(a), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+              ),
+          ]);
+        },
       );
 }

@@ -21,7 +21,9 @@ app/lib/theme/cores.dart  todas as cores
 - Território com dono produz 1 tropa/s até o teto de 99; neutro não produz.
 - Arrastar de um território seu para outro envia todas as tropas inteiras, em aviões; vários territórios seus no mesmo arrasto atacam juntos.
 - Chegada: no território próprio soma; no alheio subtrai, e só conquista quem passa de zero (empate mantém a defesa); o que sobra vira a guarnição.
-- Os aviões voam em linha reta a 65 unidades/s (1/4 da v0.1, pedido do dono), por cima de tudo: não há fronteira a respeitar, o jogo é mundial.
+- Os aviões voam em linha reta a 32,5 unidades/s (1/8 da v0.1: o dono pediu 1/4 e depois a metade disso), por cima de tudo: não há fronteira a respeitar, o jogo é mundial.
 - A velocidade do jogo (0,25×, 0,5×, 1×, 1,5×, 2×, 3×) multiplica o `dt` da partida: produção, voo e IA andam juntos.
 - **Territórios = países juntados.** País menor que o Paraguai vira parte do vizinho com quem mais divide fronteira (ilha: vizinho mais perto do mesmo continente, até 450 unidades). O grupo leva o id e o nome do maior membro; `Territorio.membros` lista todos, e `Mundo.indiceDe('LSO')` devolve o território da África do Sul.
 - Vence quem elimina todos os rivais; perde quem fica sem território e sem avião no ar.
+- **Jogadores:** o jogo vai de 2 a 12 (você + 1 a 11 IAs), cada um com cor, emblema e nome em `Cores`.
+- **Diplomacia:** painel Jogadores → tocar num jogador → Aliar-se ou Declarar guerra. Aliança de no máximo 3; a IA só aceita se você tiver mais aviões; aliados não se atacam e se reforçam; a guerra faz a IA priorizar você (e, menos, seus aliados); as IAs se aliam entre si e pedem aliança a você (Aceitar/Recusar).

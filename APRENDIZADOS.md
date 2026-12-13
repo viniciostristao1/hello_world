@@ -2,6 +2,17 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-13 — v0.3.0 (diplomacia, 12 jogadores, logo, aviões a 1/8, sem barra)
+- **Causa:** pedidos do dono: logo como ícone; mar mais escuro; aviões pela metade; tirar a barra superior; botão para ver os jogadores com "aliar-se" e "declarar guerra" (IA só aceita se o jogador tiver mais aviões; guerra = a IA prioriza atacar; as IAs se aliam entre si e pedem aliança ao jogador; aliança de até 3); até 12 jogadores.
+- **Feito:**
+  - regras em `Partida` (puras): `aliancas`, `_guerras`, `propor`, `declararGuerra`, `forca`, `pedido`/`responderPedido`, `alvoDaIA` (refatorado para testar), `diplomaciaAtiva`;
+  - UI: `JogadoresPanel` (lista + diálogo de ações, pausa o jogo), cartão de pedido com Aceitar/Recusar e avisos de 8 s; `BarraDominio` removida;
+  - 12 cores, emblemas e nomes (`Cores`), menu com 2/3/4/6/9/12 jogadores;
+  - ícone: legado em 5 densidades e adaptativo (`mipmap-anydpi-v26` + foreground 432 px com a arte a 82%, fundo #174EA3 = borda do céu da arte); prévia do recorte redondo conferida em imagem.
+- **Validação:** 44 testes (13 novos de diplomacia, 4 de painel/pedido na tela, cores, menu com 12) e capturas da tela real (jogo sem barra com 12 cores; painel).
+- **Tropeços:** testes de regra herdaram IA ligada e ficaram instáveis com voo lento (agora `nova()` liga tudo desligado); asserção invertida no teste de aliado; esperado sem a produção durante o voo; e um script meu de edição com erro de sintaxe que não aplicou nada (percebi porque a versão não mudou).
+- **Dívida:** o painel e o pedido só foram vistos em captura headless (texto vira quadrado); falta conferir num aparelho, principalmente a altura do painel com 11 rivais.
+
 ## 2026-12-13 — v0.2.0 (voo a 1/4, velocidades, países juntados, mar azul, menu novo)
 - **Causa:** pedidos do dono depois de jogar a v0.1.1: aviões rápidos demais; seletor de velocidade 0,25× a 3×; juntar países menores que o Paraguai ("haverão menos países para conquistar, o que é melhor de momento"); mar azul-claro; menu com a arte dele e botões em outro layout.
 - **Feito:**

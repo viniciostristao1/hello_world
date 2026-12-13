@@ -18,7 +18,7 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen> {
   late final Future<Mundo> _mundo = Mundo.carregar();
-  int _adversarios = 3;
+  int _jogadores = 4; // total, contando você (até 12)
   Dificuldade _dificuldade = Dificuldade.normal;
 
   static const _nomesNivel = {
@@ -32,7 +32,7 @@ class _MenuScreenState extends State<MenuScreen> {
       builder: (_) => JogoScreen(
         mundo: mundo,
         config: Config(
-          adversarios: _adversarios,
+          adversarios: _jogadores - 1,
           dificuldade: _dificuldade,
           semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
         ),
@@ -68,10 +68,10 @@ class _MenuScreenState extends State<MenuScreen> {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: _Painel(
-                      adversarios: _adversarios,
+                      jogadores: _jogadores,
                       dificuldade: _dificuldade,
                       nomesNivel: _nomesNivel,
-                      aoMudarAdversarios: (n) => setState(() => _adversarios = n),
+                      aoMudarJogadores: (n) => setState(() => _jogadores = n),
                       aoMudarNivel: (d) => setState(() => _dificuldade = d),
                       mundo: _mundo,
                       aoJogar: _jogar,
@@ -139,19 +139,19 @@ class _TextoContornado extends StatelessWidget {
 
 class _Painel extends StatelessWidget {
   const _Painel({
-    required this.adversarios,
+    required this.jogadores,
     required this.dificuldade,
     required this.nomesNivel,
-    required this.aoMudarAdversarios,
+    required this.aoMudarJogadores,
     required this.aoMudarNivel,
     required this.mundo,
     required this.aoJogar,
   });
 
-  final int adversarios;
+  final int jogadores;
   final Dificuldade dificuldade;
   final Map<Dificuldade, String> nomesNivel;
-  final ValueChanged<int> aoMudarAdversarios;
+  final ValueChanged<int> aoMudarJogadores;
   final ValueChanged<Dificuldade> aoMudarNivel;
   final Future<Mundo> mundo;
   final ValueChanged<Mundo> aoJogar;
@@ -167,16 +167,16 @@ class _Painel extends StatelessWidget {
         border: Border.all(color: Colors.white24, width: 2),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const _Rotulo('RIVAIS'),
+        const _Rotulo('JOGADORES'),
         const SizedBox(height: 8),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final n in const [1, 2, 3, 4, 6])
+          for (final n in const [2, 3, 4, 6, 9, 12])
             _Opcao(
-              key: Key('rivais_$n'),
+              key: Key('jogadores_$n'),
               texto: '$n',
-              marcada: adversarios == n,
-              aoTocar: () => aoMudarAdversarios(n),
-              largura: 52,
+              marcada: jogadores == n,
+              aoTocar: () => aoMudarJogadores(n),
+              largura: 46,
             ),
         ]),
         const SizedBox(height: 16),

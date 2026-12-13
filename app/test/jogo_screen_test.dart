@@ -1,5 +1,6 @@
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
+import 'package:conquista_mundo/theme/cores.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,5 +133,102 @@ void main() {
     await tester.tapAt(s.telaDe(bra));
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.getTopLeft(find.byKey(const Key('velocidade'))).dy, lessThan(80));
+  });
+
+  Future<JogoScreenState> comPartida(WidgetTester tester) async {
+    final s = await abrir(tester);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    return s;
+  }
+
+  Future<void> bomba(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  testWidgets('o botão Jogadores só vale depois de começar, lista os rivais e pausa o jogo', (tester) async {
+    final s = await abrir(tester);
+    expect(tester.widget<IconButton>(find.byKey(const Key('jogadores'))).onPressed, isNull);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('jogadores')));
+    await bomba(tester);
+    for (var f = 1; f <= 3; f++) {
+      expect(find.byKey(Key('jogador_$f')), findsOneWidget);
+    }
+    expect(find.byKey(const Key('jogador_4')), findsNothing);
+    final t0 = s.partida.tempo;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(s.partida.tempo, t0, reason: 'o jogo fica parado com o painel aberto');
+    await tester.tap(find.byIcon(Icons.close));
+    await bomba(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(s.partida.tempo, greaterThan(t0));
+  });
+
+  testWidgets('tocar num jogador oferece Aliar-se e Declarar guerra; a guerra vira inimiga', (tester) async {
+    final s = await comPartida(tester);
+    await tester.tap(find.byKey(const Key('jogadores')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('jogador_1')));
+    await bomba(tester);
+    expect(find.text('Aliar-se'), findsOneWidget);
+    expect(find.text('Declarar guerra'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('guerra')));
+    await bomba(tester);
+    expect(s.partida.emGuerra(kJogador, 1), isTrue);
+    expect(find.textContaining('Guerra declarada'), findsOneWidget);
+    expect(find.text('Em guerra'), findsOneWidget);
+  });
+
+  testWidgets('Aliar-se: aceita quando você tem mais aviões e recusa quando tem menos', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.estado[bra].tropas = 90;
+    await tester.tap(find.byKey(const Key('jogadores')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('jogador_1')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('aliar')));
+    await bomba(tester);
+    expect(s.partida.aliados(kJogador, 1), isTrue);
+    expect(find.textContaining('aceitou'), findsOneWidget);
+
+    s.partida.estado[bra].tropas = 1;
+    for (final i in s.partida.mundo.jogaveis) {
+      if (s.partida.estado[i].dono == 2) s.partida.estado[i].tropas = 90;
+    }
+    await tester.tap(find.byKey(const Key('jogador_2')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('aliar')));
+    await bomba(tester);
+    expect(s.partida.aliados(kJogador, 2), isFalse);
+    expect(find.textContaining('recusou'), findsOneWidget);
+  });
+
+  testWidgets('pedido de aliança de uma IA aparece com Aceitar e Recusar', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.pedido = PedidoAlianca(2, s.partida.tempo + 25);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('pedido')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('recusar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const Key('pedido')), findsNothing);
+    expect(s.partida.aliados(kJogador, 2), isFalse);
+
+    s.partida.pedido = PedidoAlianca(3, s.partida.tempo + 25);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('aceitar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.aliados(kJogador, 3), isTrue);
+    expect(find.textContaining('aliança formada'), findsOneWidget);
+  });
+
+  test('há cor, emblema e nome para os 12 jogadores, todas as cores diferentes', () {
+    expect(Cores.faccoes.length, 12);
+    expect(Cores.emblemas.length, 12);
+    expect(Cores.nomesFaccoes.length, 12);
+    expect(Cores.faccoes.toSet().length, 12);
+    expect(Cores.nomesFaccoes.toSet().length, 12);
   });
 }
