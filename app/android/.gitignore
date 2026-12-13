@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# EXCEÇÃO deliberada (AGENTS §1): a debug.keystore é versionada para a assinatura ser estável
+!app/debug.keystore
+!debug.keystore
