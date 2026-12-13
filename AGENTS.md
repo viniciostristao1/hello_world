@@ -82,10 +82,10 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
 ## 7. Estado atual (2026-12-13)
-- A versão `0.1.0+1` está no GitHub (`viniciostristao1/hello_world`, público); o primeiro APK sai pela CI (ver o fim deste §7).
+- A versão `0.1.0+1` está no GitHub (`viniciostristao1/hello_world`, público); **v0.1.0 publicada em 2026-12-13** (release `v0.1.0`, APK universal de 42,6 MB, arm64-v8a + armeabi-v7a + x86_64, com o `mundo.json` dentro). Link fixo: `https://github.com/viniciostristao1/hello_world/releases/latest/download/hello-world.apk`. A 1ª CI precisou de `workflow_dispatch` (o push inicial não casou o filtro `app/**`).
 - **Testes:** 22 verdes (`mundo`, `partida`, `jogo_screen`, `versao`), `analyze` limpo. Guarda de docs: "ok".
 - **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, barra de domínio, pausa, tela de vitória e derrota.
-- **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 169 países, tamanho dos toques); nenhum build de APK foi feito.
+- **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 169 países, tamanho dos toques); o APK foi baixado e aberto como zip, mas não instalado.
 - **Decisões minhas que o dono ainda não viu** (mudar se não gostar):
   - jogo deitado (paisagem) e em tela cheia;
   - vitória = eliminar todos os rivais, como no State.io (não precisa tomar os neutros);
