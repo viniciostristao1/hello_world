@@ -3,7 +3,7 @@ name: Build APK
 # Compila o APK (release, UNIVERSAL — instala em qualquer aparelho) na nuvem a
 # cada push no app; a VPS é fraca p/ Android. Publica no release rolling
 # "ci-latest". O scripts/release.sh corta o release nomeado com asset de nome
-# fixo (conquista-mundo.apk = link perene).
+# fixo (hello-world.apk = link perene).
 #
 # Sem keystore: o build assina com as chaves de DEBUG (o template do Flutter já
 # faz isso no buildType release), então o APK instala mesmo assim. Para a Play
@@ -47,7 +47,7 @@ jobs:
         run: flutter build apk --release
 
       - name: Nome amigável do asset
-        run: cp app/build/app/outputs/flutter-apk/app-release.apk conquista-mundo.apk
+        run: cp app/build/app/outputs/flutter-apk/app-release.apk hello-world.apk
 
       - name: Publica APK no release ci-latest
         uses: softprops/action-gh-release@v2
@@ -55,4 +55,4 @@ jobs:
           tag_name: ci-latest
           name: CI build (rolling — APK do último push)
           prerelease: true
-          files: conquista-mundo.apk
+          files: hello-world.apk

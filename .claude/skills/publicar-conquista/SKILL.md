@@ -1,9 +1,9 @@
 ---
 name: publicar-conquista
-description: Publica uma versão nova do Conquista Mundo: checagens do PROTOCOLO_VPS, versão sincronizada, docs, push, CI verde, release.sh, conferência do APK e entrega do link direto. Usar ao terminar uma mudança do app ("publica", "manda o APK"). Não usar para mudança só de documentação, skills ou scripts (commit e push, sem versão) nem para republicar tag já publicada.
+description: Publica uma versão nova do Hello World: checagens do PROTOCOLO_VPS, versão sincronizada, docs, push, CI verde, release.sh, conferência do APK e entrega do link direto. Usar ao terminar uma mudança do app ("publica", "manda o APK"). Não usar para mudança só de documentação, skills ou scripts (commit e push, sem versão) nem para republicar tag já publicada.
 ---
 
-# Publicar — Conquista Mundo
+# Publicar — Hello World
 
 Fonte da verdade: `AGENTS.md` §4 e §5, `PROTOCOLO_VPS.md`, `scripts/release.sh`. Se esta skill divergir do AGENTS, vale o AGENTS e a skill é corrigida na hora.
 
@@ -28,7 +28,7 @@ Fonte da verdade: `AGENTS.md` §4 e §5, `PROTOCOLO_VPS.md`, `scripts/release.sh
 
 ## 4. Release e conferência
 1. `scripts/release.sh vX.Y.Z "nota de uma linha"` (não é idempotente: tag existente pede ordem do dono).
-2. `gh release view vX.Y.Z --json assets,isPrerelease`: 2 assets (`conquista-mundo-X.Y.Z.apk` e `conquista-mundo.apk`), `isPrerelease:false`.
+2. `gh release view vX.Y.Z --json assets,isPrerelease`: 2 assets (`hello-world-X.Y.Z.apk` e `hello-world.apk`), `isPrerelease:false`.
 3. Link fixo: `curl -sIL` com HTTP 200 e `application/vnd.android.package-archive`.
 4. Baixar o `.apk` versionado no scratchpad e abrir como zip (`python3 -I`): `assets/flutter_assets/assets/mundo.json` presente e as ABIs de `lib/` (esperado: universal).
 

@@ -1,4 +1,4 @@
-# APRENDIZADOS.md — diário técnico (Conquista Mundo)
+# APRENDIZADOS.md — diário técnico (Hello World)
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 

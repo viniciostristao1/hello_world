@@ -26,9 +26,9 @@ class _MenuScreenState extends State<MenuScreen> {
         child: Center(
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('CONQUISTA',
+              const Text('HELLO',
                   style: TextStyle(fontSize: 44, fontWeight: FontWeight.w900, color: Color(0xFFD94040), height: 1)),
-              const Text('MUNDO',
+              const Text('WORLD',
                   style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Color(0xFF3F7FD6), height: 1.1)),
               const SizedBox(height: 14),
               Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [

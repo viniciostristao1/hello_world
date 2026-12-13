@@ -10,10 +10,10 @@
 #
 # O que faz:
 #   1. baixa o APK do release rolling 'ci-latest';
-#   2. cria o release <versao> com asset versionado + de NOME FIXO (conquista-mundo.apk).
+#   2. cria o release <versao> com asset versionado + de NOME FIXO (hello-world.apk).
 #
 # O nome fixo faz o link abaixo apontar SEMPRE pro APK mais novo (sem trocar de URL):
-#   https://github.com/viniciostristao1/conquista_mundo/releases/latest/download/conquista-mundo.apk
+#   https://github.com/viniciostristao1/conquista_mundo/releases/latest/download/hello-world.apk
 set -euo pipefail
 REPO=viniciostristao1/conquista_mundo
 
@@ -25,18 +25,18 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 
 echo "→ Baixando o build de 'ci-latest'…"
-gh release download ci-latest -R "$REPO" -p conquista-mundo.apk --clobber
+gh release download ci-latest -R "$REPO" -p hello-world.apk --clobber
 
 # sanidade: APK íntegro e assinado
-unzip -t conquista-mundo.apk >/dev/null || { echo "APK corrompido"; exit 1; }
+unzip -t hello-world.apk >/dev/null || { echo "APK corrompido"; exit 1; }
 
-cp conquista-mundo.apk "conquista-mundo-${NUM}.apk"
+cp hello-world.apk "hello-world-${NUM}.apk"
 
 echo "→ Criando release ${VER}…"
 gh release create "$VER" -R "$REPO" --title "$VER" --notes "$NOTA" \
-  "conquista-mundo-${NUM}.apk" "conquista-mundo.apk"
+  "hello-world-${NUM}.apk" "hello-world.apk"
 
 echo
 echo "✓ Release ${VER} publicado."
 echo "  APK SEMPRE-A-ÚLTIMA (link fixo p/ o usuário):"
-echo "      https://github.com/$REPO/releases/latest/download/conquista-mundo.apk"
+echo "      https://github.com/$REPO/releases/latest/download/hello-world.apk"

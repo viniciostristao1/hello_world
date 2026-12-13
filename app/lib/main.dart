@@ -9,15 +9,15 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  runApp(const ConquistaMundoApp());
+  runApp(const HelloWorldApp());
 }
 
-class ConquistaMundoApp extends StatelessWidget {
-  const ConquistaMundoApp({super.key});
+class HelloWorldApp extends StatelessWidget {
+  const HelloWorldApp({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Conquista Mundo',
+        title: 'Hello World',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: const Color(0xFF3F7FD6), useMaterial3: true),
         home: const MenuScreen(),

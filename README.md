@@ -1,4 +1,4 @@
-# Conquista Mundo
+# Hello World
 
 Jogo de conquista de territórios no mapa-múndi inteiro, no estilo do State.io: arraste de um país seu até outro e seus aviões decolam. Flutter, Android, offline.
 

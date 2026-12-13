@@ -1,4 +1,4 @@
-# CLAUDE.md — Conquista Mundo
+# CLAUDE.md — Hello World
 
 Carregado sozinho em toda sessão. As regras vivem no `AGENTS.md`; aqui fica só o que mais se esquece.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarda dos docs do Conquista Mundo: confere o que a Bíblia dos projetos pede.
+"""Guarda dos docs do Hello World: confere o que a Bíblia dos projetos pede.
 
 Só lê. Roda na raiz do repositório (ou recebe a raiz como argumento) e termina com
 "ok" (saída 0) ou com a lista do que falhou (saída 1). Fica fora de app/ de propósito:

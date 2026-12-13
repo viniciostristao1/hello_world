@@ -1,6 +1,8 @@
-# AGENTS.md — Conquista Mundo
+# AGENTS.md — Hello World
 
 Entrada única do projeto: regras, estado atual e referência. O `CLAUDE.md` só aponta para cá.
+
+**Nome: Hello World; apelido Hello** (é o que aparece embaixo do ícone no celular, `android:label`; decisão do dono, 13/12/2026). A pasta e o pacote Dart seguem `conquista_mundo` por ora (renomear o pacote não rende nada).
 
 Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa-múndi inteiro** (cada país é um território). Mapa: §0 ordem de leitura · §1 regras de ouro · §2 código, armadilhas e lógica central · §3 verificação · §4 versão e publicação · §5 pronto · §6 canal externo (não se aplica) · **§7 estado atual** · **§8 o jogo**.
 
@@ -63,7 +65,7 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 ## 4. Versão e publicação
 - **Versão nos dois lugares:** `app/pubspec.yaml` (`X.Y.Z+N`, o `+N` sempre cresce) e `app/lib/util/versao.dart` (`kVersao`). O `versao_test` e o guarda de docs travam a igualdade.
 - **CI:** `.github/workflows/build-apk.yml` compila o APK universal a cada push em `app/**` e publica no release rolling `ci-latest`. Push só de docs, skills e scripts não dispara a CI.
-- **Release:** `scripts/release.sh vX.Y.Z "nota"` corta a versão nomeada, com o asset de nome fixo `conquista-mundo.apk` (link perene em `releases/latest/download/`). A skill `publicar-conquista` tem a ordem.
+- **Release:** `scripts/release.sh vX.Y.Z "nota"` corta a versão nomeada, com o asset de nome fixo `hello-world.apk` (link perene em `releases/latest/download/`). A skill `publicar-conquista` tem a ordem.
 - **Autorização:** com o repositório remoto criado, fechar o ciclo (commit, push, release, link) sem pedir, como nos outros apps. **O remoto ainda não existe** (§7).
 - Commit sempre com `git add` pelos caminhos, nunca `-A`.
 
@@ -89,7 +91,7 @@ Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
   - vitória = eliminar todos os rivais, como no State.io (não precisa tomar os neutros);
   - 169 dos 241 países do mapa são jogáveis; os micro-países (Mônaco, Malta, Singapura...) ficam só no desenho;
   - emblemas das facções são formas simples (escudo, asas, coração, estrela...), não os leões e águias do State.io.
-- **Pendências (precisam do dono):** criar o repositório no GitHub (sugestão: `viniciostristao1/conquista_mundo`, público para a CI de graça, como o Primeiras Palavras) e então publicar o primeiro APK; nome definitivo do jogo e ícone.
+- **Pendências (precisam do dono):** criar o repositório no GitHub (sugestão: `viniciostristao1/hello_world`; a pasta local continua `conquista_mundo`, e o `release.sh` ainda aponta para esse nome de repositório, a ajustar ao criar) e então publicar o primeiro APK; ícone do app.
 - **Próximos passos prováveis** (em `IDEIAS.md`): ajustes de fidelidade ao State.io depois que o dono jogar a primeira versão.
 
 ## 8. O jogo (referência)
