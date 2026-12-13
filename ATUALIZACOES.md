@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.3.1 — 2026-12-13
+- Segunda maneira de atacar: toque no seu país (ele ganha um anel branco) e depois no país de destino. Toque em vários países seus antes para atacar juntos. Tocar de novo desmarca, tocar no mar cancela.
+- Mandar aviões a um aliado, por toque ou arrastando: eles reforçam o território dele. A seta fica verde quando o destino é seu ou de um aliado.
+- Arrastar a partir de país pequeno ficou mais confiável: o jogo agora olha onde o dedo encostou.
+
 ## v0.3.0 — 2026-12-13
 - Novo ícone do app: o logo com a bandeira e a coroa.
 - Diplomacia: botão Jogadores no topo. Toque num jogador para se aliar (ele só aceita se você tiver mais aviões) ou declarar guerra (ele passa a atacar você primeiro). Aliança de no máximo 3 jogadores; aliados não se atacam. As IAs se aliam entre si e podem pedir aliança a você.

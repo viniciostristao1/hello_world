@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-13 — v0.3.1 (ataque por toque, reforço a aliado, origem do arrasto)
+- **Causa:** o dono pediu uma segunda maneira de atacar (tocar no meu país e depois no inimigo, além de arrastar) e poder mandar aviões a um aliado por toque ou arrasto.
+- **Feito:** `_toque` virou o ataque por toque (`selecao` no estado da tela, anel no `MapaPainter`, faixa "Agora toque no destino"); `GestoSeta.reforco` deixa a seta verde quando o alvo é seu/aliado (o motor já reforçava aliado desde a v0.3.0, mas o dono não via isso na tela); `Listener.onPointerDown` guarda o ponto do toque.
+- **Achado no caminho:** o teste de arrasto ao aliado falhou por `gestoAtual == null`. Causa real: o `onScaleStart` do Flutter chega com o foco já deslocado, e eu decidia a origem por ele; num arrasto rápido a partir de país pequeno, o dedo já estava fora do país. Corrigido para usar o ponto do toque.
+- **Validação:** 50 testes (6 novos de toque/aliado/seta/seleção descartada); a regra de reforço a aliado já tinha teste no motor.
+- **Decisão minha:** reforçar território *meu* só pelo arrasto (por toque, tocar em país meu marca). Se o dono quiser por toque também, mudar para "tocar no segundo país meu = enviar" e marcar vários só com o arrasto.
+
 ## 2026-12-13 — v0.3.0 (diplomacia, 12 jogadores, logo, aviões a 1/8, sem barra)
 - **Causa:** pedidos do dono: logo como ícone; mar mais escuro; aviões pela metade; tirar a barra superior; botão para ver os jogadores com "aliar-se" e "declarar guerra" (IA só aceita se o jogador tiver mais aviões; guerra = a IA prioriza atacar; as IAs se aliam entre si e pedem aliança ao jogador; aliança de até 3); até 12 jogadores.
 - **Feito:**

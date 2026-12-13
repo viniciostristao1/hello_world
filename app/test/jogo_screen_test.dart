@@ -231,4 +231,131 @@ void main() {
     expect(Cores.faccoes.toSet().length, 12);
     expect(Cores.nomesFaccoes.toSet().length, 12);
   });
+
+  /// Território do rival [f] que dê para tocar: fora dos botões do topo e longe do Brasil (>120 px,
+  /// para o arrasto passar do limite de movimento). Nulo se aquele rival não tem nenhum assim.
+  int? rivalOuNulo(JogoScreenState s, int f) {
+    final bra = s.partida.mundo.indiceDe('BRA')!;
+    for (final i in s.partida.mundo.jogaveis) {
+      final p = s.telaDe(i);
+      if (s.partida.estado[i].dono == f &&
+          p.dy > 100 &&
+          p.dy < 380 &&
+          p.dx > 30 &&
+          (p - s.telaDe(bra)).distance > 120) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  int rival(JogoScreenState s, int f) => rivalOuNulo(s, f)!;
+
+  testWidgets('ataque por toque: tocar no meu país e depois no inimigo manda os aviões', (tester) async {
+    final s = await comPartida(tester);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.selecao, {bra});
+    expect(find.textContaining('Agora toque no destino'), findsOneWidget);
+    expect(s.partida.esquadroes, isEmpty, reason: 'só marcou; ainda não atacou');
+    await tester.tapAt(s.telaDe(arg));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.partida.esquadroes.length, 1);
+    expect(s.partida.esquadroes.single.origem, bra);
+    expect(s.partida.esquadroes.single.destino, arg);
+    expect(s.partida.estado[bra].inteiras, 0);
+    expect(s.selecao, isEmpty);
+    expect(find.textContaining('Agora toque no destino'), findsNothing);
+  });
+
+  testWidgets('tocar no meu país de novo desmarca; tocar no oceano limpa a seleção; sem seleção o toque no inimigo não faz nada', (tester) async {
+    final s = await comPartida(tester);
+    await tester.tapAt(s.telaDe(arg)); // sem seleção
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.partida.esquadroes, isEmpty);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.selecao, isEmpty);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.tapAt(const Offset(40, 300)); // Pacífico
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.selecao, isEmpty);
+    expect(s.partida.esquadroes, isEmpty);
+  });
+
+  testWidgets('ataque por toque com vários países meus: todos mandam aviões para o mesmo alvo', (tester) async {
+    final s = await comPartida(tester);
+    final mex = idx(mundo, 'MEX');
+    s.partida.estado[mex]
+      ..dono = kJogador
+      ..tropas = 12;
+    await tester.tapAt(s.telaDe(bra));
+    await tester.tapAt(s.telaDe(mex));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.selecao, {bra, mex});
+    await tester.tapAt(s.telaDe(arg));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.partida.esquadroes.map((e) => e.origem).toSet(), {bra, mex});
+    expect(s.partida.esquadroes.every((e) => e.destino == arg), isTrue);
+  });
+
+  testWidgets('aliado: tocar no meu país e depois no do aliado manda os aviões, que reforçam', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.estado[bra].tropas = 90;
+    expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
+    final dele = rival(s, 1);
+    final antes = s.partida.estado[dele].tropas;
+    await tester.tapAt(s.telaDe(bra));
+    await tester.tapAt(s.telaDe(dele));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.partida.esquadroes.single.destino, dele);
+    s.partida.iaAtiva = false;
+    for (var i = 0; i < 4000 && s.partida.esquadroes.isNotEmpty; i++) {
+      s.partida.avancar(0.05);
+    }
+    expect(s.partida.estado[dele].dono, 1, reason: 'aliado não é conquistado');
+    expect(s.partida.estado[dele].tropas, greaterThan(antes + 80));
+  });
+
+  testWidgets('aliado: arrastar do meu país até o do aliado também manda, e a seta fica verde (reforço)', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.estado[bra].tropas = 90;
+    s.partida.propor(kJogador, 1);
+    final dele = rival(s, 1);
+    final de = s.telaDe(bra), para = s.telaDe(dele);
+    final g = await tester.startGesture(de);
+    await g.moveTo(Offset.lerp(de, para, 0.5)!);
+    await g.moveTo(para);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.gestoAtual!.alvo, dele);
+    expect(s.gestoAtual!.reforco, isTrue);
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.partida.esquadroes.single.destino, dele);
+
+    // contra um rival que não é aliado a seta é de ataque
+    final s2 = s;
+    final inimigo = [2, 3].map((f) => rivalOuNulo(s2, f)).whereType<int>().first;
+    s2.partida.estado[bra].tropas = 30;
+    final g2 = await tester.startGesture(de);
+    await g2.moveTo(Offset.lerp(de, s2.telaDe(inimigo), 0.5)!);
+    await g2.moveTo(s2.telaDe(inimigo));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s2.gestoAtual!.reforco, isFalse);
+    await g2.up();
+  });
+
+  testWidgets('um arrasto descarta a seleção por toque', (tester) async {
+    final s = await comPartida(tester);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.selecao, isNotEmpty);
+    final g = await tester.startGesture(const Offset(30, 250));
+    await g.moveTo(const Offset(90, 290));
+    await g.moveTo(const Offset(130, 310));
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.selecao, isEmpty);
+  });
 }

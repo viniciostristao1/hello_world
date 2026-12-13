@@ -9,6 +9,9 @@ abstract final class Cores {
   static const Color texto = Color(0xFF1A1A1A);
   static const Color seta = Color(0x996A4CE0);
 
+  /// Seta que reforça um território seu ou de aliado (em vez de atacar).
+  static const Color setaAliada = Color(0xAA1FA84F);
+
   /// Preenchimento do território de cada facção (0 = jogador). São 12: o jogo vai até 12 jogadores.
   static const List<Color> faccoes = [
     Color(0xFFF77B6B), // salmão (jogador)

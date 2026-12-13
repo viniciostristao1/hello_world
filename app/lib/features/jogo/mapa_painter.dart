@@ -19,6 +19,9 @@ class GestoSeta {
 
   /// Território alvo sob o dedo (nunca uma das origens).
   int? alvo;
+
+  /// O alvo é seu ou de aliado: os aviões reforçam em vez de atacar.
+  bool reforco = false;
 }
 
 class MapaPainter extends CustomPainter {
@@ -26,12 +29,16 @@ class MapaPainter extends CustomPainter {
     required this.partida,
     required this.camera,
     required this.gesto,
+    required this.selecao,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
   final Partida partida;
   final Camera camera;
   final GestoSeta? Function() gesto;
+
+  /// Territórios seus marcados por toque (primeiro passo do ataque por toque).
+  final Set<int> Function() selecao;
 
   Mundo get mundo => partida.mundo;
 
@@ -84,6 +91,7 @@ class MapaPainter extends CustomPainter {
     canvas.restore();
 
     _emblemasETropas(canvas, size);
+    _selecionados(canvas);
     _avioes(canvas);
     _seta(canvas);
   }
@@ -104,6 +112,22 @@ class MapaPainter extends CustomPainter {
       desenharEmblema(canvas, pos, r, e.dono, e.dono == kNeutro ? Colors.white : Cores.emblemas[e.dono]);
       final tp = _numero(e.inteiras, (r * 1.3).clamp(8.0, 18.0));
       tp.paint(canvas, pos + Offset(-tp.width / 2, r));
+    }
+  }
+
+  void _selecionados(Canvas canvas) {
+    final r = raioEmblema() + 6;
+    for (final i in selecao()) {
+      final pos = camera.paraTela(mundo.territorios[i].ancora);
+      canvas.drawCircle(pos, r, Paint()..color = const Color(0x66FFFFFF));
+      canvas.drawCircle(
+        pos,
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = Colors.white,
+      );
     }
   }
 
@@ -136,7 +160,8 @@ class MapaPainter extends CustomPainter {
     final alvoPos = g.alvo != null ? mundo.territorios[g.alvo!].ancora : g.dedo;
     final para = camera.paraTela(alvoPos);
     for (final o in g.origens) {
-      desenharSeta(canvas, camera.paraTela(mundo.territorios[o].ancora), para, 13, Cores.seta);
+      desenharSeta(canvas, camera.paraTela(mundo.territorios[o].ancora), para, 13,
+          g.reforco ? Cores.setaAliada : Cores.seta);
     }
     if (g.alvo != null) {
       final r = raioEmblema() + 7;
@@ -147,7 +172,7 @@ class MapaPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3
-          ..color = Cores.seta,
+          ..color = g.reforco ? Cores.setaAliada : Cores.seta,
       );
     }
   }

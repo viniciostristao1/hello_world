@@ -11,7 +11,8 @@ import 'mapa_painter.dart';
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
 const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
 
-String rotuloVelocidade(double v) => '${v.toString().replaceAll('.', ',').replaceAll(RegExp(r',0$'), '')}×';
+String rotuloVelocidade(double v) =>
+    '${v.toString().replaceAll('.', ',').replaceAll(RegExp(r',0$'), '')}×';
 
 /// Tela da partida. Um dedo começando num país seu arrasta a seta; começando fora, move o mapa;
 /// dois dedos dão zoom.
@@ -25,13 +26,19 @@ class JogoScreen extends StatefulWidget {
   State<JogoScreen> createState() => JogoScreenState();
 }
 
-class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMixin {
+class JogoScreenState extends State<JogoScreen>
+    with SingleTickerProviderStateMixin {
   late Partida partida = Partida.nova(widget.mundo, widget.config);
   final Camera camera = Camera();
   final ValueNotifier<int> _quadro = ValueNotifier(0);
   late final Ticker _ticker;
 
   GestoSeta? _gesto;
+  final Set<int> _selecao = {};
+
+  /// Onde o último dedo encostou. O `onScaleStart` só chega depois de o dedo já ter andado alguns
+  /// pixels; a origem do arrasto tem de ser decidida pelo ponto do toque, não por esse.
+  Offset? _toqueInicial;
   bool _pausado = false;
   bool _painelAberto = false;
 
@@ -61,6 +68,9 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
     final dt = ((t - _ultimo).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _ultimo = t;
     if (!_pausado && !_painelAberto) partida.avancar(dt * velocidade);
+    _selecao.removeWhere(
+      (i) => partida.estado[i].dono != kJogador,
+    ); // conquistado: sai da seleção
     _quadro.value++;
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
@@ -69,16 +79,41 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
   }
 
   /// Tolerância do toque: o dedo acerta o país pequeno se estiver a até 22 px da âncora.
-  int? _ondeToca(Offset telaPos) =>
-      widget.mundo.ondeToca(camera.paraMundo(telaPos), tolerancia: 22 / camera.escala);
+  int? _ondeToca(Offset telaPos) => widget.mundo.ondeToca(
+    camera.paraMundo(telaPos),
+    tolerancia: 22 / camera.escala,
+  );
 
   @visibleForTesting
-  Offset telaDe(int territorio) => camera.paraTela(widget.mundo.territorios[territorio].ancora);
+  Offset telaDe(int territorio) =>
+      camera.paraTela(widget.mundo.territorios[territorio].ancora);
 
+  @visibleForTesting
+  GestoSeta? get gestoAtual => _gesto;
+
+  @visibleForTesting
+  Set<int> get selecao => _selecao;
+
+  /// Toque: antes de começar escolhe o país inicial; depois é o ataque por toque (segunda maneira
+  /// de atacar, além do arrasto): tocar em países seus os marca, e tocar em qualquer outro país
+  /// manda para lá todos os aviões dos marcados (ataque, ou reforço se o destino é seu ou de aliado).
   void _toque(Offset pos) {
-    if (partida.iniciada) return;
     final i = _ondeToca(pos);
-    if (i != null) setState(() => partida.iniciar(i));
+    if (!partida.iniciada) {
+      if (i != null) setState(() => partida.iniciar(i));
+      return;
+    }
+    if (partida.acabou) return;
+    setState(() {
+      if (i == null) {
+        _selecao.clear();
+      } else if (partida.estado[i].dono == kJogador) {
+        if (!_selecao.remove(i)) _selecao.add(i);
+      } else if (_selecao.isNotEmpty) {
+        partida.enviar(_selecao, i, kJogador);
+        _selecao.clear();
+      }
+    });
   }
 
   void _inicio(ScaleStartDetails d) {
@@ -86,7 +121,9 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
     _zoom = d.pointerCount >= 2;
     _gesto = null;
     if (_zoom || !partida.iniciada || partida.acabou) return;
-    final i = _ondeToca(d.localFocalPoint);
+    _selecao
+        .clear(); // começou um arrasto: ele manda, e a seleção por toque é descartada
+    final i = _ondeToca(_toqueInicial ?? d.localFocalPoint);
     if (i != null && partida.estado[i].dono == kJogador) {
       _gesto = GestoSeta(i)..dedo = camera.paraMundo(d.localFocalPoint);
     }
@@ -105,8 +142,12 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
         // passar por cima de outro país seu junta as tropas dele no ataque
         if (!g.origens.contains(i)) g.origens.add(i);
         g.alvo = null;
+        g.reforco = false;
       } else {
         g.alvo = i != null && !g.origens.contains(i) ? i : null;
+        g.reforco =
+            g.alvo != null &&
+            partida.aliados(kJogador, partida.estado[g.alvo!].dono);
       }
       return;
     }
@@ -126,117 +167,177 @@ class JogoScreenState extends State<JogoScreen> with SingleTickerProviderStateMi
   /// Abre o painel de jogadores; o jogo fica parado enquanto o jogador decide.
   Future<void> abrirJogadores() async {
     setState(() => _painelAberto = true);
-    await showDialog<void>(context: context, builder: (_) => JogadoresPanel(partida: partida));
+    await showDialog<void>(
+      context: context,
+      builder: (_) => JogadoresPanel(partida: partida),
+    );
     if (mounted) setState(() => _painelAberto = false);
   }
 
   void _reiniciar() => setState(() {
-        partida = Partida.nova(widget.mundo, widget.config);
-        _gesto = null;
-        _pausado = false;
-        _avisouFim = false;
-      });
+    partida = Partida.nova(widget.mundo, widget.config);
+    _gesto = null;
+    _pausado = false;
+    _avisouFim = false;
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Cores.oceano,
-      body: LayoutBuilder(builder: (context, caixa) {
-        _tela = caixa.biggest;
-        if (!_ajustado) {
-          camera.ajustar(_tela, Size(widget.mundo.largura, widget.mundo.altura));
-          _ajustado = true;
-        }
-        // expand: sem isso a pilha encolhe para o maior filho não posicionado (a barra do topo, 64 px)
-        // assim que o aviso "toque no país" some, e o mapa só pinta e só recebe toque nessa faixa
-        return Stack(fit: StackFit.expand, children: [
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _toque(d.localPosition),
-              onScaleStart: _inicio,
-              onScaleUpdate: _atualiza,
-              onScaleEnd: _fim,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: MapaPainter(
-                    partida: partida,
-                    camera: camera,
-                    gesto: () => _gesto,
-                    repaint: _quadro,
+      body: LayoutBuilder(
+        builder: (context, caixa) {
+          _tela = caixa.biggest;
+          if (!_ajustado) {
+            camera.ajustar(
+              _tela,
+              Size(widget.mundo.largura, widget.mundo.altura),
+            );
+            _ajustado = true;
+          }
+          // expand: sem isso a pilha encolhe para o maior filho não posicionado (a barra do topo, 64 px)
+          // assim que o aviso "toque no país" some, e o mapa só pinta e só recebe toque nessa faixa
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (e) => _toqueInicial = e.localPosition,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (d) => _toque(d.localPosition),
+                    onScaleStart: _inicio,
+                    onScaleUpdate: _atualiza,
+                    onScaleEnd: _fim,
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: MapaPainter(
+                          partida: partida,
+                          camera: camera,
+                          gesto: () => _gesto,
+                          selecao: () => _selecao,
+                          repaint: _quadro,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(children: [
-                IconButton.filled(
-                  style: IconButton.styleFrom(backgroundColor: Colors.white70, foregroundColor: Cores.texto),
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'Menu',
-                ),
-                const Spacer(),
-                IconButton.filled(
-                  key: const Key('jogadores'),
-                  style: IconButton.styleFrom(backgroundColor: Colors.white70, foregroundColor: Cores.texto),
-                  onPressed: partida.iniciada ? abrirJogadores : null,
-                  icon: const Icon(Icons.groups),
-                  tooltip: 'Jogadores',
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<double>(
-                  key: const Key('velocidade'),
-                  tooltip: 'Velocidade',
-                  initialValue: velocidade,
-                  onSelected: (v) => setState(() => velocidade = v),
-                  itemBuilder: (_) => [
-                    for (final v in kVelocidades) PopupMenuItem(value: v, child: Text(rotuloVelocidade(v))),
-                  ],
-                  child: Container(
-                    constraints: const BoxConstraints(minWidth: 64, minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.rectangle, borderRadius: BorderRadius.all(Radius.circular(24))),
-                    child: Text(rotuloVelocidade(velocidade),
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Cores.texto)),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      children: [
+                        IconButton.filled(
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white70,
+                            foregroundColor: Cores.texto,
+                          ),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back),
+                          tooltip: 'Menu',
+                        ),
+                        const Spacer(),
+                        IconButton.filled(
+                          key: const Key('jogadores'),
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white70,
+                            foregroundColor: Cores.texto,
+                          ),
+                          onPressed: partida.iniciada ? abrirJogadores : null,
+                          icon: const Icon(Icons.groups),
+                          tooltip: 'Jogadores',
+                        ),
+                        const SizedBox(width: 8),
+                        PopupMenuButton<double>(
+                          key: const Key('velocidade'),
+                          tooltip: 'Velocidade',
+                          initialValue: velocidade,
+                          onSelected: (v) => setState(() => velocidade = v),
+                          itemBuilder: (_) => [
+                            for (final v in kVelocidades)
+                              PopupMenuItem(
+                                value: v,
+                                child: Text(rotuloVelocidade(v)),
+                              ),
+                          ],
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 64,
+                              minHeight: 48,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: Colors.white70,
+                              shape: BoxShape.rectangle,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(24),
+                              ),
+                            ),
+                            child: Text(
+                              rotuloVelocidade(velocidade),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                                color: Cores.texto,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filled(
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white70,
+                            foregroundColor: Cores.texto,
+                          ),
+                          onPressed: () => setState(() => _pausado = !_pausado),
+                          icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
+                          tooltip: _pausado ? 'Continuar' : 'Pausar',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  style: IconButton.styleFrom(backgroundColor: Colors.white70, foregroundColor: Cores.texto),
-                  onPressed: () => setState(() => _pausado = !_pausado),
-                  icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
-                  tooltip: _pausado ? 'Continuar' : 'Pausar',
-                ),
-              ]),
-            ),
-            ),
-          ),
-          Positioned(
-            top: 72,
-            left: 0,
-            right: 0,
-            child: Center(child: _PedidoEAvisos(partida: partida, repaint: _quadro)),
-          ),
-          if (!partida.iniciada)
-            const Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: 24),
-                child: _Faixa('Toque no país onde você quer começar'),
               ),
-            ),
-          if (partida.acabou) _FimDeJogo(venceu: partida.resultado == Resultado.vitoria, aoJogar: _reiniciar),
-        ]);
-      }),
+              Positioned(
+                top: 72,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: _PedidoEAvisos(partida: partida, repaint: _quadro),
+                ),
+              ),
+              if (partida.iniciada && _selecao.isNotEmpty)
+                const Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 24),
+                    child: _Faixa('Agora toque no destino (inimigo ou aliado)'),
+                  ),
+                ),
+              if (!partida.iniciada)
+                const Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 24),
+                    child: _Faixa('Toque no país onde você quer começar'),
+                  ),
+                ),
+              if (partida.acabou)
+                _FimDeJogo(
+                  venceu: partida.resultado == Resultado.vitoria,
+                  aoJogar: _reiniciar,
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -247,12 +348,22 @@ class _Faixa extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Text(texto, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+    decoration: BoxDecoration(
+      color: Colors.black87,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      child: Text(
+        texto,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _FimDeJogo extends StatelessWidget {
@@ -263,22 +374,29 @@ class _FimDeJogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: Colors.black54,
-        child: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(
-              venceu ? 'Você conquistou o mundo!' : 'Você foi derrotado',
-              style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900),
+    color: Colors.black54,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            venceu ? 'Você conquistou o mundo!' : 'Você foi derrotado',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 30,
+              fontWeight: FontWeight.w900,
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: aoJogar, child: const Text('Jogar de novo')),
-            TextButton(
-              onPressed: () => Navigator.of(context).maybePop(),
-              child: const Text('Menu', style: TextStyle(color: Colors.white)),
-            ),
-          ]),
-        ),
-      );
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: aoJogar, child: const Text('Jogar de novo')),
+          TextButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text('Menu', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Pedido de aliança de uma IA (Aceitar / Recusar) e os últimos fatos diplomáticos.
@@ -290,22 +408,36 @@ class _PedidoEAvisos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: repaint,
-        builder: (context, _) {
-          final ped = partida.pedido;
-          final recentes = partida.avisos.where((a) => partida.tempo - a.em < 8).toList();
-          final ultimos = recentes.length > 3 ? recentes.sublist(recentes.length - 3) : recentes;
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            if (ped != null)
-              Card(
-                key: const Key('pedido'),
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+    animation: repaint,
+    builder: (context, _) {
+      final ped = partida.pedido;
+      final recentes = partida.avisos
+          .where((a) => partida.tempo - a.em < 8)
+          .toList();
+      final ultimos = recentes.length > 3
+          ? recentes.sublist(recentes.length - 3)
+          : recentes;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (ped != null)
+            Card(
+              key: const Key('pedido'),
+              color: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     EmblemaIcone(ped.de, tamanho: 30),
                     const SizedBox(width: 10),
-                    Text('${nomeDe(ped.de)} pedem aliança', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(
+                      '${nomeDe(ped.de)} pedem aliança',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                     const SizedBox(width: 10),
                     FilledButton(
                       key: const Key('aceitar'),
@@ -318,17 +450,29 @@ class _PedidoEAvisos extends StatelessWidget {
                       onPressed: () => partida.responderPedido(false),
                       child: const Text('Recusar'),
                     ),
-                  ]),
+                  ],
                 ),
               ),
-            for (final a in ultimos)
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(14)),
-                child: Text(textoDoAviso(a), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          for (final a in ultimos)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(14),
               ),
-          ]);
-        },
+              child: Text(
+                textoDoAviso(a),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
       );
+    },
+  );
 }
