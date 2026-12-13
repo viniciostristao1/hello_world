@@ -138,7 +138,8 @@ class Mundo {
   }
 
   static Future<Mundo> carregar() async =>
-      Mundo.fromJson(jsonDecode(await rootBundle.loadString('assets/mundo.json')) as Map<String, dynamic>);
+      // sem cache: o rootBundle guardaria a string de ~700 KB para sempre (e, nos testes, um Future de outra zona de tempo)
+      Mundo.fromJson(jsonDecode(await rootBundle.loadString('assets/mundo.json', cache: false)) as Map<String, dynamic>);
 
   static List<Offset> _anel(List<num> v) =>
       [for (var i = 0; i < v.length; i += 2) Offset(v[i] / 10, v[i + 1] / 10)];

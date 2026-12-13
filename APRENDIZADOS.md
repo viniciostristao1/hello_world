@@ -2,6 +2,14 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-13 — v0.4.0 (botão Retomar; commit local, sem push)
+- **Causa:** o dono pediu um botão Retomar "estilo ao que ocorre no Mateflow", mostrando os minutos do último jogo e o percentual do mundo conquistado, e pediu para **não dar push** ainda (mais ideias vêm antes de publicar).
+- **Referência lida:** `/root/xadrez_mate/app/lib/screens/jogar_home_screen.dart` e `partida_service.dart`: cartão verde "Retomar partida" com resumo acima de "Nova partida"; `shared_preferences`, falhas engolidas; começar nova apaga a salva (com confirmação).
+- **Feito:** `Partida.toJson/deJson/dominio`, `JogoSalvo` (+ `resumo`), autosave na `JogoScreen` (5 s, sair da tela, segundo plano, `WidgetsBindingObserver`), contagem de `jogado`, cartão `_BotaoRetomar` no menu e confirmação no JOGAR; `shared_preferences` entrou no pubspec.
+- **Validação:** 64 testes (14 novos: ida e volta do jogo pelo JSON de verdade, recusa de mapa/versão/dado errado, resumo, autosave aos 5 s, pausa/painel/velocidade no tempo jogado, salvar ao sair, apagar ao acabar, cartão, retomar de onde parou, confirmação, salvo de outro mapa) e captura do menu com o cartão.
+- **Tropeços:** (1) `FutureBuilder` aninhado deixava o Retomar desabilitado por um quadro; o menu agora guarda o `Mundo?` carregado. (2) Teste de ida e volta dependia de a IA 1 estar viva e fraca após 70 s; agora 30 s, asserção de que os três rivais vivem, e a IA 1 enfraquecida de propósito. (3) `dart format` quebrou `if` de uma linha em `partida.dart` (lint de chaves); `dart fix` resolveu, e o diff do arquivo ficou grande só de formatação.
+- **Dívida:** não conferi num aparelho real o salvamento ao fechar o app pelo sistema (segundo plano/morte do processo); o cartão foi visto só em captura headless.
+
 ## 2026-12-13 — v0.3.1 (ataque por toque, reforço a aliado, origem do arrasto)
 - **Causa:** o dono pediu uma segunda maneira de atacar (tocar no meu país e depois no inimigo, além de arrastar) e poder mandar aviões a um aliado por toque ou arrasto.
 - **Feito:** `_toque` virou o ataque por toque (`selecao` no estado da tela, anel no `MapaPainter`, faixa "Agora toque no destino"); `GestoSeta.reforco` deixa a seta verde quando o alvo é seu/aliado (o motor já reforçava aliado desde a v0.3.0, mas o dono não via isso na tela); `Listener.onPointerDown` guarda o ponto do toque.

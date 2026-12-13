@@ -1,10 +1,19 @@
+import 'dart:convert';
+
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/features/menu/menu_screen.dart';
 import 'package:conquista_mundo/game/partida.dart';
+import 'package:conquista_mundo/models/mundo.dart';
+import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'ajuda.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   Future<void> abrir(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1600, 720);
     tester.view.devicePixelRatio = 2;
@@ -41,5 +50,73 @@ void main() {
     final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
     expect(jogo.config.adversarios, 11, reason: '12 jogadores = você + 11 rivais');
     expect(jogo.config.dificuldade, Dificuldade.dificil);
+  });
+
+  /// Um jogo em andamento já salvo, como a tela do jogo deixaria no disco.
+  Map<String, dynamic> jogoSalvo(Mundo mundo, {double jogado = 12 * 60 + 20.0, double dom = 0.34}) {
+    final p = Partida.nova(mundo, const Config(adversarios: 5, semente: 3))..iniciar(mundo.indiceDe('BRA')!);
+    p.estado[mundo.indiceDe('BRA')!].tropas = 77;
+    return jsonDecode(jsonEncode({...p.toJson(), 'jogado': jogado, 'dom': dom, 'vel': 2.0})) as Map<String, dynamic>;
+  }
+
+  testWidgets('sem jogo salvo não há botão Retomar', (tester) async {
+    await abrir(tester);
+    expect(find.byKey(const Key('retomar')), findsNothing);
+  });
+
+  testWidgets('com jogo salvo o cartão Retomar mostra os minutos jogados e o percentual do mundo', (tester) async {
+    final mundo = carregarMundoDeTeste();
+    SharedPreferences.setMockInitialValues({JogoSalvo.chave: jsonEncode(jogoSalvo(mundo))});
+    await abrir(tester);
+    expect(find.byKey(const Key('retomar')), findsOneWidget);
+    expect(find.text('RETOMAR'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('resumo_retomar'))).data, '12 min jogados · 34% do mundo');
+  });
+
+  testWidgets('Retomar abre o jogo salvo de onde parou (tropas, tempo, velocidade, tempo jogado)', (tester) async {
+    final mundo = carregarMundoDeTeste();
+    SharedPreferences.setMockInitialValues({JogoSalvo.chave: jsonEncode(jogoSalvo(mundo))});
+    await abrir(tester);
+    await tester.tap(find.byKey(const Key('retomar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 600));
+    final tela = tester.state<JogoScreenState>(find.byType(JogoScreen));
+    expect(tela.partida.iniciada, isTrue);
+    expect(tela.partida.config.adversarios, 5);
+    expect(tela.partida.estado[mundo.indiceDe('BRA')!].tropas, closeTo(77, 0.5));
+    expect(tela.velocidade, 2);
+    expect(tela.jogado, closeTo(740, 1));
+  });
+
+  testWidgets('JOGAR com jogo salvo pergunta antes; cancelar mantém o salvo e confirmar o apaga', (tester) async {
+    final mundo = carregarMundoDeTeste();
+    SharedPreferences.setMockInitialValues({JogoSalvo.chave: jsonEncode(jogoSalvo(mundo))});
+    await abrir(tester);
+    await tester.tap(find.byKey(const Key('jogar')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Começar um jogo novo?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cancelar_novo')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(JogoScreen), findsNothing);
+    expect(find.byKey(const Key('retomar')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('jogar')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('confirmar_novo')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(JogoScreen), findsOneWidget);
+    final salvo = await tester.runAsync(JogoSalvo.carregar);
+    expect(salvo, isNull, reason: 'o jogo novo apagou o salvo');
+  });
+
+  testWidgets('um salvo de outro mapa não retoma: some em vez de quebrar', (tester) async {
+    final mundo = carregarMundoDeTeste();
+    SharedPreferences.setMockInitialValues({JogoSalvo.chave: jsonEncode({...jogoSalvo(mundo), 'sig': 'mapa-antigo'})});
+    await abrir(tester);
+    await tester.tap(find.byKey(const Key('retomar')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(JogoScreen), findsNothing);
+    expect(find.byKey(const Key('retomar')), findsNothing);
   });
 }

@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.4.0 — 2026-12-13 (ainda não publicada)
+- Botão **RETOMAR** no menu, como no Mateflow: continua o jogo de onde você parou, e mostra quantos minutos você jogou e quanto do mundo (em área) você já conquistou. O jogo se salva sozinho; ao ganhar ou perder, o salvo some. Começar um jogo novo com um salvo pede confirmação.
+
 ## v0.3.1 — 2026-12-13
 - Segunda maneira de atacar: toque no seu país (ele ganha um anel branco) e depois no país de destino. Toque em vários países seus antes para atacar juntos. Tocar de novo desmarca, tocar no mar cancela.
 - Mandar aviões a um aliado, por toque ou arrastando: eles reforçam o território dele. A seta fica verde quando o destino é seu ou de um aliado.

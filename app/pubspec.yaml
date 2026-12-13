@@ -1,7 +1,7 @@
 name: conquista_mundo
 description: "Hello World — jogo de conquista de territórios no mapa-múndi inteiro."
 publish_to: 'none'
-version: 0.3.1+5
+version: 0.4.0+6
 
 environment:
   sdk: ^3.12.2
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  shared_preferences: ^2.3.2   # jogo salvo (Retomar)
 
 dev_dependencies:
   flutter_test:

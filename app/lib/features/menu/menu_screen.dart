@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../game/partida.dart';
 import '../../models/mundo.dart';
+import '../../services/jogo_salvo.dart';
 import '../../util/versao.dart';
 import '../jogo/jogo_screen.dart';
 
@@ -17,9 +18,27 @@ class MenuScreen extends StatefulWidget {
 }
 
 class _MenuScreenState extends State<MenuScreen> {
-  late final Future<Mundo> _mundo = Mundo.carregar();
+  /// O mapa, assim que carrega (os botões Jogar e Retomar esperam por ele).
+  Mundo? _mundo;
   int _jogadores = 4; // total, contando você (até 12)
   Dificuldade _dificuldade = Dificuldade.normal;
+
+  /// Jogo em andamento salvo (botão Retomar); nulo se não há.
+  Map<String, dynamic>? _salvo;
+
+  @override
+  void initState() {
+    super.initState();
+    Mundo.carregar().then((m) {
+      if (mounted) setState(() => _mundo = m);
+    });
+    _recarregarSalvo();
+  }
+
+  Future<void> _recarregarSalvo() async {
+    final s = await JogoSalvo.carregar();
+    if (mounted) setState(() => _salvo = s);
+  }
 
   static const _nomesNivel = {
     Dificuldade.facil: 'Fácil',
@@ -27,9 +46,44 @@ class _MenuScreenState extends State<MenuScreen> {
     Dificuldade.dificil: 'Difícil',
   };
 
-  void _jogar(Mundo mundo) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => JogoScreen(
+  Future<void> _abrir(Widget tela) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => tela));
+    // ao voltar do jogo, o menu mostra o jogo salvo atualizado (ou sem ele, se acabou)
+    await _recarregarSalvo();
+  }
+
+  /// JOGAR começa um jogo novo; se há um salvo, pergunta antes, porque ele será apagado.
+  Future<void> _jogar(Mundo mundo) async {
+    if (_salvo != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Começar um jogo novo?'),
+          content: Text(
+            'O jogo salvo (${JogoSalvo.resumo(_salvo!)}) será apagado.',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('cancelar_novo'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              key: const Key('confirmar_novo'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Jogo novo'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await JogoSalvo.apagar();
+      setState(() => _salvo = null);
+    }
+    await _abrir(
+      JogoScreen(
         mundo: mundo,
         config: Config(
           adversarios: _jogadores - 1,
@@ -37,59 +91,94 @@ class _MenuScreenState extends State<MenuScreen> {
           semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
         ),
       ),
-    ));
+    );
+  }
+
+  /// RETOMAR continua o jogo salvo de onde parou.
+  Future<void> _retomar(Mundo mundo) async {
+    final salvo = _salvo;
+    final p = salvo == null ? null : Partida.deJson(mundo, salvo);
+    if (salvo == null || p == null) {
+      // salvo de outra versão do mapa ou corrompido: não dá para retomar
+      await JogoSalvo.apagar();
+      if (mounted) setState(() => _salvo = null);
+      return;
+    }
+    await _abrir(
+      JogoScreen(
+        mundo: mundo,
+        config: p.config,
+        retomada: p,
+        jogadoInicial: ((salvo['jogado'] as num?) ?? 0).toDouble(),
+        velocidadeInicial: ((salvo['vel'] as num?) ?? 1).toDouble(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0B2A52),
-      body: Stack(fit: StackFit.expand, children: [
-        Image.asset('assets/fundo_menu.jpg', fit: BoxFit.cover),
-        // escurece o fundo para o título e o painel ficarem legíveis sobre a arte
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0x33000000), Color(0x99000000)],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/fundo_menu.jpg', fit: BoxFit.cover),
+          // escurece o fundo para o título e o painel ficarem legíveis sobre a arte
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0x33000000), Color(0x99000000)],
+              ),
             ),
           ),
-        ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            child: Row(children: [
-              const Expanded(flex: 5, child: _Titulo()),
-              const SizedBox(width: 16),
-              Expanded(
-                flex: 4,
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _Painel(
-                      jogadores: _jogadores,
-                      dificuldade: _dificuldade,
-                      nomesNivel: _nomesNivel,
-                      aoMudarJogadores: (n) => setState(() => _jogadores = n),
-                      aoMudarNivel: (d) => setState(() => _dificuldade = d),
-                      mundo: _mundo,
-                      aoJogar: _jogar,
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Row(
+                children: [
+                  const Expanded(flex: 5, child: _Titulo()),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 4,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _Painel(
+                          jogadores: _jogadores,
+                          dificuldade: _dificuldade,
+                          nomesNivel: _nomesNivel,
+                          aoMudarJogadores: (n) =>
+                              setState(() => _jogadores = n),
+                          aoMudarNivel: (d) => setState(() => _dificuldade = d),
+                          mundo: _mundo,
+                          aoJogar: _jogar,
+                          salvo: _salvo,
+                          aoRetomar: _retomar,
+                        ),
+                      ),
                     ),
                   ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            bottom: 8,
+            child: SafeArea(
+              child: Text(
+                'v$kVersao',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ]),
+            ),
           ),
-        ),
-        Positioned(
-          left: 16,
-          bottom: 8,
-          child: SafeArea(
-            child: Text('v$kVersao', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
-          ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -100,14 +189,17 @@ class _Titulo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _TextoContornado('HELLO', 84, Color(0xFFE23B3B)),
-            _TextoContornado('WORLD', 58, Color(0xFF3F8CFF)),
-          ]),
-        ),
-      );
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _TextoContornado('HELLO', 84, Color(0xFFE23B3B)),
+          _TextoContornado('WORLD', 58, Color(0xFF3F8CFF)),
+        ],
+      ),
+    ),
+  );
 }
 
 class _TextoContornado extends StatelessWidget {
@@ -119,21 +211,34 @@ class _TextoContornado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = TextStyle(fontSize: tamanho, fontWeight: FontWeight.w900, height: 1, letterSpacing: 2);
-    return Stack(children: [
-      Text(
-        texto,
-        style: base.copyWith(
-          foreground: Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = tamanho * 0.14
-            ..strokeJoin = StrokeJoin.round
-            ..color = Colors.white,
-          shadows: const [Shadow(color: Color(0x99000000), blurRadius: 12, offset: Offset(0, 4))],
+    final base = TextStyle(
+      fontSize: tamanho,
+      fontWeight: FontWeight.w900,
+      height: 1,
+      letterSpacing: 2,
+    );
+    return Stack(
+      children: [
+        Text(
+          texto,
+          style: base.copyWith(
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = tamanho * 0.14
+              ..strokeJoin = StrokeJoin.round
+              ..color = Colors.white,
+            shadows: const [
+              Shadow(
+                color: Color(0x99000000),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
         ),
-      ),
-      Text(texto, style: base.copyWith(color: cor)),
-    ]);
+        Text(texto, style: base.copyWith(color: cor)),
+      ],
+    );
   }
 }
 
@@ -146,6 +251,8 @@ class _Painel extends StatelessWidget {
     required this.aoMudarNivel,
     required this.mundo,
     required this.aoJogar,
+    required this.salvo,
+    required this.aoRetomar,
   });
 
   final int jogadores;
@@ -153,8 +260,10 @@ class _Painel extends StatelessWidget {
   final Map<Dificuldade, String> nomesNivel;
   final ValueChanged<int> aoMudarJogadores;
   final ValueChanged<Dificuldade> aoMudarNivel;
-  final Future<Mundo> mundo;
+  final Mundo? mundo;
   final ValueChanged<Mundo> aoJogar;
+  final Map<String, dynamic>? salvo;
+  final ValueChanged<Mundo> aoRetomar;
 
   @override
   Widget build(BuildContext context) {
@@ -166,39 +275,53 @@ class _Painel extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: Colors.white24, width: 2),
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const _Rotulo('JOGADORES'),
-        const SizedBox(height: 8),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final n in const [2, 3, 4, 6, 9, 12])
-            _Opcao(
-              key: Key('jogadores_$n'),
-              texto: '$n',
-              marcada: jogadores == n,
-              aoTocar: () => aoMudarJogadores(n),
-              largura: 46,
-            ),
-        ]),
-        const SizedBox(height: 16),
-        const _Rotulo('NÍVEL'),
-        const SizedBox(height: 8),
-        Row(children: [
-          for (final d in Dificuldade.values) ...[
-            if (d != Dificuldade.values.first) const SizedBox(width: 8),
-            Expanded(
-              child: _Opcao(
-                key: Key('nivel_${d.name}'),
-                texto: nomesNivel[d]!,
-                marcada: dificuldade == d,
-                aoTocar: () => aoMudarNivel(d),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (salvo != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: _BotaoRetomar(
+                resumo: JogoSalvo.resumo(salvo!),
+                aoTocar: mundo == null ? null : () => aoRetomar(mundo!),
               ),
             ),
-          ],
-        ]),
-        const SizedBox(height: 20),
-        FutureBuilder<Mundo>(
-          future: mundo,
-          builder: (context, snap) => SizedBox(
+          const _Rotulo('JOGADORES'),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final n in const [2, 3, 4, 6, 9, 12])
+                _Opcao(
+                  key: Key('jogadores_$n'),
+                  texto: '$n',
+                  marcada: jogadores == n,
+                  aoTocar: () => aoMudarJogadores(n),
+                  largura: 46,
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const _Rotulo('NÍVEL'),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final d in Dificuldade.values) ...[
+                if (d != Dificuldade.values.first) const SizedBox(width: 8),
+                Expanded(
+                  child: _Opcao(
+                    key: Key('nivel_${d.name}'),
+                    texto: nomesNivel[d]!,
+                    marcada: dificuldade == d,
+                    aoTocar: () => aoMudarNivel(d),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
             height: 60,
             child: FilledButton.icon(
               key: const Key('jogar'),
@@ -206,16 +329,25 @@ class _Painel extends StatelessWidget {
                 backgroundColor: _verde,
                 disabledBackgroundColor: Colors.white24,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-                textStyle: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2,
+                ),
               ),
-              onPressed: snap.hasData ? () => aoJogar(snap.data!) : null,
-              icon: Icon(snap.hasData ? Icons.play_arrow_rounded : Icons.hourglass_top, size: 34),
-              label: Text(snap.hasData ? 'JOGAR' : 'CARREGANDO'),
+              onPressed: mundo == null ? null : () => aoJogar(mundo!),
+              icon: Icon(
+                mundo != null ? Icons.play_arrow_rounded : Icons.hourglass_top,
+                size: 34,
+              ),
+              label: Text(mundo != null ? 'JOGAR' : 'CARREGANDO'),
             ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -226,13 +358,24 @@ class _Rotulo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        texto,
-        style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 3),
-      );
+    texto,
+    style: const TextStyle(
+      color: Colors.white70,
+      fontSize: 13,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 3,
+    ),
+  );
 }
 
 class _Opcao extends StatelessWidget {
-  const _Opcao({super.key, required this.texto, required this.marcada, required this.aoTocar, this.largura});
+  const _Opcao({
+    super.key,
+    required this.texto,
+    required this.marcada,
+    required this.aoTocar,
+    this.largura,
+  });
 
   final String texto;
   final bool marcada;
@@ -241,25 +384,84 @@ class _Opcao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: aoTocar,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: largura,
-          height: 46,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: marcada ? _laranja : const Color(0x26FFFFFF),
-            borderRadius: BorderRadius.circular(23),
-            border: Border.all(color: marcada ? Colors.white : Colors.white24, width: 2),
-          ),
-          child: Text(
-            texto,
-            style: TextStyle(
-              color: marcada ? const Color(0xFF2B1A00) : Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
+    onTap: aoTocar,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      width: largura,
+      height: 46,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: marcada ? _laranja : const Color(0x26FFFFFF),
+        borderRadius: BorderRadius.circular(23),
+        border: Border.all(
+          color: marcada ? Colors.white : Colors.white24,
+          width: 2,
         ),
-      );
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          color: marcada ? const Color(0xFF2B1A00) : Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Cartão verde "Retomar" (como o Retomar partida do Mateflow): o jogo salvo e o seu resumo.
+class _BotaoRetomar extends StatelessWidget {
+  const _BotaoRetomar({required this.resumo, required this.aoTocar});
+
+  final String resumo;
+  final VoidCallback? aoTocar;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0x332FBF71),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: _verde, width: 2),
+    ),
+    child: InkWell(
+      key: const Key('retomar'),
+      borderRadius: BorderRadius.circular(20),
+      onTap: aoTocar,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            const Icon(Icons.play_circle_outline, color: _verde, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'RETOMAR',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  Text(
+                    resumo,
+                    key: const Key('resumo_retomar'),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

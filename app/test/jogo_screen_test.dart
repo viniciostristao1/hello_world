@@ -3,12 +3,15 @@ import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
 import 'package:conquista_mundo/theme/cores.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter/material.dart';
+import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ajuda.dart';
 
 void main() {
   final mundo = carregarMundoDeTeste();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   final bra = idx(mundo, 'BRA'), arg = idx(mundo, 'ARG');
 
   Future<JogoScreenState> abrir(WidgetTester tester) async {
@@ -357,5 +360,53 @@ void main() {
     await g.up();
     await tester.pump(const Duration(milliseconds: 50));
     expect(s.selecao, isEmpty);
+  });
+
+  testWidgets('o jogo se salva sozinho a cada 5 s de jogo, com o tempo jogado e o percentual do mundo', (tester) async {
+    final s = await comPartida(tester);
+    expect(await tester.runAsync(JogoSalvo.carregar), isNull, reason: 'ainda não deu 5 s');
+    for (var i = 0; i < 110; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final m = (await tester.runAsync(JogoSalvo.carregar))!;
+    expect(m['jogado'] as double, closeTo(5, 0.4));
+    expect(m['dom'] as double, closeTo(s.partida.dominio(kJogador), 0.05));
+    expect(JogoSalvo.resumo(m), startsWith('menos de 1 min jogados'));
+  });
+
+  testWidgets('o tempo jogado não conta com o jogo pausado nem com o painel aberto, e não depende da velocidade', (tester) async {
+    final s = await comPartida(tester);
+    final j0 = s.jogado;
+    await tester.tap(find.byIcon(Icons.pause));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(s.jogado, j0, reason: 'pausado');
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump(const Duration(milliseconds: 50));
+    s.velocidade = 3;
+    final j1 = s.jogado;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(s.jogado - j1, closeTo(1, 0.15), reason: '1 s de relógio, mesmo a 3×');
+  });
+
+  testWidgets('sair da tela do jogo salva na hora; jogo acabado apaga o salvo', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.estado[bra].tropas = 66;
+    await tester.pumpWidget(const SizedBox()); // sai da tela: dispose salva
+    final m = (await tester.runAsync(JogoSalvo.carregar))!;
+    expect((m['estado'] as List)[bra][1] as num, closeTo(66, 1.5));
+
+    final s2 = await comPartida(tester);
+    await tester.runAsync(() => JogoSalvo.salvar({'qualquer': 1}));
+    for (final i in s2.partida.mundo.jogaveis) {
+      if (s2.partida.estado[i].dono > kJogador) s2.partida.estado[i].dono = kNeutro;
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s2.partida.resultado, Resultado.vitoria);
+    expect(await tester.runAsync(JogoSalvo.carregar), isNull);
   });
 }

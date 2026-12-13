@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -316,6 +318,67 @@ void main() {
       final p = nova(adversarios: 11, semente: 2);
       expect(p.faccoes, 12);
       expect(p.contagem, List.filled(12, 1));
+    });
+  });
+
+  group('jogo salvo', () {
+    test('dominio: fração da área do mundo que a facção tem, de 0 a 1', () {
+      final p = nova();
+      final d = p.dominio(kJogador);
+      expect(d, inExclusiveRange(0, 0.3));
+      expect(p.dominio(1) + p.dominio(2) + p.dominio(3) + d, lessThan(1));
+      for (final i in mundo.jogaveis) {
+        p.estado[i].dono = kJogador;
+      }
+      expect(p.dominio(kJogador), closeTo(1, 1e-9));
+      expect(p.dominio(1), 0);
+    });
+
+    test('toJson e deJson devolvem o mesmo jogo: tropas, donos, aviões no ar, alianças, guerras, pedido', () {
+      final p = nova(semente: 21, d: Dificuldade.dificil)
+        ..iaAtiva = true
+        ..diplomaciaAtiva = true;
+      rodar(p, 30);
+      expect([1, 2, 3].every(p.viva), isTrue, reason: 'o teste precisa dos três rivais vivos');
+      p.estado[bra].tropas = 90;
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.estado[i].tropas = 1; // fraca: aceita a aliança
+      }
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      p.declararGuerra(kJogador, 2);
+      p.enviar([bra], arg, kJogador);
+      p.pedido = PedidoAlianca(3, p.tempo + 20);
+      final texto = jsonEncode(p.toJson()); // passa pelo JSON de verdade, como no disco
+      final q = Partida.deJson(mundo, jsonDecode(texto) as Map<String, dynamic>)!;
+      expect(q.tempo, closeTo(p.tempo, 1e-9));
+      expect(q.config.adversarios, 3);
+      expect(q.config.dificuldade, Dificuldade.dificil);
+      for (var i = 0; i < p.estado.length; i++) {
+        expect(q.estado[i].dono, p.estado[i].dono, reason: 'dono $i');
+        expect(q.estado[i].tropas, closeTo(p.estado[i].tropas, 1e-9), reason: 'tropas $i');
+      }
+      expect(q.esquadroes.length, p.esquadroes.length);
+      expect(q.esquadroes.first.decorrido, closeTo(p.esquadroes.first.decorrido, 1e-9));
+      expect(q.aliancas, p.aliancas);
+      expect(q.emGuerra(kJogador, 2), isTrue);
+      expect(q.aliados(kJogador, 1), isTrue);
+      expect(q.pedido!.de, 3);
+      expect(q.contagem, p.contagem);
+      expect(q.dominio(kJogador), closeTo(p.dominio(kJogador), 1e-9));
+      expect(q.iniciada, isTrue);
+      // e o jogo retomado continua rodando
+      for (var t = 0.0; t < 20; t += 0.05) {
+        q.avancar(0.05);
+      }
+      expect(q.tempo, greaterThan(p.tempo + 19));
+    });
+
+    test('deJson recusa o que não serve: outro mapa, versão desconhecida, dado quebrado', () {
+      final j = jsonDecode(jsonEncode(nova().toJson())) as Map<String, dynamic>;
+      expect(Partida.deJson(mundo, {...j, 'sig': 'outro-mapa'}), isNull);
+      expect(Partida.deJson(mundo, {...j, 'v': 99}), isNull);
+      expect(Partida.deJson(mundo, {...j, 'estado': []}), isNull);
+      expect(Partida.deJson(mundo, {'v': 1}), isNull);
     });
   });
 }

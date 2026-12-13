@@ -13,7 +13,8 @@ const int kJogador = 0;
 
 const double kProducaoPorSeg = 1.0;
 const double kTetoProducao = 99;
-const double kVelocidadeAviao = 32.5; // unidades de mapa por segundo (1/8 da v0.1; o dono pediu 1/4 e depois a metade disso)
+const double kVelocidadeAviao =
+    32.5; // unidades de mapa por segundo (1/8 da v0.1; o dono pediu 1/4 e depois a metade disso)
 const int kTropasIniciais = 25;
 
 /// Máximo de facções controladas pela IA (12 jogadores no total, contando o jogador).
@@ -63,7 +64,11 @@ class PedidoAlianca {
 }
 
 class Config {
-  const Config({this.adversarios = 3, this.dificuldade = Dificuldade.normal, this.semente = 1});
+  const Config({
+    this.adversarios = 3,
+    this.dificuldade = Dificuldade.normal,
+    this.semente = 1,
+  });
 
   /// De 1 a 11 facções controladas pela IA.
   final int adversarios;
@@ -111,8 +116,8 @@ class Esquadrao {
 /// Regras do jogo, sem nada de tela: dá para testar e rodar sem Flutter.
 class Partida {
   Partida._(this.mundo, this.config, this._rng, this.estado)
-      : _relogioIA = List.filled(config.adversarios + 1, 0.0),
-        _relogioDiplo = List.filled(config.adversarios + 1, 0.0);
+    : _relogioIA = List.filled(config.adversarios + 1, 0.0),
+      _relogioDiplo = List.filled(config.adversarios + 1, 0.0);
 
   factory Partida.nova(Mundo mundo, Config config) {
     final rng = math.Random(config.semente);
@@ -120,7 +125,9 @@ class Partida {
       for (final t in mundo.territorios)
         EstadoTerritorio(
           kNeutro,
-          t.jogavel ? (8 + 22 * math.pow(t.area / mundo.areaMax, 0.4)).roundToDouble() : 0,
+          t.jogavel
+              ? (8 + 22 * math.pow(t.area / mundo.areaMax, 0.4)).roundToDouble()
+              : 0,
         ),
     ];
     return Partida._(mundo, config, rng, estado);
@@ -153,6 +160,17 @@ class Partida {
   /// Territórios de cada facção (índice = facção). Atualizado a cada `avancar`.
   late List<int> contagem = List.filled(config.adversarios + 1, 0);
 
+  /// Parte do mapa (em área) que a facção [f] domina, de 0 a 1. É o "percentual do mundo".
+  double dominio(int f) {
+    var total = 0.0, meu = 0.0;
+    for (final i in mundo.jogaveis) {
+      final a = mundo.territorios[i].area;
+      total += a;
+      if (estado[i].dono == f) meu += a;
+    }
+    return total == 0 ? 0 : meu / total;
+  }
+
   int get faccoes => config.adversarios + 1;
   int get totalJogaveis => mundo.jogaveis.length;
   bool get acabou => resultado != Resultado.andamento;
@@ -168,7 +186,10 @@ class Partida {
       for (final i in mundo.jogaveis) {
         if (escolhidos.contains(i)) continue;
         final d = escolhidos
-            .map((e) => (mundo.territorios[e].ancora - mundo.territorios[i].ancora).distance)
+            .map(
+              (e) => (mundo.territorios[e].ancora - mundo.territorios[i].ancora)
+                  .distance,
+            )
             .reduce(math.min);
         candidatos.add((d, i));
       }
@@ -194,7 +215,11 @@ class Partida {
   /// Devolve quantos esquadrões saíram.
   int enviar(Iterable<int> origens, int destino, int dono) {
     if (!iniciada || acabou) return 0;
-    if (destino < 0 || destino >= estado.length || !mundo.territorios[destino].jogavel) return 0;
+    if (destino < 0 ||
+        destino >= estado.length ||
+        !mundo.territorios[destino].jogavel) {
+      return 0;
+    }
     var n = 0;
     for (final o in origens.toSet()) {
       if (o == destino) continue;
@@ -202,14 +227,16 @@ class Partida {
       if (e.dono != dono || e.inteiras < 1) continue;
       final q = e.inteiras;
       e.tropas -= q;
-      esquadroes.add(Esquadrao(
-        origem: o,
-        destino: destino,
-        dono: dono,
-        quantidade: q,
-        de: mundo.territorios[o].ancora,
-        para: mundo.territorios[destino].ancora,
-      ));
+      esquadroes.add(
+        Esquadrao(
+          origem: o,
+          destino: destino,
+          dono: dono,
+          quantidade: q,
+          de: mundo.territorios[o].ancora,
+          para: mundo.territorios[destino].ancora,
+        ),
+      );
       n++;
     }
     return n;
@@ -234,7 +261,8 @@ class Partida {
     for (var f = 1; iaAtiva && f < faccoes; f++) {
       _relogioIA[f] -= dt;
       if (_relogioIA[f] <= 0) {
-        _relogioIA[f] += config.dificuldade.intervaloIA * (0.7 + 0.6 * _rng.nextDouble());
+        _relogioIA[f] +=
+            config.dificuldade.intervaloIA * (0.7 + 0.6 * _rng.nextDouble());
         _jogadaIA(f);
       }
     }
@@ -248,7 +276,10 @@ class Partida {
       }
     }
     final p = pedido;
-    if (p != null && (tempo > p.expira || !viva(p.de) || aliados(p.de, kJogador))) pedido = null;
+    if (p != null &&
+        (tempo > p.expira || !viva(p.de) || aliados(p.de, kJogador))) {
+      pedido = null;
+    }
     _recontar();
   }
 
@@ -280,7 +311,10 @@ class Partida {
     contagem = c;
     if (!viva(kJogador)) {
       resultado = Resultado.derrota;
-    } else if (List.generate(faccoes - 1, (k) => k + 1).every((f) => !viva(f))) {
+    } else if (List.generate(
+      faccoes - 1,
+      (k) => k + 1,
+    ).every((f) => !viva(f))) {
       resultado = Resultado.vitoria;
     }
   }
@@ -295,14 +329,16 @@ class Partida {
     return {f};
   }
 
-  bool aliados(int a, int b) => a == b || (a >= 0 && b >= 0 && membrosAlianca(a).contains(b));
+  bool aliados(int a, int b) =>
+      a == b || (a >= 0 && b >= 0 && membrosAlianca(a).contains(b));
 
   static int _chave(int a, int b) => a < b ? a * 100 + b : b * 100 + a;
 
   bool emGuerra(int a, int b) => a != b && _guerras.contains(_chave(a, b));
 
-  Relacao relacao(int a, int b) =>
-      aliados(a, b) ? Relacao.aliada : (emGuerra(a, b) ? Relacao.guerra : Relacao.neutra);
+  Relacao relacao(int a, int b) => aliados(a, b)
+      ? Relacao.aliada
+      : (emGuerra(a, b) ? Relacao.guerra : Relacao.neutra);
 
   /// Força de uma facção: aviões parados nos territórios mais os que estão voando.
   double forca(int f) {
@@ -317,7 +353,8 @@ class Partida {
   }
 
   /// As duas alianças juntas ainda cabem no limite de [kMaxAlianca]?
-  bool cabeAlianca(int a, int b) => {...membrosAlianca(a), ...membrosAlianca(b)}.length <= kMaxAlianca;
+  bool cabeAlianca(int a, int b) =>
+      {...membrosAlianca(a), ...membrosAlianca(b)}.length <= kMaxAlianca;
 
   /// [de] propõe aliança a [para]. A IA só aceita se [de] tiver mais aviões que ela (e que cada
   /// membro da aliança dela). Quem aceita sai da guerra com todos os novos aliados.
@@ -362,7 +399,9 @@ class Partida {
   void responderPedido(bool aceitar) {
     final p = pedido;
     pedido = null;
-    if (p == null || !aceitar || !viva(p.de) || !cabeAlianca(p.de, kJogador)) return;
+    if (p == null || !aceitar || !viva(p.de) || !cabeAlianca(p.de, kJogador)) {
+      return;
+    }
     _unir(p.de, kJogador);
   }
 
@@ -372,12 +411,19 @@ class Partida {
     if (!viva(f)) return;
     final cands = [
       for (var g = 0; g < faccoes; g++)
-        if (g != f && viva(g) && !aliados(f, g) && !emGuerra(f, g) && cabeAlianca(f, g)) g,
+        if (g != f &&
+            viva(g) &&
+            !aliados(f, g) &&
+            !emGuerra(f, g) &&
+            cabeAlianca(f, g))
+          g,
     ];
     if (cands.isEmpty) return;
     final g = cands[_rng.nextInt(cands.length)];
     if (g == kJogador) {
-      if (pedido == null && tempo > 20 && _rng.nextDouble() < 0.5) pedido = PedidoAlianca(f, tempo + 25);
+      if (pedido == null && tempo > 20 && _rng.nextDouble() < 0.5) {
+        pedido = PedidoAlianca(f, tempo + 25);
+      }
     } else if (forca(f) > forca(g) && _rng.nextDouble() < 0.5) {
       propor(f, g);
     }
@@ -393,7 +439,10 @@ class Partida {
   /// aliado; quem está em guerra com [f] (e, menos, os aliados dele) tem prioridade.
   @visibleForTesting
   int? alvoDaIA(int f) {
-    final meus = [for (final i in mundo.jogaveis) if (estado[i].dono == f) i];
+    final meus = [
+      for (final i in mundo.jogaveis)
+        if (estado[i].dono == f) i,
+    ];
     if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     final base = mundo.territorios[meus.first].ancora;
@@ -402,7 +451,10 @@ class Partida {
     for (final j in mundo.jogaveis) {
       final dono = estado[j].dono;
       if (aliados(f, dono)) continue;
-      var pts = estado[j].tropas + (mundo.territorios[j].ancora - base).distance / 50 + _rng.nextDouble() * 3;
+      var pts =
+          estado[j].tropas +
+          (mundo.territorios[j].ancora - base).distance / 50 +
+          _rng.nextDouble() * 3;
       if (dono != kNeutro) {
         if (emGuerra(f, dono)) {
           pts -= 20;
@@ -421,7 +473,10 @@ class Partida {
   /// IA: ataca o [alvoDaIA] juntando as origens (das mais próximas do alvo) até somar mais tropas
   /// que a defesa.
   void _jogadaIA(int f) {
-    final meus = [for (final i in mundo.jogaveis) if (estado[i].dono == f) i];
+    final meus = [
+      for (final i in mundo.jogaveis)
+        if (estado[i].dono == f) i,
+    ];
     if (meus.isEmpty) return;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     if (estado[meus.first].inteiras < 6) return;
@@ -429,10 +484,15 @@ class Partida {
     if (alvo == null) return;
 
     final pAlvo = mundo.territorios[alvo].ancora;
-    final fontes = [for (final i in meus) if (estado[i].inteiras >= 3) i]
-      ..sort((a, b) => (mundo.territorios[a].ancora - pAlvo)
-          .distance
-          .compareTo((mundo.territorios[b].ancora - pAlvo).distance));
+    final fontes =
+        [
+          for (final i in meus)
+            if (estado[i].inteiras >= 3) i,
+        ]..sort(
+          (a, b) => (mundo.territorios[a].ancora - pAlvo).distance.compareTo(
+            (mundo.territorios[b].ancora - pAlvo).distance,
+          ),
+        );
     final precisa = estado[alvo].tropas + 3;
     final usar = <int>[];
     var soma = 0.0;
@@ -442,5 +502,87 @@ class Partida {
       if (soma > precisa) break;
     }
     if (soma > precisa) enviar(usar, alvo, f);
+  }
+
+  // ---- jogo salvo ----
+
+  /// Identifica o mapa: um jogo salvo com outro `mundo.json` (índices diferentes) não pode ser retomado.
+  static String assinaturaDe(Mundo m) =>
+      '${m.territorios.length}:${m.jogaveis.length}:${m.territorios.last.id}';
+
+  Map<String, dynamic> toJson() => {
+    'v': 1,
+    'sig': assinaturaDe(mundo),
+    'adv': config.adversarios,
+    'dif': config.dificuldade.name,
+    'sem': config.semente,
+    'tempo': tempo,
+    'estado': [
+      for (final e in estado) [e.dono, e.tropas, e.mudouEm],
+    ],
+    'esq': [
+      for (final s in esquadroes)
+        [s.origem, s.destino, s.dono, s.quantidade, s.decorrido],
+    ],
+    'aliancas': [for (final a in aliancas) a.toList()],
+    'guerras': _guerras.toList(),
+    'pedido': pedido == null ? null : [pedido!.de, pedido!.expira],
+    'relIA': _relogioIA,
+    'relDiplo': _relogioDiplo,
+  };
+
+  /// Reconstrói uma partida salva por [toJson]; devolve nulo se o arquivo não serve (outro mapa,
+  /// versão antiga ou dado corrompido).
+  static Partida? deJson(Mundo mundo, Map<String, dynamic> j) {
+    try {
+      if (j['v'] != 1 || j['sig'] != assinaturaDe(mundo)) return null;
+      final config = Config(
+        adversarios: j['adv'] as int,
+        dificuldade: Dificuldade.values.byName(j['dif'] as String),
+        semente: j['sem'] as int,
+      );
+      final p = Partida.nova(mundo, config);
+      final est = j['estado'] as List;
+      if (est.length != p.estado.length) return null;
+      for (var i = 0; i < est.length; i++) {
+        final e = est[i] as List;
+        p.estado[i]
+          ..dono = e[0] as int
+          ..tropas = (e[1] as num).toDouble()
+          ..mudouEm = (e[2] as num).toDouble();
+      }
+      p.tempo = (j['tempo'] as num).toDouble();
+      for (final s in j['esq'] as List) {
+        final e = s as List;
+        p.esquadroes.add(
+          Esquadrao(
+            origem: e[0] as int,
+            destino: e[1] as int,
+            dono: e[2] as int,
+            quantidade: e[3] as int,
+            de: mundo.territorios[e[0] as int].ancora,
+            para: mundo.territorios[e[1] as int].ancora,
+          )..decorrido = (e[4] as num).toDouble(),
+        );
+      }
+      for (final a in j['aliancas'] as List) {
+        p.aliancas.add({for (final f in a as List) f as int});
+      }
+      p._guerras.addAll([for (final g in j['guerras'] as List) g as int]);
+      final ped = j['pedido'] as List?;
+      if (ped != null) {
+        p.pedido = PedidoAlianca(ped[0] as int, (ped[1] as num).toDouble());
+      }
+      final ria = j['relIA'] as List, rd = j['relDiplo'] as List;
+      for (var f = 0; f < p._relogioIA.length; f++) {
+        p._relogioIA[f] = (ria[f] as num).toDouble();
+        p._relogioDiplo[f] = (rd[f] as num).toDouble();
+      }
+      p.iniciada = true;
+      p._recontar();
+      return p;
+    } catch (_) {
+      return null;
+    }
   }
 }

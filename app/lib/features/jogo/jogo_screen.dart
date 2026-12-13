@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../../game/partida.dart';
 import '../../models/mundo.dart';
+import '../../services/jogo_salvo.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
 import 'jogadores_panel.dart';
@@ -17,18 +18,33 @@ String rotuloVelocidade(double v) =>
 /// Tela da partida. Um dedo começando num país seu arrasta a seta; começando fora, move o mapa;
 /// dois dedos dão zoom.
 class JogoScreen extends StatefulWidget {
-  const JogoScreen({super.key, required this.mundo, required this.config});
+  const JogoScreen({
+    super.key,
+    required this.mundo,
+    required this.config,
+    this.retomada,
+    this.jogadoInicial = 0,
+    this.velocidadeInicial = 1,
+  });
 
   final Mundo mundo;
   final Config config;
+
+  /// Jogo salvo que continua de onde parou (botão Retomar do menu); nulo = jogo novo.
+  final Partida? retomada;
+
+  /// Segundos já jogados antes de retomar (o menu mostra em minutos).
+  final double jogadoInicial;
+  final double velocidadeInicial;
 
   @override
   State<JogoScreen> createState() => JogoScreenState();
 }
 
 class JogoScreenState extends State<JogoScreen>
-    with SingleTickerProviderStateMixin {
-  late Partida partida = Partida.nova(widget.mundo, widget.config);
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late Partida partida =
+      widget.retomada ?? Partida.nova(widget.mundo, widget.config);
   final Camera camera = Camera();
   final ValueNotifier<int> _quadro = ValueNotifier(0);
   late final Ticker _ticker;
@@ -51,14 +67,43 @@ class JogoScreenState extends State<JogoScreen>
   bool _zoom = false;
   bool _avisouFim = false;
 
+  /// Segundos de jogo de verdade (sem contar pausa nem painel aberto nem a velocidade escolhida).
+  late double jogado = widget.jogadoInicial;
+  double _desdeSalvar = 0;
+
   @override
   void initState() {
     super.initState();
+    velocidade = widget.velocidadeInicial;
+    WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_aCadaQuadro)..start();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _salvar();
+  }
+
+  /// Guarda o jogo para o botão Retomar; jogo acabado apaga o salvo. Não faz nada antes de o jogador
+  /// escolher o país inicial.
+  void _salvar() {
+    if (!partida.iniciada) return;
+    if (partida.acabou) {
+      JogoSalvo.apagar();
+      return;
+    }
+    JogoSalvo.salvar({
+      ...partida.toJson(),
+      'jogado': jogado,
+      'dom': partida.dominio(kJogador),
+      'vel': velocidade,
+    });
+  }
+
+  @override
   void dispose() {
+    _salvar();
+    WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _quadro.dispose();
     super.dispose();
@@ -67,13 +112,24 @@ class JogoScreenState extends State<JogoScreen>
   void _aCadaQuadro(Duration t) {
     final dt = ((t - _ultimo).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _ultimo = t;
-    if (!_pausado && !_painelAberto) partida.avancar(dt * velocidade);
+    if (!_pausado && !_painelAberto) {
+      partida.avancar(dt * velocidade);
+      if (partida.iniciada && !partida.acabou) {
+        jogado += dt;
+        _desdeSalvar += dt;
+      }
+    }
+    if (_desdeSalvar >= 5) {
+      _desdeSalvar = 0;
+      _salvar();
+    }
     _selecao.removeWhere(
       (i) => partida.estado[i].dono != kJogador,
     ); // conquistado: sai da seleção
     _quadro.value++;
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
+      JogoSalvo.apagar();
       setState(() {});
     }
   }
