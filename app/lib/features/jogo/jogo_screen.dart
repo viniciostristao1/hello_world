@@ -87,6 +87,9 @@ class JogoScreenState extends State<JogoScreen>
   Offset? _toqueInicial;
   bool _pausado = false;
 
+  /// O jogo parou sozinho porque uma IA convidou o jogador: ao responder, volta a correr.
+  bool _pausouPeloConvite = false;
+
   @visibleForTesting
   bool get pausado => _pausado;
 
@@ -154,6 +157,12 @@ class JogoScreenState extends State<JogoScreen>
     _ultimo = t;
     if (!_pausado) {
       partida.avancar(dt * velocidade);
+      if (partida.pedido != null && mounted) {
+        // convite de aliança: o jogo para até o jogador responder
+        _pausado = true;
+        _pausouPeloConvite = true;
+        setState(() {});
+      }
       if (partida.iniciada && !partida.acabou) {
         jogado += dt;
         _desdeSalvar += dt;
@@ -329,6 +338,14 @@ class JogoScreenState extends State<JogoScreen>
     );
   }
 
+  void _responderConvite(bool aceitar) {
+    partida.responderPedido(aceitar);
+    setState(() {
+      if (_pausouPeloConvite) _pausado = false;
+      _pausouPeloConvite = false;
+    });
+  }
+
   void _reiniciar() => setState(() {
     partida = Partida.nova(widget.mundo, widget.config);
     _gesto = null;
@@ -373,6 +390,7 @@ class JogoScreenState extends State<JogoScreen>
                           gesto: () => _gesto,
                           selecao: () => {..._selecao, ?_candidato},
                           efeitos: _efeitos,
+                          convidante: () => partida.pedido?.de,
                           repaint: _quadro,
                         ),
                       ),
@@ -485,6 +503,17 @@ class JogoScreenState extends State<JogoScreen>
                   child: _PedidoEAvisos(partida: partida, repaint: _quadro),
                 ),
               ),
+              // o convite fica no canto de baixo, pequeno: o mapa (com os territórios de quem convida
+              // pulsando) continua à vista
+              Positioned(
+                left: 12,
+                bottom: 12 + (barraContinentes ? ContinentesBar.altura : 0),
+                child: _Convite(
+                  partida: partida,
+                  repaint: _quadro,
+                  aoResponder: _responderConvite,
+                ),
+              ),
               if (partida.iniciada && _selecao.isNotEmpty)
                 Align(
                   alignment: Alignment.bottomCenter,
@@ -515,7 +544,10 @@ class JogoScreenState extends State<JogoScreen>
                           ),
                   ),
                 ),
-              if (_pausado && partida.iniciada && !partida.acabou)
+              if (_pausado &&
+                  partida.iniciada &&
+                  !partida.acabou &&
+                  partida.pedido == null)
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
@@ -632,7 +664,6 @@ class _PedidoEAvisos extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: repaint,
     builder: (context, _) {
-      final ped = partida.pedido;
       final recentes = partida.avisos
           .where((a) => partida.tempo - a.em < 8)
           .toList();
@@ -642,44 +673,6 @@ class _PedidoEAvisos extends StatelessWidget {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (ped != null)
-            Card(
-              key: const Key('pedido'),
-              color: Colors.white,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    EmblemaIcone(ped.de, tamanho: 30),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        _textoDoConvite(partida, ped),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    FilledButton(
-                      key: const Key('aceitar'),
-                      onPressed: () => partida.responderPedido(true),
-                      child: const Text('Aceitar'),
-                    ),
-                    const SizedBox(width: 6),
-                    TextButton(
-                      key: const Key('recusar'),
-                      onPressed: () => partida.responderPedido(false),
-                      child: const Text('Recusar'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           for (final a in ultimos)
             Container(
               margin: const EdgeInsets.only(top: 4),
@@ -767,5 +760,73 @@ class _ConfirmaInicio extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// Convite de aliança de uma IA: cartão pequeno no canto de baixo, com Aceitar e Recusar.
+class _Convite extends StatelessWidget {
+  const _Convite({
+    required this.partida,
+    required this.repaint,
+    required this.aoResponder,
+  });
+
+  final Partida partida;
+  final Listenable repaint;
+  final ValueChanged<bool> aoResponder;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: repaint,
+    builder: (context, _) {
+      final ped = partida.pedido;
+      if (ped == null) return const SizedBox.shrink();
+      return Card(
+        key: const Key('pedido'),
+        color: Colors.white,
+        child: Container(
+          width: 270,
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  EmblemaIcone(ped.de, tamanho: 28),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _textoDoConvite(partida, ped),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  TextButton(
+                    key: const Key('recusar'),
+                    onPressed: () => aoResponder(false),
+                    child: const Text('Recusar'),
+                  ),
+                  FilledButton(
+                    key: const Key('aceitar'),
+                    onPressed: () => aoResponder(true),
+                    child: const Text('Aceitar'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }

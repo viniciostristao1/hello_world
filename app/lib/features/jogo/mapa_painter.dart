@@ -96,6 +96,7 @@ class MapaPainter extends CustomPainter {
     required this.gesto,
     required this.selecao,
     required this.efeitos,
+    required this.convidante,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
@@ -107,6 +108,9 @@ class MapaPainter extends CustomPainter {
   final Set<int> Function() selecao;
 
   final Efeitos efeitos;
+
+  /// Facção que está convidando o jogador para uma aliança (seus territórios pulsam).
+  final int? Function() convidante;
 
   Mundo get mundo => partida.mundo;
 
@@ -233,6 +237,15 @@ class MapaPainter extends CustomPainter {
   void _selecionados(Canvas canvas) {
     for (final i in selecao()) {
       _contorno(canvas, i, Colors.white);
+    }
+    final conv = convidante();
+    if (conv != null) {
+      final pulso = 0.5 + 0.5 * math.sin(efeitos.agora * 6).abs();
+      for (final i in mundo.jogaveis) {
+        if (partida.estado[i].dono == conv) {
+          _contorno(canvas, i, const Color(0xFFFFD84D), forca: pulso);
+        }
+      }
     }
     final t = efeitos.agora;
     for (final d in efeitos.destaques) {

@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.11.1 — 2026-12-14
+- **Convite de aliança pausa o jogo** até você responder; ao responder o jogo volta (se você já tinha pausado, continua pausado).
+- **Convite menor, no canto de baixo à esquerda**, e os territórios de quem convida **pulsam em amarelo** no mapa para você ver quem é.
+- **Painel de Jogadores:** saíram as frases "Sua aliança…" e "Aliar-se: em X% das vezes…".
+
 ## v0.11.0 — 2026-12-14
 - **NOVO JOGO em passos** (como no Mateflow), duas escolhas por vez: 1) jogadores e nível; 2) **cor e ícone do seu território** (15 opções) e aviões bônus; 3) **velocidade dos aviões novos** (0,25x, 0,5x, 1x, 1,5x, 2,5x) e JOGAR.
 - **Até 15 jogadores.**

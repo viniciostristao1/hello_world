@@ -368,10 +368,9 @@ void main() {
       );
       // o terceiro rival continua sozinho na linha dele
       expect(find.byKey(const Key('aliar_3')), findsOneWidget);
-      expect(
-        find.textContaining('Sua aliança: Você, Azuis, Marrons'),
-        findsOneWidget,
-      );
+      expect(s.partida.membrosAlianca(kJogador), {kJogador, 1, 2});
+      expect(find.textContaining('Sua aliança'), findsNothing);
+      expect(find.textContaining('Aliar-se: em'), findsNothing);
       // Guerra num aliado rompe a aliança com os dois (a linha toda)
       await tester.tap(find.byKey(const Key('guerra_1')));
       await bomba(tester);
@@ -467,6 +466,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(s.partida.aliados(kJogador, 3), isTrue);
     expect(find.textContaining('aliança formada'), findsOneWidget);
+  });
+
+  testWidgets('convite de aliança pausa o jogo até responder; depois o jogo volta', (
+    tester,
+  ) async {
+    final s = await comPartida(tester);
+    expect(s.pausado, isFalse);
+    s.partida.pedido = PedidoAlianca(2, s.partida.tempo + 25);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isTrue, reason: 'o convite para o jogo');
+    final t0 = s.partida.tempo;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(s.partida.tempo, t0, reason: 'o convite não expira parado');
+    await tester.tap(find.byKey(const Key('recusar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isFalse, reason: 'respondeu: o jogo volta a correr');
+  });
+
+  testWidgets('se o jogador já tinha pausado, responder o convite não solta a pausa', (
+    tester,
+  ) async {
+    final s = await comPartida(tester);
+    await tester.tap(find.byKey(const Key('pausar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isTrue);
+    s.partida.pedido = PedidoAlianca(2, s.partida.tempo + 25);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('recusar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isTrue);
   });
 
   test(
@@ -930,13 +959,12 @@ void main() {
   );
 
   testWidgets(
-    'o painel diz a chance de a IA exigir mais aviões (60% no normal) e a espera depois de recusar',
+    'o painel diz a espera depois de recusar a proposta',
     (tester) async {
       final s = await comPartida(tester);
       s.partida.exigeAvioesForcado = 1;
       s.partida.estado[bra].tropas = 1;
       await abrirPainel(tester);
-      expect(find.textContaining('60% das vezes'), findsOneWidget);
       await tester.tap(find.byKey(const Key('aliar_1')));
       await bomba(tester);
       expect(find.textContaining('pedido recusado'), findsOneWidget);

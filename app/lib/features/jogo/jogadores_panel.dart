@@ -172,7 +172,6 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final minha = p.membrosAlianca(kJogador);
     final grupos = _grupos();
     final mortos = [
       for (var f = 1; f < p.faccoes; f++)
@@ -206,29 +205,6 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                     icon: const Icon(Icons.close),
                   ),
                 ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  minha.length > 1
-                      ? 'Sua aliança: ${minha.map(nomeDe).join(', ')}'
-                      : 'Sem aliança (máximo $kMaxAlianca jogadores). Você vence com todos os territórios, seus e dos aliados.',
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Aliar-se: em ${(p.config.dificuldade.exigeAvioes * 100).round()}% das vezes o rival só aceita se a sua aliança tiver mais aviões.',
-                  key: const Key('dica_alianca'),
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
-                ),
               ),
             ),
             if (_mensagem != null)
