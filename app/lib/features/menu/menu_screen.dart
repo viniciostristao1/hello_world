@@ -678,8 +678,8 @@ class _Painel extends StatelessWidget {
     const SizedBox(height: 4),
     Text(
       modo == Modo.realista
-          ? 'Territórios com tipos (produzem e defendem diferente), tratados de paz e traição.'
-          : 'Todos os territórios iguais, sem tratados nem traição.',
+          ? 'Territórios de 3 tipos (Potência, Comum, Remoto): produzem e defendem diferente.'
+          : 'Todos os territórios iguais.',
       key: const Key('descricao_modo'),
       style: const TextStyle(color: Colors.white60, fontSize: 12),
     ),

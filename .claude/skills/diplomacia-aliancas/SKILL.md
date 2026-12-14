@@ -9,7 +9,7 @@ Fonte da verdade: `AGENTS.md` §2 (Lógica central → Diplomacia) e `ARQUITETUR
 
 ## 0. Portão
 - **Número por nível, a regra dos 80% e o limite de 3 são decisões do dono.** Mudá-los pede o OK dele (cite o valor atual e o novo). Corrigir bug, texto de tela e teste não pede.
-- Ação diplomática nova (paz, traição, aliança que manda tropas) é escopo novo: proponha em `IDEIAS.md` com a sua sugestão e espere o "pode fazer".
+- Ação diplomática nova (paz, aliança que manda tropas) é escopo novo: proponha em `IDEIAS.md` com a sua sugestão e espere o "pode fazer".
 - A VPS segue o `PROTOCOLO_VPS.md`: um `flutter` por vez, `--concurrency=1`.
 
 ## 1. As regras vigentes e de onde vieram
@@ -78,7 +78,7 @@ A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais
 Resposta curta para o celular: o que mudou na regra, em quais níveis, o que é **[dono]** e o que é **[minha]** (para ele confirmar), a saída dos testes e o que não foi conferido. No mesmo commit: AGENTS §2 e §7, `ATUALIZACOES.md`, `APRENDIZADOS.md` e esta skill, se a regra mudou.
 
 ## Tratados e traição
-Moram na skill `modo-realista` (só existem no modo Realista). Aqui vale só a aliança comum e a guerra.
+Não existem mais (tirados em 14/12/2026): só aliado, neutro e inimigo; guerra declarada faz a IA atacar esse inimigo de preferência; sair de uma aliança não tem punição. A skill `modo-realista` guarda os tipos de território.
 
 ## Alianças dinâmicas (v0.11.0)
 - Eliminado sai da aliança em `_recontar` e libera a vaga (máx. 3 vivos); o painel o mostra só no rodapé.

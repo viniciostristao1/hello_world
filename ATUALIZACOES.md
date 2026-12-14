@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.13.0 — 2026-12-14
+- **Modo Realista simplificado:** só **3 tipos de território**, por lista fixa de países: **Potência** (P: produz ×1,3; EUA, China, Alemanha, França, Índia, Canadá, Austrália), **Comum** (o resto, igual ao Simples) e **Remoto** (R: produz ×0,6 e é mais difícil de conquistar; Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão).
+- **O número no mapa é o que basta superar:** num país neutro ou inimigo, o número já inclui a defesa. No seu e nos de aliados aparece a tropa real. Mandar aviões a um aliado reforça como no Simples.
+- **Sem tratado de paz e sem punição de traição:** só aliado, neutro e inimigo. Sair de uma aliança ou declarar guerra a um aliado não trava novas alianças.
+
 ## v0.12.0 — 2026-12-14
 - **Modo Realista** (escolhido antes de começar, ao lado do modo **Simples**, que continua como era): territórios com **tipos** (Metrópole produz ×1,8, Industrial ×1,4, Fortaleza produz menos mas defende ×1,5, Deserto produz ×0,4; o resto é Planície), com selo no mapa e legenda no painel Jogadores; **tratados de paz** de 3 minutos (botão **Paz**; atacar o parceiro rompe o tratado); **traição** (declarar guerra a um aliado, ou a IA trair, raramente; o traidor fica 4 minutos sem conseguir aliança nem tratado).
 - **Pontuação e recordes:** toda partida dá pontos (mundo dominado, vitória, rapidez, nível, rivais, modo); os 10 melhores ficam na tabela **RECORDES** do menu (só neste aparelho).

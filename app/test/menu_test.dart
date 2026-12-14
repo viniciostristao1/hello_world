@@ -87,7 +87,7 @@ void main() {
       await tester.tap(find.byKey(const Key('producao_2.5')));
       await tester.tap(find.byKey(const Key('modo_realista')));
       await tester.pump();
-      expect(find.textContaining('tratados de paz e traição'), findsOneWidget);
+      expect(find.textContaining('3 tipos'), findsOneWidget);
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
       // passo 4: duração
@@ -242,19 +242,20 @@ void main() {
     },
   );
 
-  testWidgets('o início tem Desafio do dia e Recordes; o desafio abre a partida com as regras do dia', (
-    tester,
-  ) async {
-    await abrir(tester);
-    expect(find.byKey(const Key('recordes')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('desafio_dia')));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 600));
-    final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
-    expect(jogo.config.desafio, isNotNull);
-    expect(jogo.config.limite, 600);
-    expect(jogo.config.adversarios, 5);
-  });
+  testWidgets(
+    'o início tem Desafio do dia e Recordes; o desafio abre a partida com as regras do dia',
+    (tester) async {
+      await abrir(tester);
+      expect(find.byKey(const Key('recordes')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('desafio_dia')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 600));
+      final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
+      expect(jogo.config.desafio, isNotNull);
+      expect(jogo.config.limite, 600);
+      expect(jogo.config.adversarios, 5);
+    },
+  );
 
   testWidgets('Recordes sem partidas diz isso; com partidas lista os pontos', (
     tester,

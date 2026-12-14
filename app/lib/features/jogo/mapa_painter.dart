@@ -47,15 +47,18 @@ class Efeitos {
 
   /// Número exibido em [i]: segue o valor real em passos de 1, ~10 a 40 por segundo, para que
   /// "10 → 9 → 8 …" apareça enquanto os aviões chegam. Se o dono muda, conta até 0 antes de trocar.
-  int numero(Partida p, int i) {
+  ///
+  /// [defesa] multiplica o número (modo realista, alvos que não são seus nem de aliados): mostra o
+  /// que basta superar para conquistar.
+  int numero(Partida p, int i, {double defesa = 1}) {
     final real = p.estado[i].tropas;
     final m = _mostrado[i];
     if (m == null) {
       _donoVisto[i] = p.estado[i].dono;
       _mostrado[i] = real;
-      return real.floor();
+      return (real * defesa).floor();
     }
-    return m.floor();
+    return (m * defesa).floor();
   }
 
   /// Avança as contagens (chamar uma vez por quadro, antes de desenhar).
@@ -198,7 +201,7 @@ class MapaPainter extends CustomPainter {
       );
       if (partida.realista) _selo(canvas, pos, r, partida.tipo(i));
       final tp = _numero(
-        efeitos.numero(partida, i),
+        efeitos.numero(partida, i, defesa: _defesaVista(i)),
         (r * 1.3).clamp(8.0, 18.0),
       );
       tp.paint(canvas, pos + Offset(-tp.width / 2, r));
@@ -235,11 +238,18 @@ class MapaPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// Defesa que multiplica o número mostrado: só em território que o jogador atacaria (neutro ou
+  /// de quem não é aliado). No seu e nos de aliados aparece a tropa real.
+  double _defesaVista(int i) {
+    if (!partida.realista) return 1;
+    final d = partida.estado[i].dono;
+    if (d != kNeutro && partida.aliados(kJogador, d)) return 1;
+    return partida.tipo(i).defesa;
+  }
+
   static const Map<TipoTerritorio, Color> _coresSelo = {
-    TipoTerritorio.metropole: Color(0xFFFFC83D),
-    TipoTerritorio.industrial: Color(0xFF6C8EBF),
-    TipoTerritorio.fortaleza: Color(0xFF8D6E63),
-    TipoTerritorio.deserto: Color(0xFFD9B26F),
+    TipoTerritorio.potencia: Color(0xFFFFC83D),
+    TipoTerritorio.remoto: Color(0xFF8D6E63),
   };
 
   /// Selo do tipo do território (modo realista): bolinha com a letra no canto do emblema.

@@ -24,6 +24,20 @@ void main() {
     expect(ef.numero(p, bra), 3);
   });
 
+  test(
+    'o número mostrado já inclui a defesa (basta superá-lo para conquistar)',
+    () {
+      final mundo = carregarMundoDeTeste();
+      final bra = idx(mundo, 'BRA');
+      final p = Partida.nova(mundo, const Config(adversarios: 2, semente: 1))
+        ..iniciar(bra);
+      p.estado[bra].tropas = 20;
+      final ef = Efeitos();
+      expect(ef.numero(p, bra, defesa: 1.4), 28);
+      expect(ef.numero(p, bra), 20);
+    },
+  );
+
   test('o contorno de destaque expira', () async {
     final ef = Efeitos()..destacar(3, reforco: false);
     expect(ef.destaques, isNotEmpty);

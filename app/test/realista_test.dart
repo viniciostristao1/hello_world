@@ -32,21 +32,29 @@ void main() {
   }
 
   group('tipos de território', () {
-    test('o tipo é fixo por país e as cinco classes aparecem no mapa', () {
-      final vistos = <TipoTerritorio>{};
-      for (final i in mundo.jogaveis) {
-        final t = mundo.territorios[i];
-        expect(tipoPorId(t.id), tipoPorId(t.id));
-        vistos.add(tipoPorId(t.id));
-      }
-      expect(vistos, TipoTerritorio.values.toSet());
-    });
+    test(
+      'o tipo é fixo por país, vem da lista e as três classes aparecem no mapa',
+      () {
+        final vistos = <TipoTerritorio>{};
+        for (final i in mundo.jogaveis) {
+          final t = mundo.territorios[i];
+          expect(tipoPorId(t.id), tipoPorId(t.id));
+          vistos.add(tipoPorId(t.id));
+        }
+        expect(vistos, TipoTerritorio.values.toSet());
+        expect(tipoPorId('USA'), TipoTerritorio.potencia);
+        expect(tipoPorId('BRA'), TipoTerritorio.comum);
+        expect(tipoPorId('MNG'), TipoTerritorio.remoto);
+        expect(TipoTerritorio.potencia.producao, 1.3);
+        expect(TipoTerritorio.potencia.defesa, 1.0);
+      },
+    );
 
-    test('modo simples: todos planície; modo realista: usa o tipo do país', () {
+    test('modo simples: todos comuns; modo realista: usa o tipo do país', () {
       final simples = nova(modo: Modo.classico);
       final real = nova();
       for (final i in mundo.jogaveis) {
-        expect(simples.tipo(i), TipoTerritorio.planicie);
+        expect(simples.tipo(i), TipoTerritorio.comum);
         expect(real.tipo(i), tipoPorId(mundo.territorios[i].id));
       }
     });
@@ -75,18 +83,17 @@ void main() {
       'defesa: cada atacante derruba 1/defesa defensores; empate fica com o defensor',
       () {
         final p = nova(adversarios: 1);
-        // escolhe um território com defesa 1,5 (fortaleza) para o teste
+        // escolhe um território com defesa 1,4 (remoto) para o teste
         final forte = mundo.jogaveis.firstWhere(
           (i) =>
-              p.tipo(i) == TipoTerritorio.fortaleza &&
-              p.estado[i].dono == kNeutro,
+              p.tipo(i) == TipoTerritorio.remoto && p.estado[i].dono == kNeutro,
         );
-        p.estado[forte].tropas = 20; // defesa efetiva 30
+        p.estado[forte].tropas = 20; // defesa efetiva 28
         p.estado[bra].tropas = 40;
         p.enviar([bra], forte, kJogador);
         p.avancar(p.esquadroes.first.duracao + 0.01);
         expect(p.estado[forte].dono, kJogador);
-        expect(p.estado[forte].tropas, closeTo(10, 1.5), reason: '40 − 30');
+        expect(p.estado[forte].tropas, closeTo(12, 1.5), reason: '40 − 28');
       },
     );
 
@@ -96,18 +103,17 @@ void main() {
         final p = nova(adversarios: 1);
         final forte = mundo.jogaveis.firstWhere(
           (i) =>
-              p.tipo(i) == TipoTerritorio.fortaleza &&
-              p.estado[i].dono == kNeutro,
+              p.tipo(i) == TipoTerritorio.remoto && p.estado[i].dono == kNeutro,
         );
-        p.estado[forte].tropas = 20; // 30 efetivos
+        p.estado[forte].tropas = 20; // 28 efetivos
         p.estado[bra].tropas = 15;
         p.enviar([bra], forte, kJogador);
         p.avancar(p.esquadroes.first.duracao + 0.01);
         expect(p.estado[forte].dono, kNeutro);
         expect(
           p.estado[forte].tropas,
-          closeTo(10, 1.5),
-          reason: '(30 − 15)/1,5',
+          closeTo(9.3, 1.5),
+          reason: '(28 − 15)/1,4',
         );
       },
     );
@@ -125,92 +131,25 @@ void main() {
     });
   });
 
-  group('tratados de paz', () {
-    test('só existem no modo realista', () {
-      final p = nova(modo: Modo.classico);
-      expect(p.proporTratado(kJogador, 1), RespostaTratado.modoClassico);
-      expect(p.tratado(kJogador, 1), isFalse);
-    });
-
+  group('guerra e aliança', () {
     test(
-      'aceito: vale por 3 minutos, a IA não ataca o parceiro e o tratado acaba sozinho',
-      () {
-        final p = nova(adversarios: 2)..aceitaTratadoForcado = 1;
-        expect(p.proporTratado(kJogador, 1), RespostaTratado.aceitou);
-        expect(p.tratado(kJogador, 1), isTrue);
-        expect(p.tratado(1, kJogador), isTrue);
-        expect(p.proporTratado(kJogador, 1), RespostaTratado.jaTem);
-        // a IA 1 nunca escolhe o jogador como alvo enquanto dura
-        for (var k = 0; k < 40; k++) {
-          final alvo = p.alvoDaIA(1);
-          expect(alvo == null || p.estado[alvo].dono != kJogador, isTrue);
-        }
-        p.avancar(Partida.kDuracaoTratado - 1);
-        expect(p.tratado(kJogador, 1), isTrue);
-        p.avancar(2);
-        expect(p.tratado(kJogador, 1), isFalse);
-        expect(p.avisos.any((a) => a.tipo == TipoAviso.fimTratado), isTrue);
-      },
-    );
-
-    test('recusado: o jogador espera 20 s para pedir de novo', () {
-      final p = nova(adversarios: 2)..aceitaTratadoForcado = 0;
-      expect(p.proporTratado(kJogador, 1), RespostaTratado.recusou);
-      expect(p.proporTratado(kJogador, 1), RespostaTratado.aguarde);
-      expect(p.esperaTratadoPara(1), closeTo(Partida.kEsperaAposRecusa, 0.01));
-    });
-
-    test(
-      'atacar o parceiro rompe o tratado e marca o agressor como traidor',
-      () {
-        final p = nova(adversarios: 2)..aceitaTratadoForcado = 1;
-        p.proporTratado(kJogador, 1);
-        final dele = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
-        p.estado[bra].tropas = 30;
-        p.enviar([bra], dele, kJogador);
-        expect(p.tratado(kJogador, 1), isFalse);
-        expect(p.desconfiam(kJogador), isTrue);
-        expect(p.avisos.any((a) => a.tipo == TipoAviso.quebrou), isTrue);
-        // ninguém aceita aliança nem tratado de um traidor
-        expect(p.propor(kJogador, 2), RespostaAlianca.desconfiam);
-        expect(p.proporTratado(kJogador, 2), RespostaTratado.desconfiam);
-        p.avancar(Partida.kDuracaoDesconfianca + 1);
-        expect(p.desconfiam(kJogador), isFalse);
-      },
-    );
-
-    test('declarar guerra a um parceiro de tratado também o rompe', () {
-      final p = nova(adversarios: 2)..aceitaTratadoForcado = 1;
-      p.proporTratado(kJogador, 1);
-      p.declararGuerra(kJogador, 1);
-      expect(p.tratado(kJogador, 1), isFalse);
-      expect(p.emGuerra(kJogador, 1), isTrue);
-      expect(p.desconfiam(kJogador), isTrue);
-    });
-  });
-
-  group('traição', () {
-    test(
-      'declarar guerra a um aliado é traição no realista (aviso e desconfiança), não no simples',
+      'declarar guerra a um aliado: sai da aliança e vira inimigo, sem punição (nos dois modos)',
       () {
         for (final modo in Modo.values) {
           final p = nova(modo: modo, adversarios: 2)..exigeAvioesForcado = 0;
           p.estado[bra].tropas = 99;
           expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
           p.declararGuerra(kJogador, 1);
-          final real = modo == Modo.realista;
-          expect(p.desconfiam(kJogador), real, reason: '$modo');
-          expect(
-            p.avisos.any((a) => a.tipo == TipoAviso.traicao),
-            real,
-            reason: '$modo',
-          );
+          expect(p.aliados(kJogador, 1), isFalse, reason: '$modo');
+          expect(p.emGuerra(kJogador, 1), isTrue, reason: '$modo');
+          // pode fechar aliança com outro em seguida, sem espera
+          expect(p.propor(kJogador, 2), RespostaAlianca.aceitou);
         }
       },
     );
 
     test(
-      'a IA mais forte às vezes trai o aliado, mas raramente; no simples, nunca',
+      'a IA mais forte às vezes declara guerra ao aliado, mas raramente; no simples, nunca',
       () {
         int traicoes(Modo modo) {
           var n = 0;
@@ -227,7 +166,7 @@ void main() {
               if (p.estado[i].dono == 2) p.estado[i].tropas = 5;
             }
             p.diplomaciaDaIAParaTeste(1);
-            if (p.avisos.any((a) => a.tipo == TipoAviso.traicao)) n++;
+            if (p.avisos.any((a) => a.tipo == TipoAviso.guerra)) n++;
           }
           return n;
         }
@@ -236,6 +175,25 @@ void main() {
         final n = traicoes(Modo.realista);
         expect(n, greaterThan(0));
         expect(n, lessThan(600 * 0.2));
+      },
+    );
+
+    test(
+      'reforço a aliado soma tropas inteiras, sem multiplicador de defesa',
+      () {
+        final p = nova(adversarios: 1)..exigeAvioesForcado = 0;
+        p.estado[bra].tropas = 99;
+        final remoto = mundo.jogaveis.firstWhere(
+          (i) => p.tipo(i) == TipoTerritorio.remoto && p.estado[i].dono == 1,
+          orElse: () => -1,
+        );
+        if (remoto < 0) return;
+        p.propor(kJogador, 1);
+        final antes = p.estado[remoto].tropas;
+        p.estado[bra].tropas = 10;
+        p.enviar([bra], remoto, kJogador);
+        p.avancar(p.esquadroes.first.duracao + 0.01);
+        expect(p.estado[remoto].tropas, closeTo(antes + 10, 2));
       },
     );
   });
@@ -328,23 +286,13 @@ void main() {
     );
   });
 
-  test('jogo salvo guarda modo, limite, desafio, tratados e traidores', () {
-    final p = nova(adversarios: 2, limite: 300)..aceitaTratadoForcado = 1;
-    p.proporTratado(kJogador, 1);
-    p.declararGuerra(kJogador, 2); // não aliados: só guerra
+  test('jogo salvo guarda modo, limite e desafio', () {
+    final p = nova(adversarios: 2, limite: 300);
+    p.declararGuerra(kJogador, 2);
     p.estado[arg].tropas = 3;
     final q = Partida.deJson(mundo, p.toJson())!;
     expect(q.config.modo, Modo.realista);
     expect(q.config.limite, 300);
-    expect(q.tratado(kJogador, 1), isTrue);
-    expect(
-      q.tratadoRestante(kJogador, 1),
-      closeTo(Partida.kDuracaoTratado, 0.5),
-    );
-    final r = nova(adversarios: 2)..aceitaTratadoForcado = 1;
-    r.proporTratado(kJogador, 1);
-    r.quebrarTratado(kJogador, 1);
-    final s = Partida.deJson(mundo, r.toJson())!;
-    expect(s.desconfiam(kJogador), isTrue);
+    expect(q.emGuerra(kJogador, 2), isTrue);
   });
 }

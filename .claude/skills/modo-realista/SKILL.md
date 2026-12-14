@@ -1,42 +1,36 @@
 ---
 name: modo-realista
-description: Conduz mudanças no modo Realista do Hello World: tipos de território (produção e defesa), tratados de paz com prazo e traição (aliado que trai, quebra de tratado, desconfiança). Usar ao mexer em tipos, tratados, traição, no botão Paz ou na legenda. Não usar para aliança comum e guerra (diplomacia-aliancas), nível da IA (niveis-ia) nem pontuação (pontuacao-recordes).
+description: Conduz mudanças no modo Realista do Hello World: os 3 tipos de território (Potência, Comum, Remoto: produção e defesa, lista fixa de países) e o número que o mapa mostra já com a defesa. Usar ao mexer em tipos, na lista de países, na defesa ou na legenda. Não usar para aliança comum e guerra (diplomacia-aliancas), nível da IA (niveis-ia) nem pontuação (pontuacao-recordes).
 ---
 
 # Modo Realista — Hello World
 
-Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib/game/partida.dart` (tratados e traição). O dono pediu (14/12/2026) dois modos escolhidos **antes** de começar (passo 3 do NOVO JOGO): **Simples** (`Modo.classico`: territórios iguais, sem tratados nem traição, o jogo de sempre) e **Realista** (`Modo.realista`). Nada do realista pode vazar para o simples: todo recurso passa por `realista` ou por `tipo(i)`, que devolve planície no simples.
+Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib/game/partida.dart` (defesa). O dono pediu (14/12/2026) dois modos escolhidos **antes** de começar (passo 3 do NOVO JOGO): **Simples** (`Modo.classico`: territórios iguais, o jogo de sempre) e **Realista** (`Modo.realista`). Nada do realista pode vazar para o simples: todo recurso passa por `realista` ou por `tipo(i)`, que devolve Comum no simples.
 
 ## 0. Portão
 - Os números abaixo são decisão do dono (ele pediu "com muito cuidado"). Mudar um pede o OK dele, com o valor atual e o novo.
 - Um recurso por vez; depois de cada um, testes e, se mexeu na IA, duelo (skill `niveis-ia`).
 - VPS: `PROTOCOLO_VPS.md` (um `flutter` por vez, `--concurrency=1`).
 
-## 1. Tipos de território
-| Tipo | Selo | Produção | Defesa | Proporção |
+## 1. Tipos de território (3 tipos, decisão do dono em 14/12/2026)
+| Tipo | Selo | Produção | Defesa | Países (lista fixa em `tipos.dart`) |
 |---|---|---|---|---|
-| Metrópole | M | ×1,8 | ×1,0 | 12% |
-| Industrial | I | ×1,4 | ×1,0 | 20% |
-| Planície | (sem selo) | ×1,0 | ×1,0 | 30% |
-| Fortaleza | F | ×0,7 | ×1,5 | 20% |
-| Deserto | D | ×0,4 | ×0,9 | 18% |
+| Potência | P | ×1,3 | ×1,0 | EUA, China, Alemanha, França, Índia, Canadá, Austrália |
+| Comum | (sem selo) | ×1,0 | ×1,0 | todo o resto (Brasil, México, Argentina…) |
+| Remoto | R | ×0,6 | ×1,4 | Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão |
 
-- O tipo vem de `tipoPorId(id)` (hash do código do país): **fixo**, igual em toda partida e sem dado real de economia. É regra do jogo, não geografia; não prometer realismo geográfico.
-- Produção: `_producaoEm(i)` = produção do dono × `tipo(i).producao` (e é ela que a IA usa ao prever defesa).
-- Defesa em `_chegada`: cada atacante derruba `1/defesa` defensor. Vence quem passa: o conquistador fica com `ataque − defesa×tropas`; se não vence, o defensor fica com `(defesa×tropas − ataque)/defesa`. Com defesa 1 é a conta de sempre (30 contra 20 sobra 10; teste trava).
-- A IA pontua alvo por `tropas × defesa` menos `(produção − 1) × 8`: prefere metrópole e industrial, evita fortaleza e deserto.
-- Selo no mapa: `MapaPainter._selo`; legenda no rodapé do painel Jogadores (`legenda_tipos`).
+- O tipo vem de `tipoPorId(id)`: lista fixa (`kPotencias`, `kRemotos`), igual em toda partida. Só os 38 países jogáveis do mapa contam (Japão e Reino Unido, por exemplo, não existem como território).
+- Produção: `_producaoEm(i)` = produção do dono × `tipo(i).producao` (a IA usa ao prever defesa).
+- Defesa em `_chegada`: cada atacante derruba `1/defesa` defensor. Com defesa 1 é a conta de sempre (30 contra 20 sobra 10; teste trava).
+- **O número no mapa é o que basta superar para conquistar:** `Efeitos.numero(..., defesa:)` mostra `tropas × defesa` em território neutro ou de quem não é aliado (`MapaPainter._defesaVista`); no seu e nos de aliados mostra a tropa real. O jogador nunca vê a conta por baixo.
+- Mandar aviões a um aliado reforça igual ao Simples (soma tropas inteiras, sem multiplicador).
+- A IA pontua alvo por `tropas × defesa` menos `(produção − 1) × 8`.
+- Selo no mapa: `MapaPainter._selo`; legenda no painel Jogadores (`legenda_tipos`).
 
-## 2. Tratados de paz
-- `proporTratado(de, para)`: pede a **cada membro vivo** da aliança de `para`. Chance de aceitar = (85% se ele é mais fraco que o grupo de `de`, 40% se mais forte) × (1,2 − `exigeAvioes` do nível dele).
-- Dura `kDuracaoTratado` = 180 s de jogo; depois avisa "terminou". Recusa dá 20 s de espera (como a aliança). Botão **Paz** (`paz_<rep>`) no painel, só no realista.
-- Durante o tratado a IA não escolhe o parceiro como alvo (`alvoDaIA`). A IA propõe tratado a outras IAs (30% das rodadas de diplomacia). Ela **não** propõe ao jogador.
-- Quem ataca o parceiro (`enviar`) ou declara guerra a ele rompe o tratado (`quebrarTratado`) e vira **traidor**.
-
-## 3. Traição e desconfiança
-- Traição = declarar guerra a quem é aliado (jogador ou IA) no realista. Aviso "traição", e o traidor fica `kDuracaoDesconfianca` = 240 s sem conseguir aliança nem tratado (`desconfiam`, respostas dedicadas).
-- A IA aliada trai sozinha só no realista: `chanceTraicao` por rodada (fácil 1%, normal 2,5%, difícil 5%), só contra aliado mais de 20% mais fraco. Rara de propósito (o dono quer que as IAs mudem de lado pouco).
-- Tratados e traidores vão no jogo salvo (`trat`, `traid`).
+## 2. Diplomacia no realista
+- **Não há tratado de paz nem punição por traição** (o dono tirou, 14/12/2026, para não complicar). Relações: aliado, neutro, inimigo; guerra declarada faz a IA atacar esse inimigo de preferência (`diplomacia-aliancas`).
+- Declarar guerra a um aliado só tira você da aliança; pode se aliar a outro na hora.
+- Única regra extra do realista: a IA mais forte às vezes declara guerra a um aliado bem mais fraco (`_traicaoDaIA`, `chanceTraicao` 1/2,5/5% por rodada, só realista).
 
 ## 4. Testes que travam o modo
-`test/realista_test.dart` (tipos, defesa, produção, tratados, traição, salvo) e os de painel em `jogo_screen_test.dart`. Mudou número da tabela: ajuste a tabela daqui, a legenda e o teste no mesmo commit.
+`test/realista_test.dart` (tipos, lista, defesa, produção, guerra a aliado, reforço, salvo) e `efeitos_test.dart` (número com defesa) e os de painel em `jogo_screen_test.dart`. Mudou número da tabela: ajuste a tabela daqui, a legenda e o teste no mesmo commit.

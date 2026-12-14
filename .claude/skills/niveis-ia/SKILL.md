@@ -8,7 +8,7 @@ description: Conduz mudanças na inteligência e na dificuldade das IAs do Hello
 Fonte da verdade: `AGENTS.md` §2 (Lógica central → Níveis) e o enum `Dificuldade` em `app/lib/game/partida.dart`. A diplomacia por nível mora na skill `diplomacia-aliancas`. O que foi tentado e não funcionou está em `IMPOSSIVEL.md`: **ler antes de propor um recurso novo de IA**.
 
 ## 0. Portão
-- Recursos do modo Realista (tipos de território, tratados, traição) ficam na skill `modo-realista`; a IA os respeita via `alvoDaIA` e `chanceTraicao`.
+- Recursos do modo Realista (tipos de território) ficam na skill `modo-realista`; a IA os respeita via `alvoDaIA` e `chanceTraicao`.
 - Os números de cada nível e o que cada nível faz são decisão do dono. Mudar peso, ritmo ou comportamento pede o OK dele, com o valor atual e o novo. Ajustar para cumprir um pedido dele ("o fácil está médio") não pede de novo: faça, meça e reporte.
 - A VPS segue o `PROTOCOLO_VPS.md`: um `flutter` por vez, `--concurrency=1`. Os duelos de calibração são testes longos: rode um de cada vez.
 

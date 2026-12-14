@@ -1,0 +1,52 @@
+# Aprendizados antigos (até v0.5.0)
+
+## 2026-12-13 — v0.4.0 (botão Retomar; commit local, sem push)
+- **Causa:** o dono pediu um botão Retomar "estilo ao que ocorre no Mateflow", mostrando os minutos do último jogo e o percentual do mundo conquistado, e pediu para **não dar push** ainda (mais ideias vêm antes de publicar).
+- **Referência lida:** `/root/xadrez_mate/app/lib/screens/jogar_home_screen.dart` e `partida_service.dart`: cartão verde "Retomar partida" com resumo acima de "Nova partida"; `shared_preferences`, falhas engolidas; começar nova apaga a salva (com confirmação).
+- **Feito:** `Partida.toJson/deJson/dominio`, `JogoSalvo` (+ `resumo`), autosave na `JogoScreen` (5 s, sair da tela, segundo plano, `WidgetsBindingObserver`), contagem de `jogado`, cartão `_BotaoRetomar` no menu e confirmação no JOGAR; `shared_preferences` entrou no pubspec.
+- **Validação:** 64 testes (14 novos: ida e volta do jogo pelo JSON de verdade, recusa de mapa/versão/dado errado, resumo, autosave aos 5 s, pausa/painel/velocidade no tempo jogado, salvar ao sair, apagar ao acabar, cartão, retomar de onde parou, confirmação, salvo de outro mapa) e captura do menu com o cartão.
+- **Tropeços:** (1) `FutureBuilder` aninhado deixava o Retomar desabilitado por um quadro; o menu agora guarda o `Mundo?` carregado. (2) Teste de ida e volta dependia de a IA 1 estar viva e fraca após 70 s; agora 30 s, asserção de que os três rivais vivem, e a IA 1 enfraquecida de propósito. (3) `dart format` quebrou `if` de uma linha em `partida.dart` (lint de chaves); `dart fix` resolveu, e o diff do arquivo ficou grande só de formatação.
+- **Dívida:** não conferi num aparelho real o salvamento ao fechar o app pelo sistema (segundo plano/morte do processo); o cartão foi visto só em captura headless.
+
+## 2026-12-13 — v0.3.1 (ataque por toque, reforço a aliado, origem do arrasto)
+- **Causa:** o dono pediu uma segunda maneira de atacar (tocar no meu país e depois no inimigo, além de arrastar) e poder mandar aviões a um aliado por toque ou arrasto.
+- **Feito:** `_toque` virou o ataque por toque (`selecao` no estado da tela, anel no `MapaPainter`, faixa "Agora toque no destino"); `GestoSeta.reforco` deixa a seta verde quando o alvo é seu/aliado (o motor já reforçava aliado desde a v0.3.0, mas o dono não via isso na tela); `Listener.onPointerDown` guarda o ponto do toque.
+- **Achado no caminho:** o teste de arrasto ao aliado falhou por `gestoAtual == null`. Causa real: o `onScaleStart` do Flutter chega com o foco já deslocado, e eu decidia a origem por ele; num arrasto rápido a partir de país pequeno, o dedo já estava fora do país. Corrigido para usar o ponto do toque.
+- **Validação:** 50 testes (6 novos de toque/aliado/seta/seleção descartada); a regra de reforço a aliado já tinha teste no motor.
+- **Decisão minha:** reforçar território *meu* só pelo arrasto (por toque, tocar em país meu marca). Se o dono quiser por toque também, mudar para "tocar no segundo país meu = enviar" e marcar vários só com o arrasto.
+
+## 2026-12-13 — v0.3.0 (diplomacia, 12 jogadores, logo, aviões a 1/8, sem barra)
+- **Causa:** pedidos do dono: logo como ícone; mar mais escuro; aviões pela metade; tirar a barra superior; botão para ver os jogadores com "aliar-se" e "declarar guerra" (IA só aceita se o jogador tiver mais aviões; guerra = a IA prioriza atacar; as IAs se aliam entre si e pedem aliança ao jogador; aliança de até 3); até 12 jogadores.
+- **Feito:**
+  - regras em `Partida` (puras): `aliancas`, `_guerras`, `propor`, `declararGuerra`, `forca`, `pedido`/`responderPedido`, `alvoDaIA` (refatorado para testar), `diplomaciaAtiva`;
+  - UI: `JogadoresPanel` (lista + diálogo de ações, pausa o jogo), cartão de pedido com Aceitar/Recusar e avisos de 8 s; `BarraDominio` removida;
+  - 12 cores, emblemas e nomes (`Cores`), menu com 2/3/4/6/9/12 jogadores;
+  - ícone: legado em 5 densidades e adaptativo (`mipmap-anydpi-v26` + foreground 432 px com a arte a 82%, fundo #174EA3 = borda do céu da arte); prévia do recorte redondo conferida em imagem.
+- **Validação:** 44 testes (13 novos de diplomacia, 4 de painel/pedido na tela, cores, menu com 12) e capturas da tela real (jogo sem barra com 12 cores; painel).
+- **Tropeços:** testes de regra herdaram IA ligada e ficaram instáveis com voo lento (agora `nova()` liga tudo desligado); asserção invertida no teste de aliado; esperado sem a produção durante o voo; e um script meu de edição com erro de sintaxe que não aplicou nada (percebi porque a versão não mudou).
+- **Dívida:** o painel e o pedido só foram vistos em captura headless (texto vira quadrado); falta conferir num aparelho, principalmente a altura do painel com 11 rivais.
+
+## 2026-12-13 — v0.2.0 (voo a 1/4, velocidades, países juntados, mar azul, menu novo)
+- **Causa:** pedidos do dono depois de jogar a v0.1.1: aviões rápidos demais; seletor de velocidade 0,25× a 3×; juntar países menores que o Paraguai ("haverão menos países para conquistar, o que é melhor de momento"); mar azul-claro; menu com a arte dele e botões em outro layout.
+- **Feito:**
+  - `gerar_mapa.py` junta os países: vizinho de maior fronteira comum, ou vizinho mais perto do mesmo continente para ilha (até 450 unidades); `unir` cancela as arestas percorridas nos dois sentidos e costura o contorno, descarta enclave. Resultado: 135 territórios, 73 jogáveis (eram 241 e 169). Nome e id do maior membro; `"m"` lista os membros (`Mundo.indiceDe` resolve qualquer um).
+  - `kVelocidadeAviao` 260 → 65; `PopupMenuButton` com 6 velocidades; `Cores.oceano` azul-claro; menu com `fundo_menu.jpg` (JPG 82, 556 KB, convertido do PNG do dono), painel translúcido e botões em pílula.
+- **Validação:** 29 testes (novos: países juntados, sem enclave desenhado por dentro, voo a 65, menu de velocidade, menu inteiro) e capturas da tela real: jogo, zoom na Europa (sem linha interna nos grupos) e menu.
+- **Tropeços:** 3 testes meus falharam por suposições, não por bug (IA atacando o alvo durante o voo mais longo → `iaAtiva`; limite de tempo de voo errado; cache do `rootBundle` entre testes, ver §2 do AGENTS).
+- **Decisões minhas:** a regra "menor que o Paraguai" usa a área total do país (com ilhas) na projeção Natural Earth; o grupo de Caribe + América Central ficou com o nome de Nicarágua (maior membro), e a Europa Ocidental com o da França. Se o dono quiser outro agrupamento ou nome, é ajuste no script.
+
+## 2026-12-13 — v0.1.1 (mapa só pintava e respondia numa faixa de 64 px)
+- **Causa:** o dono jogou a v0.1.0 e não viu as quantidades nem conseguiu arrastar. No `Stack` da `JogoScreen`, o aviso "Toque no país…" (filho não posicionado que expande) mantinha a pilha em tela cheia; ao começar a partida ele some e a pilha encolhe para o maior filho restante, a barra do topo (64 px). O `Positioned.fill` do mapa seguiu a pilha: pintura e toque só nessa faixa.
+- **Por que passou:** meus testes de arrasto iniciavam a partida chamando `partida.iniciar` direto, sem o `setState` do toque, então o aviso nunca sumia. A prévia estática também não mostrava (pintava o painter sozinho, fora do widget).
+- **Feito:** `Stack(fit: StackFit.expand)` e a barra do topo em `Positioned(top/left/right: 0)` (o `expand` a esticou até o meio da tela na 1ª tentativa); botão de velocidade 1×/2×/0,5× (`JogoScreenState.velocidade`).
+- **Validação:** teste que falhava (mapa 800×64 em vez de 800×400) antes do conserto e passa depois; teste da barra no topo; teste da velocidade; captura da tela real rodando (RepaintBoundary) mostrando emblema e número em todos os países. 25 testes.
+- **Lacuna fechada:** a prévia agora é da `JogoScreen` inteira, com o toque de início, e não só do painter.
+
+## 2026-12-13 — v0.1.0 (estrutura inicial e primeira versão jogável)
+- **Causa:** o dono quis um jogo igual ao State.io, mas com o mundo inteiro (o original cobre uma região por fase). Esta foi a sessão que montou o projeto pela Bíblia.
+- **Feito:**
+  - mapa: `scripts/gerar_mapa.py` converte o Natural Earth 50m (países, domínio público) em `app/assets/mundo.json` (projeção Natural Earth, Douglas-Peucker, âncora = ponto interno mais afastado das bordas, ~841 KB);
+  - regras puras em `lib/game/partida.dart` (sem tela, testáveis): produção, aviões em voo, conquista, IA;
+  - tela: arrasto a partir de país próprio = seta + aviões; arrasto no vazio = mover o mapa; pinça = zoom; passar por vários países próprios soma as tropas no mesmo ataque.
+- **Validação:** `analyze`, suíte de testes e prévia em PNG (resultado no §7 do AGENTS).
+- **Decisões minhas, a confirmar com o dono:** jogo deitado (paisagem); vitória = eliminar todos os rivais (regra do State.io), não precisa tomar os neutros; 7 facções no máximo; países pequenos demais para tocar ficam só no desenho.
