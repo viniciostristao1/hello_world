@@ -187,33 +187,71 @@ void main() {
     expect(p.estado[bra].tropas, kTetoProducao);
   });
 
-  test(
-    'derrota quando o jogador não tem mais território nem avião; vitória quando as IAs somem',
-    () {
-      final a = nova();
-      a.estado[bra].dono = kNeutro;
-      a.avancar(0.05);
-      expect(a.resultado, Resultado.derrota);
-
-      final b = nova();
-      for (final i in mundo.jogaveis) {
-        if (b.estado[i].dono > kJogador) b.estado[i].dono = kNeutro;
-      }
-      b.avancar(0.05);
-      expect(b.resultado, Resultado.vitoria);
-    },
-  );
-
-  test(
-    'avião no ar mantém a facção viva: não dá para perder com tropas voando',
-    () {
+  group('fim do jogo', () {
+    test('derrota: o jogador fica sem território (aviões dele em voo não o salvam)', () {
       final p = nova();
-      p.enviar([bra], arg, kJogador);
-      expect(p.viva(kJogador), isTrue);
-      p.avancar(0.05);
+      p.estado[bra].tropas = 30;
+      p.enviar([bra], arg, kJogador); // sai tudo, o território continua dele
       expect(p.resultado, Resultado.andamento);
-    },
-  );
+      p.estado[bra].dono = kNeutro; // perdeu o último território com os aviões ainda voando
+      expect(p.esquadroes, isNotEmpty);
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.derrota);
+      expect(p.acabou, isTrue);
+    });
+
+    test('vitória: o jogador tem todos os territórios do mapa, os neutros inclusive', () {
+      final p = nova();
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono != kJogador) p.estado[i].dono = kNeutro;
+      }
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.andamento, reason: 'nenhum rival, mas há neutros por conquistar');
+      for (final i in mundo.jogaveis) {
+        p.estado[i].dono = kJogador;
+      }
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.vitoria);
+    });
+
+    test('vitória em aliança: o jogador e os aliados têm tudo, mesmo que o jogador só tenha parte', () {
+      final p = nova(adversarios: 2)..exigeAvioesForcado = 0;
+      p.estado[bra].tropas = 99;
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono != kJogador) p.estado[i].dono = 1;
+      }
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.vitoria);
+      expect(p.contagem[kJogador], lessThan(p.totalJogaveis), reason: 'não foi o jogador sozinho');
+    });
+
+    test('um rival que não é aliado com um território impede a vitória; eliminar os rivais não basta', () {
+      final p = nova(adversarios: 2)..exigeAvioesForcado = 0;
+      final inimigo = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 2);
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono != 2) p.estado[i].dono = kJogador;
+      }
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.andamento, reason: 'a facção 2 ainda tem um território');
+      p.estado[inimigo].dono = kJogador;
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.vitoria);
+    });
+
+    test('depois de acabar, nada mais anda e as ordens são ignoradas', () {
+      final p = nova();
+      for (final i in mundo.jogaveis) {
+        p.estado[i].dono = kJogador;
+      }
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.vitoria);
+      final t0 = p.tempo;
+      p.avancar(5);
+      expect(p.tempo, t0);
+      expect(p.enviar([bra], arg, kJogador), 0);
+    });
+  });
 
   test('as IAs se expandem sozinhas e a mesma semente dá o mesmo jogo', () {
     List<int> jogo() {

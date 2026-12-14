@@ -29,7 +29,7 @@ Pedido literal do dono (13/12/2026), marcado **[dono]**; o que foi decisão minh
 11. **[minha]** Declarar guerra a um aliado tira **quem declarou** da aliança; os outros seguem aliados. Aliar-se encerra as guerras entre os novos aliados.
 12. **[minha]** A IA não convida o jogador em nome de uma aliança em que alguém esteja em guerra com ele.
 13. **[minha]** O convite some em 25 s se o jogador não responder; a decisão dele não passa pela regra dos aviões.
-14. **[minha]** A vitória segue sendo eliminar todos os rivais, aliados inclusive (declare guerra antes).
+14. **[dono]** O jogo acaba com **vitória** quando o jogador e os aliados têm todos os territórios, e com **derrota** quando o jogador fica sem território (pedido de 14/12/2026). Por isso alianças ganham juntas e não é preciso trair para vencer; o botão Guerra nos aliados continua para quem quiser romper.
 
 ### Tabela por nível (`Dificuldade` em `app/lib/game/partida.dart`)
 | Nível | 1º convite ao jogador a partir de | Rodada de diplomacia de cada IA | Chance de a rodada virar convite | IA exige mais aviões |

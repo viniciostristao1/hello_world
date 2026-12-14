@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.9.0 (fim do jogo: derrota sem território, vitória do jogador e aliados com o mapa todo)
+- **Causa:** o dono pediu que o jogo termine quando ele é derrotado (seus territórios) ou quando ele ou os aliados conquistam todos os territórios.
+- **Mudou:** `_recontar` ficou com duas regras, vitória (todos os `jogaveis` de dono não neutro e aliado do jogador) e derrota (`contagem[kJogador] == 0`); antes era "eliminar todos os rivais" e "sem território nem avião". O texto da tela final ganhou três versões. Dicas do painel e a skill de diplomacia deixaram de dizer que é preciso trair aliados para vencer.
+- **Validação:** 105 testes (5 de fim do jogo no motor, 2 de textos na tela, o de apagar o salvo ao acabar mudou de "IAs eliminadas" para "mapa todo do jogador").
+- **Tropeço:** o teste de dois fins na mesma tela reaproveitou o estado (mesmo tipo de widget na árvore): descartar com `pumpWidget(SizedBox())` entre os dois.
+- **Dívida:** vitória exige os neutros; não medi a duração de uma partida inteira contra as IAs (neutros de até 99 aviões, até 12 jogadores).
+
 ## 2026-12-14 — v0.8.0 (normal mais leve, painel de jogadores novo, reforços de aliados)
 - **Causa:** depois de jogar a v0.7.0 o dono disse que o normal estava tão difícil quanto o difícil ("o médio poderia ser o difícil de tão difícil"), pediu o jogo pausado ao clicar em Jogadores e redesenhou o painel: aliados lado a lado em colunas, botão Reforços ao lado de "Aliado", botão Guerra ao lado de "Neutro" ou "Inimigo", sem a tela que abria ao tocar no jogador.
 - **Calibração do normal:** medi quatro candidatos (crescimento sozinho aos 120 s e duelos): 19, 15,8, 12,9 e 10,3 territórios (o antigo era 26 e o fácil 7). Fiquei com 5 s, hesitação 20%, produção 80%, ruído 6 (14 aos 120 s). O difícil não mudou e segue vencendo (15 a 1).

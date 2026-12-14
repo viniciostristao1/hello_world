@@ -341,7 +341,7 @@ void main() {
         find.byKey(const Key('guerra_1')),
         findsOneWidget,
         reason:
-            'aliado também tem Guerra: é como se rompe a aliança (para vencer é preciso eliminar todos)',
+            'aliado também tem Guerra: é como se rompe a aliança',
       );
       // o terceiro rival continua sozinho na linha dele
       expect(find.byKey(const Key('aliar_3')), findsOneWidget);
@@ -762,9 +762,7 @@ void main() {
       final s2 = await comPartida(tester);
       await tester.runAsync(() => JogoSalvo.salvar({'qualquer': 1}));
       for (final i in s2.partida.mundo.jogaveis) {
-        if (s2.partida.estado[i].dono > kJogador) {
-          s2.partida.estado[i].dono = kNeutro;
-        }
+        s2.partida.estado[i].dono = kJogador; // o mapa todo é dele: vitória
       }
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
@@ -970,4 +968,41 @@ void main() {
       expect(find.text('Toque no país onde você quer começar'), findsOneWidget);
     },
   );
+
+  testWidgets('a tela de fim de jogo diz se você venceu sozinho, venceu com os aliados ou foi derrotado', (tester) async {
+    final s = await comPartida(tester);
+    for (final i in s.partida.mundo.jogaveis) {
+      s.partida.estado[i].dono = kJogador;
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.resultado, Resultado.vitoria);
+    expect(find.text('Você conquistou o mundo!'), findsOneWidget);
+    await tester.tap(find.text('Jogar de novo'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.resultado, Resultado.andamento, reason: 'jogar de novo recomeça (escolher o país de novo)');
+  });
+
+  testWidgets('vitória com aliados e derrota têm textos próprios', (tester) async {
+    final s = await comPartida(tester);
+    s.partida.exigeAvioesForcado = 0;
+    s.partida.estado[bra].tropas = 99;
+    expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
+    for (final i in s.partida.mundo.jogaveis) {
+      if (s.partida.estado[i].dono != kJogador) s.partida.estado[i].dono = 1;
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Você e seus aliados conquistaram o mundo!'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox()); // descarta a tela anterior (senão o estado seria reaproveitado)
+    final s2 = await comPartida(tester);
+    for (final i in s2.partida.mundo.jogaveis) {
+      s2.partida.estado[i].dono = 2;
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s2.partida.resultado, Resultado.derrota);
+    expect(find.text('Você perdeu todos os seus territórios'), findsOneWidget);
+  });
 }

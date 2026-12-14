@@ -527,6 +527,7 @@ class JogoScreenState extends State<JogoScreen>
               if (partida.acabou)
                 _FimDeJogo(
                   venceu: partida.resultado == Resultado.vitoria,
+                  sozinho: partida.contagem[kJogador] == partida.totalJogaveis,
                   aoJogar: _reiniciar,
                 ),
             ],
@@ -562,9 +563,16 @@ class _Faixa extends StatelessWidget {
 }
 
 class _FimDeJogo extends StatelessWidget {
-  const _FimDeJogo({required this.venceu, required this.aoJogar});
+  const _FimDeJogo({
+    required this.venceu,
+    required this.sozinho,
+    required this.aoJogar,
+  });
 
   final bool venceu;
+
+  /// Na vitória: o jogador tem sozinho todos os territórios (senão foi com os aliados).
+  final bool sozinho;
   final VoidCallback aoJogar;
 
   @override
@@ -575,7 +583,11 @@ class _FimDeJogo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            venceu ? 'Você conquistou o mundo!' : 'Você foi derrotado',
+            venceu
+                ? (sozinho
+                      ? 'Você conquistou o mundo!'
+                      : 'Você e seus aliados conquistaram o mundo!')
+                : 'Você perdeu todos os seus territórios',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 30,

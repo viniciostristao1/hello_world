@@ -432,13 +432,17 @@ class Partida {
       if (d != kNeutro) c[d]++;
     }
     contagem = c;
-    if (!viva(kJogador)) {
-      resultado = Resultado.derrota;
-    } else if (List.generate(
-      faccoes - 1,
-      (k) => k + 1,
-    ).every((f) => !viva(f))) {
+    // Fim do jogo (pedido do dono, 14/12/2026): vitória quando o jogador e os aliados dele têm todos os
+    // territórios do mapa (os neutros também); derrota quando o jogador fica sem território (aviões
+    // em voo não contam). A vitória vem primeiro: se os aliados têm tudo, vale, mesmo sem território seu.
+    final tudoDeles = mundo.jogaveis.every((i) {
+      final d = estado[i].dono;
+      return d != kNeutro && aliados(kJogador, d);
+    });
+    if (tudoDeles) {
       resultado = Resultado.vitoria;
+    } else if (contagem[kJogador] == 0) {
+      resultado = Resultado.derrota;
     }
   }
 

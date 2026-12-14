@@ -206,7 +206,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                 child: Text(
                   minha.length > 1
                       ? 'Sua aliança: ${minha.map(nomeDe).join(', ')}'
-                      : 'Sem aliança (máximo $kMaxAlianca jogadores). Para vencer, elimine todos os rivais, aliados inclusive.',
+                      : 'Sem aliança (máximo $kMaxAlianca jogadores). Você vence com todos os territórios, seus e dos aliados.',
                   style: const TextStyle(fontSize: 12, color: Colors.black54),
                 ),
               ),

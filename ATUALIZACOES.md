@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.9.0 — 2026-12-14
+- **Fim do jogo:** você **vence** quando você e seus aliados têm todos os territórios do mapa (os neutros também), e **perde** quando fica sem nenhum território. A tela final diz se foi vitória sua ou com os aliados.
+
 ## v0.8.0 — 2026-12-14
 - **Nível normal mais leve:** decide mais devagar, hesita às vezes e produz menos aviões. O difícil continua o mesmo (e vence o normal).
 - **Painel de Jogadores novo:** aliados lado a lado, em colunas (ícone, nome, territórios e aviões); ao lado de "Aliado" o botão **Reforços** (seus aliados mandam aviões para o seu território mais ameaçado ou mais fraco; cada um só atende de novo depois de 30 s); ao lado de "Neutro" e "Inimigo" os botões **Aliar-se** e **Guerra** (Guerra vale para a aliança inteira da linha). A tela que abria ao tocar no jogador saiu.
