@@ -828,7 +828,11 @@ class _Pequeno extends StatelessWidget {
     ),
     onPressed: aoTocar,
     icon: Icon(icone, size: 18),
-    label: Text(texto),
+    // numa linha só: se faltar largura, o texto encolhe em vez de quebrar
+    label: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(texto, maxLines: 1, softWrap: false),
+    ),
   );
 }
 

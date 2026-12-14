@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.18.1 — 2026-12-14
+- **Aviões que se cruzam se anulam:** se dois países inimigos mandam aviões um contra o outro, os grupos se encontram no ar e o menor some; só o saldo do maior segue e ataca. Chega de dois países trocando de dono sem parar. Aliados não se anulam.
+- **Botão de velocidade com explicação:** ícone de velocímetro e, no menu, "Velocidade do jogo: 1×" (como "Aviões novos" no botão do avião).
+- **Menu inicial:** CAMPANHA, DESAFIO DO DIA e RECORDES ficam numa linha só (o texto encolhe se faltar largura).
+
 ## v0.18.0 — 2026-12-14
 - **Modo automático:** botão novo no topo da tela do jogo (fica escuro quando ligado). Com ele ligado, toque num país seu e os aviões dele se dividem sozinhos ao meio entre os **2 países seus com menos aviões**. Bom para quando você tem muitos países e alguns com aviões demais. Arrastar continua igual; para usar as melhorias com o automático ligado, segure o dedo no país.
 

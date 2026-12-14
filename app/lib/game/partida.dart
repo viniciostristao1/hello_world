@@ -290,7 +290,9 @@ class Esquadrao {
   final int origem;
   final int destino;
   final int dono;
-  final int quantidade;
+
+  /// Quantos aviões ainda voam (cai quando cruzam com os do inimigo no sentido contrário).
+  int quantidade;
   final Offset de;
   final Offset para;
   final double velocidade;
@@ -647,6 +649,29 @@ class Partida {
     );
   }
 
+  /// Dois esquadrões inimigos indo em sentidos contrários entre os mesmos dois países se encontram no
+  /// ar e se anulam: o menor some e o maior segue com o saldo. Assim, dois países que mandam tudo um
+  /// contra o outro não trocam de dono: só o saldo ataca (pedido do dono, 14/12/2026).
+  void _cruzamentos() {
+    for (final a in List.of(esquadroes)) {
+      if (!esquadroes.contains(a)) continue;
+      for (final b in List.of(esquadroes)) {
+        if (identical(a, b) || !esquadroes.contains(b)) continue;
+        if (a.origem != b.destino || a.destino != b.origem) continue;
+        if (aliados(a.dono, b.dono)) continue;
+        if (a.progresso + b.progresso < 1) continue;
+        final m = math.min(a.quantidade, b.quantidade);
+        a.quantidade -= m;
+        b.quantidade -= m;
+        if (b.quantidade <= 0) esquadroes.remove(b);
+        if (a.quantidade <= 0) {
+          esquadroes.remove(a);
+          break;
+        }
+      }
+    }
+  }
+
   void avancar(double dt) {
     if (!iniciada || acabou) return;
     tempo += dt;
@@ -661,8 +686,11 @@ class Partida {
         e.tropas = math.min(teto, e.tropas + _producaoEm(i) * dt);
       }
     }
-    for (final s in List.of(esquadroes)) {
+    for (final s in esquadroes) {
       s.decorrido += dt;
+    }
+    _cruzamentos();
+    for (final s in List.of(esquadroes)) {
       if (s.decorrido >= s.duracao) {
         esquadroes.remove(s);
         _chegada(s);

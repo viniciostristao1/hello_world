@@ -486,4 +486,72 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     });
   });
+
+  group('aviões que se cruzam', () {
+    Partida duelo() {
+      final p = Partida.nova(mundo, const Config(adversarios: 1, semente: 3));
+      p.iaAtiva = false;
+      p.diplomaciaAtiva = false;
+      p.iniciar(bra);
+      final arg = idx(mundo, 'ARG');
+      p.estado[arg]
+        ..dono = 1
+        ..tropas = 0;
+      p.estado[bra].tropas = 0;
+      return p;
+    }
+
+    test(
+      'dois países que mandam tudo um contra o outro não trocam de dono: só o saldo ataca',
+      () {
+        final p = duelo();
+        final arg = idx(mundo, 'ARG');
+        p.estado[bra].tropas = 30;
+        p.estado[arg].tropas = 20;
+        p.enviar([bra], arg, kJogador);
+        p.enviar([arg], bra, 1);
+        expect(p.esquadroes.length, 2);
+        for (var t = 0; t < 40; t++) {
+          p.avancar(0.5);
+        }
+        expect(
+          p.esquadroes.where((e) => e.dono == 1),
+          isEmpty,
+          reason: 'os 20 do menor foram anulados pelos 20 do maior',
+        );
+        // 10 de saldo chegam em Argentina (que está vazia): conquista, sem perder o Brasil
+        expect(p.estado[bra].dono, kJogador);
+        expect(p.estado[arg].dono, kJogador);
+      },
+    );
+
+    test('empate: os dois grupos somem e cada país continua do seu dono', () {
+      final p = duelo();
+      final arg = idx(mundo, 'ARG');
+      p.estado[bra].tropas = 15;
+      p.estado[arg].tropas = 15;
+      p.enviar([bra], arg, kJogador);
+      p.enviar([arg], bra, 1);
+      for (var t = 0; t < 40; t++) {
+        p.avancar(0.5);
+      }
+      expect(p.esquadroes, isEmpty);
+      expect(p.estado[bra].dono, kJogador);
+      expect(p.estado[arg].dono, 1);
+    });
+
+    test('aliados se cruzam sem se anular', () {
+      final p = duelo();
+      final arg = idx(mundo, 'ARG');
+      p.aliancas.add({kJogador, 1});
+      p.estado[bra].tropas = 15;
+      p.estado[arg].tropas = 15;
+      p.enviar([bra], arg, kJogador);
+      p.enviar([arg], bra, 1);
+      final d = p.esquadroes.first.duracao;
+      p.avancar(d * 0.6);
+      expect(p.esquadroes.length, 2);
+      expect(p.esquadroes.map((e) => e.quantidade), everyElement(15));
+    });
+  });
 }

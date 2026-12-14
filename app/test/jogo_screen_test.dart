@@ -162,7 +162,7 @@ void main() {
         await tester.tap(find.byKey(const Key('velocidade')));
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.text(rotulo).last);
+        await tester.tap(find.text('Velocidade do jogo: $rotulo').last);
         await tester.pump(const Duration(milliseconds: 300));
       }
 
@@ -171,9 +171,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       for (final r in ['0,25×', '0,5×', '1×', '1,5×', '2×', '3×']) {
-        expect(find.text(r), findsWidgets, reason: r);
+        expect(find.text('Velocidade do jogo: $r'), findsWidgets, reason: r);
       }
-      await tester.tap(find.text('3×').last);
+      await tester.tap(find.text('Velocidade do jogo: 3×').last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(s.velocidade, 3);
       expect(await ganhoEm1s(), closeTo(normal * 3, 0.3));

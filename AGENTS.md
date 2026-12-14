@@ -115,7 +115,7 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
 ## 7. Estado atual (2026-12-14)
-- A versão `0.18.0+25` está **publicada** (2026-12-14, release `v0.18.0`) em `viniciostristao1/hello_world` (público); a `0.8.0+10` não teve release próprio.
+- A versão `0.18.1+26` está **publicada** (2026-12-14, release `v0.18.1`) em `viniciostristao1/hello_world` (público); a `0.8.0+10` não teve release próprio.
 - **Testes:** 189 verdes em 11 arquivos de `app/test/` (`flutter test --concurrency=1`, ~50 s), `analyze` limpo, guarda de docs "ok" (conferidos em 2026-12-14).
 - **Auditoria de 2026-12-14** (`docs/auditoria/AUDITORIA_2026-12-14.md`): 7 bugs corrigidos com teste, travas no `release.sh`, cache e novas tentativas na CI, docs e skills acertados com o código.
 - **Jogável (conferido por teste e prévia em PNG, não em aparelho):** começar com confirmação, arrastar e tocar para mandar aviões (ataque, reforço a aliado, remanejar para país seu), segurar 0,9 s para 100%/50%, zoom e arrasto do mapa, Continentes, Retomar com pausa automática, 2 a 15 jogadores em 3 níveis, aviões bônus, diplomacia, velocidade 0,25× a 3×, modo Realista (tipos, melhorias, neblina), pontuação e recordes, Relâmpago e desafio do dia, campanha de 7 missões, sons e vibração, modo automático, fim do jogo com gráfico.

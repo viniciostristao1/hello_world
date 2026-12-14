@@ -720,14 +720,16 @@ class JogoScreenState extends State<JogoScreen>
                         ],
                         PopupMenuButton<double>(
                           key: const Key('velocidade'),
-                          tooltip: 'Velocidade',
+                          tooltip: 'Velocidade do jogo',
                           initialValue: velocidade,
                           onSelected: (v) => setState(() => velocidade = v),
                           itemBuilder: (_) => [
                             for (final v in kVelocidades)
                               PopupMenuItem(
                                 value: v,
-                                child: Text(rotuloVelocidade(v)),
+                                child: Text(
+                                  'Velocidade do jogo: ${rotuloVelocidade(v)}',
+                                ),
                               ),
                           ],
                           child: Container(
@@ -744,13 +746,24 @@ class JogoScreenState extends State<JogoScreen>
                                 Radius.circular(24),
                               ),
                             ),
-                            child: Text(
-                              rotuloVelocidade(velocidade),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 16,
-                                color: Cores.texto,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.speed,
+                                  size: 20,
+                                  color: Cores.texto,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  rotuloVelocidade(velocidade),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 16,
+                                    color: Cores.texto,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
