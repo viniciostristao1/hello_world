@@ -590,4 +590,71 @@ void main() {
       },
     );
   });
+
+  group('partida mais longa (v0.18.3)', () {
+    test('o último país de uma facção defende em dobro; com 2 países, não', () {
+      final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false
+        ..iniciar(bra);
+      expect(p.contagem[kJogador], 1);
+      expect(p.defesaDe(bra), kDefesaCapital);
+      final outro = mundo.jogaveis.firstWhere(
+        (i) => p.estado[i].dono == kNeutro,
+      );
+      p.estado[outro].dono = kJogador;
+      p.avancar(0.1);
+      expect(p.defesaDe(bra), 1.0);
+      expect(p.defesaDe(outro), 1.0);
+      // neutro nunca é capital
+      final n = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro);
+      expect(p.defesaDe(n), 1.0);
+    });
+
+    test('um ataque que venceria o país comum não derruba a capital', () {
+      final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false
+        ..iniciar(bra);
+      p.estado[bra].tropas = 10;
+      final ia = p.estado[bra].dono == 1 ? 2 : 1;
+      final origem = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == ia);
+      p.estado[origem].tropas = 15; // 15 > 10, mas a capital vale 20
+      p.enviar([origem], bra, ia);
+      p.avancar(p.esquadroes.first.duracao + 0.01);
+      expect(p.estado[bra].dono, kJogador);
+    });
+
+    test('as IAs só atacam depois da graça de $kGracaIA s', () {
+      final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
+        ..diplomaciaAtiva = false
+        ..iniciar(bra);
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono != kJogador) p.estado[i].tropas = 60;
+      }
+      for (var k = 0; k < 29; k++) {
+        p.avancar(1);
+      }
+      expect(p.esquadroes, isEmpty, reason: 'ainda na graça');
+      for (var k = 0; k < 40; k++) {
+        p.avancar(1);
+      }
+      expect(p.esquadroes, isNotEmpty);
+    });
+  });
+
+  testWidgets('menu: Campanha, Desafio do dia e Recordes têm o mesmo tamanho', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2000);
+    tester.view.devicePixelRatio = 2.75; // ~392 dp de largura, celular comum
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: MenuScreen()));
+    final a = tester.getSize(find.byKey(const Key('campanha')));
+    final b = tester.getSize(find.byKey(const Key('desafio_dia')));
+    final c = tester.getSize(find.byKey(const Key('recordes')));
+    expect(a, b);
+    expect(b, c);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,7 +45,7 @@ class _MenuScreenState extends State<MenuScreen> {
   Dificuldade _dificuldade = Dificuldade.normal;
 
   /// Aviões a mais no país inicial (10, 20, 30 ou 50).
-  int _bonus = 10;
+  int _bonus = 25;
 
   /// Jogo em andamento salvo (botão Retomar); nulo se não há.
   Map<String, dynamic>? _salvo;
@@ -474,7 +475,8 @@ class _Painel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 360,
+      // um pouco mais larga para os três botões pequenos caberem com a mesma fonte
+      width: math.min(420, MediaQuery.of(context).size.width - 16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: _painel,
@@ -674,10 +676,10 @@ class _Painel extends StatelessWidget {
     Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        for (final b in const [10, 20, 30, 50])
+        for (final b in const [0, 25, 50, 100])
           _Opcao(
             key: Key('bonus_$b'),
-            texto: '+$b',
+            texto: b == 0 ? '0' : '+$b',
             marcada: bonus == b,
             aoTocar: () => aoMudarBonus(b),
             largura: 72,
@@ -819,15 +821,15 @@ class _Pequeno extends StatelessWidget {
       foregroundColor: Colors.white,
       side: const BorderSide(color: Colors.white54, width: 2),
       minimumSize: const Size(0, 46),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       textStyle: const TextStyle(
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: FontWeight.w900,
-        letterSpacing: 1,
+        letterSpacing: 0.4,
       ),
     ),
     onPressed: aoTocar,
-    icon: Icon(icone, size: 18),
+    icon: Icon(icone, size: 16),
     // numa linha só: se faltar largura, o texto encolhe em vez de quebrar
     label: FittedBox(
       fit: BoxFit.scaleDown,

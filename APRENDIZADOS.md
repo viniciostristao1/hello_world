@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.18.3 (partidas mais longas)
+- **Causa:** cada facção começa com 1 país; um ataque certo elimina (metade some em 1 a 4 min).
+- **Mudou:** `kDefesaCapital` (×2 no último país, em `defesaDe`/`_ehCapital` via `contagem`), `kGracaIA` 30 s (IAs não jogam antes), bônus 0/25/50/100, menu mais largo e `_Pequeno` com fonte 11 igual.
+- **Lição:** teste que monta cenário com o jogador de 1 país só precisa de `p.contagem[kJogador] = 2`, senão a capital dobra a defesa.
+
 ## 2026-12-14 — v0.18.2 (convite visível, avisos curtos)
 - **Causa:** o contorno amarelo do convite sumia sobre país amarelo, e 3 avisos de 8 s de jogo cobriam o mapa (a 0,5× eram 16 s).
 - **Mudou:** `MapaPainter._contornoDuplo` (branco com borda escura, para o grupo de quem convida); `_PedidoEAvisos(velocidade:)` com 5 s (jogador) / 3 s (IAs), máx. 2.
@@ -78,9 +83,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 ## 2026-12-14 — v0.11.1 (convite pausa o jogo e deixa de cobrir o mapa)
 - **Mudou:** `_aCadaQuadro` pausa ao ver `partida.pedido` (`_pausouPeloConvite` só solta a pausa se foi o convite que parou); cartão `_Convite` pequeno no canto inferior esquerdo; `MapaPainter.convidante` pulsa os territórios do convidante; a faixa "Jogo pausado" some enquanto há convite (cobria o cartão); painel sem as duas frases.
 - **Tropeço:** `Row` com Recusar+Aceitar estourava 19 px a 270 px de largura: usar `Wrap`.
-
-## 2026-12-14 — v0.11.0 (menu em passos, cor/ícone, produção, 15 jogadores, alianças dinâmicas)
-- **Causa:** pedidos do dono: escolher cor/ícone, velocidade de produção, até 15 jogadores, alianças que mudam e eliminado só no rodapé.
-- **Mudou:** `Cores.cor/emblema/nome/forma` consultam uma permutação (`escolher`); `Config.producao` e `Config.cor` no jogo salvo; menu com `_passo`; `_recontar` poda mortos das alianças; `_diplomaciaIA` sai da aliança com 4%; 4 formas de emblema novas.
-- **Tropeço:** a saída aleatória de aliança mudou a sequência de sorteios e revelou um convite de IA que ficava válido depois de a aliança dela ganhar um inimigo do jogador: o convite agora cai nesse caso. Também reformatei testes com `dart format test` de novo (inflou o diff); desfeito com `git checkout` e reaplicado só o que mudou.
-- **Dívida:** sem prévia em aparelho dos passos do menu; IA com 15 jogadores em 37 territórios não foi medida em partida longa.

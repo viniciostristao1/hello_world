@@ -376,6 +376,7 @@ void main() {
         p.melhorar(bra, Melhoria.fortaleza, kJogador);
         final q = Partida.deJson(mundo, p.toJson())!;
         expect(q.estado[bra].tem(Melhoria.fortaleza), isTrue);
+        q.contagem[kJogador] = 2; // com 1 país só valeria a defesa de capital
         final d = q.defesaDe(bra);
         q.estado[bra].tropas = 5;
         final ia = 1;

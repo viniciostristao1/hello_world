@@ -20,6 +20,12 @@ const double kTetoProducao = 99;
 
 /// Aeroporto: os aviões que saem do território voam nesta vez mais rápido.
 const double kBonusAeroporto = 1.5;
+
+/// Defesa do último território de uma facção (a "capital"): ninguém cai num ataque só.
+const double kDefesaCapital = 2.0;
+
+/// Segundos de jogo em que as IAs ainda não atacam (o jogador se organiza).
+const double kGracaIA = 30;
 const double kVelocidadeAviao =
     16.25; // unidades de mapa por segundo (a v0.10.0 cortou a metade: era 32.5)
 const int kTropasIniciais = 25;
@@ -371,7 +377,15 @@ class Partida {
   /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza. É o que multiplica a tropa de
   /// quem é atacado (e o que o mapa mostra como número do alvo).
   double defesaDe(int i) =>
-      tipo(i).defesa * (estado[i].tem(Melhoria.fortaleza) ? 1.5 : 1.0);
+      tipo(i).defesa *
+      (estado[i].tem(Melhoria.fortaleza) ? 1.5 : 1.0) *
+      (_ehCapital(i) ? kDefesaCapital : 1.0);
+
+  /// O último território de uma facção defende em dobro.
+  bool _ehCapital(int i) {
+    final d = estado[i].dono;
+    return d != kNeutro && d < contagem.length && contagem[d] == 1;
+  }
 
   /// Limite de aviões do território [i] (99, ou 150 com Depósito).
   double tetoDe(int i) =>
@@ -696,7 +710,7 @@ class Partida {
         _chegada(s);
       }
     }
-    for (var f = 1; iaAtiva && f < faccoes; f++) {
+    for (var f = 1; iaAtiva && tempo >= kGracaIA && f < faccoes; f++) {
       _relogioIA[f] -= dt;
       if (_relogioIA[f] <= 0) {
         _relogioIA[f] += nivel(f).intervaloIA * (0.7 + 0.6 * _rng.nextDouble());

@@ -1,5 +1,11 @@
 # Aprendizados antigos (até v0.5.0)
 
+## 2026-12-14 — v0.11.0 (menu em passos, cor/ícone, produção, 15 jogadores, alianças dinâmicas)
+- **Causa:** pedidos do dono: escolher cor/ícone, velocidade de produção, até 15 jogadores, alianças que mudam e eliminado só no rodapé.
+- **Mudou:** `Cores.cor/emblema/nome/forma` consultam uma permutação (`escolher`); `Config.producao` e `Config.cor` no jogo salvo; menu com `_passo`; `_recontar` poda mortos das alianças; `_diplomaciaIA` sai da aliança com 4%; 4 formas de emblema novas.
+- **Tropeço:** a saída aleatória de aliança mudou a sequência de sorteios e revelou um convite de IA que ficava válido depois de a aliança dela ganhar um inimigo do jogador: o convite agora cai nesse caso. Também reformatei testes com `dart format test` de novo (inflou o diff); desfeito com `git checkout` e reaplicado só o que mudou.
+- **Dívida:** sem prévia em aparelho dos passos do menu; IA com 15 jogadores em 37 territórios não foi medida em partida longa.
+
 ## 2026-12-14 — v0.10.0 (contorno do território, contagem animada, aviões 1/2, eliminados na linha)
 - **Causa:** pedidos do dono: circular o país (não bolinha) na seleção, no alvo do arrasto e no alvo do toque; números descendo um a um; dúvida se 30 vs 20 somava 50; aviões na metade; eliminados da aliança na linha dela.
 - **Mudou:** `Efeitos` (mapa_painter.dart) guarda só de tela a contagem exibida (segue o valor real a `max(10, 3·dif)` passos/s; dono muda → conta até 0) e os contornos que piscam 1,2 s; `_contorno` desenha preenchimento, brilho e traço no `caminho` do território. `kVelocidadeAviao` 32,5 → 16,25. `_Grupo.eliminados` mostra mortos da aliança na linha.

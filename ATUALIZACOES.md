@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.18.3 — 2026-12-14
+- **Partidas mais longas (sem mexer na velocidade nem na produção):** o último país de cada facção (a "capital") defende em dobro, então ninguém cai num ataque só; e as IAs só começam a atacar depois de 30 s de jogo.
+- **Aviões bônus:** agora 0, +25, +50 ou +100 (padrão +25).
+- **Menu:** CAMPANHA, DESAFIO DO DIA e RECORDES com o mesmo tamanho e a mesma fonte; a caixa do menu ficou mais larga (até 420).
+
 ## v0.18.2 — 2026-12-14
 - **Convite de aliança:** os países de quem convida (e do aliado dele, se a dupla convida o terceiro) pulsam com contorno branco de borda escura, que aparece em qualquer cor de país. Antes era amarelo e sumia sobre países amarelos.
 - **Avisos de aliança/guerra menos poluídos:** no máximo 2 de uma vez, fonte menor, e somem em 3 s (entre IAs) ou 5 s (se envolve você), contados em segundos de verdade, não de jogo (antes eram 3 avisos por 8 s de jogo: a 0,5× passavam de 15 s na tela).

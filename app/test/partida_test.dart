@@ -501,6 +501,7 @@ void main() {
       );
       double d(int i) => (p.mundo.territorios[i].ancora - base).distance / 50;
       p.estado[neutro].tropas = 20;
+      p.contagem[kJogador] = 2; // com 1 país só ele seria a capital (defesa ×2)
       // sem guerra o neutro ganha por 12 pontos; com guerra o jogador ganha por 8
       p.estado[bra].tropas = p.estado[neutro].tropas + d(neutro) - d(bra) + 12;
       if (p.estado[bra].tropas < 0) p.estado[bra].tropas = 0;
@@ -1162,6 +1163,8 @@ void main() {
                 .distance /
             50;
         p.estado[neutro].tropas = 20;
+        p.contagem[kJogador] = 2; // sem capital (defesa ×2) no meio da conta
+        p.contagem[2] = 2;
         // sem agressão o neutro ganha por 8 pontos; com agressão (−12) o inimigo ganha por 4
         p.estado[alvo2].tropas =
             p.estado[neutro].tropas + dist(neutro) - dist(alvo2) + 8;

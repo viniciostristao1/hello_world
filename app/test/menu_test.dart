@@ -64,7 +64,7 @@ void main() {
       for (final d in Dificuldade.values) {
         expect(find.byKey(Key('nivel_${d.name}')), findsOneWidget);
       }
-      expect(find.byKey(const Key('bonus_10')), findsNothing);
+      expect(find.byKey(const Key('bonus_25')), findsNothing);
       await tester.tap(find.byKey(const Key('jogadores_15')));
       await tester.tap(find.byKey(const Key('nivel_dificil')));
       await tester.pump();
@@ -72,11 +72,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       // passo 2: cor/ícone e bônus
       expect(find.byKey(const Key('cor_14')), findsOneWidget);
-      for (final b in [10, 20, 30, 50]) {
+      for (final b in [0, 25, 50, 100]) {
         expect(find.byKey(Key('bonus_$b')), findsOneWidget);
       }
       await tester.tap(find.byKey(const Key('cor_7')));
-      await tester.tap(find.byKey(const Key('bonus_30')));
+      await tester.tap(find.byKey(const Key('bonus_50')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
@@ -109,7 +109,7 @@ void main() {
         14,
         reason: '15 jogadores = você + 14 rivais',
       );
-      expect(jogo.config.bonusAvioes, 30);
+      expect(jogo.config.bonusAvioes, 50);
       expect(jogo.config.neblina, isTrue);
       expect(jogo.config.producao, 1.0);
       expect(jogo.config.cor, 7);
