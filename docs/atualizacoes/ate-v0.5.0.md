@@ -1,0 +1,34 @@
+# Atualizações antigas
+
+## v0.6.0 — 2026-12-13 (reúne Retomar, Continentes e as novidades abaixo)
+- **Aviões bônus:** no menu, escolha +10, +20, +30 ou +50 aviões a mais no seu país inicial.
+- **Convites de aliança mais espertos:** uma dupla de aliados pode convidar você para a aliança deles ("Azuis e Verdes convidam você..."). No nível fácil os convites chegam mais cedo e mais vezes; no difícil, tarde e raramente.
+- **Aliar-se depende do nível:** no difícil, em 80% das vezes a IA só aceita se a sua aliança tiver mais aviões que ela (no normal 60%, no fácil 40%). Se ela recusar, espere 20 s para insistir.
+- Botão **Continentes** no topo: abre uma barra embaixo com um quadradinho do mapa de cada continente (América do Sul, América do Norte com a Central, África, Europa, Oceania e Ásia). Toque em um e a tela dá zoom nele, animado. Arrastar o mapa cancela o zoom.
+- Botão **RETOMAR** no menu, como no Mateflow: continua o jogo de onde você parou, e mostra quantos minutos você jogou e quanto do mundo (em área) você já conquistou. O jogo se salva sozinho; ao ganhar ou perder, o salvo some. Começar um jogo novo com um salvo pede confirmação.
+
+## v0.3.1 — 2026-12-13
+- Segunda maneira de atacar: toque no seu país (ele ganha um anel branco) e depois no país de destino. Toque em vários países seus antes para atacar juntos. Tocar de novo desmarca, tocar no mar cancela.
+- Mandar aviões a um aliado, por toque ou arrastando: eles reforçam o território dele. A seta fica verde quando o destino é seu ou de um aliado.
+- Arrastar a partir de país pequeno ficou mais confiável: o jogo agora olha onde o dedo encostou.
+
+## v0.3.0 — 2026-12-13
+- Novo ícone do app: o logo com a bandeira e a coroa.
+- Diplomacia: botão Jogadores no topo. Toque num jogador para se aliar (ele só aceita se você tiver mais aviões) ou declarar guerra (ele passa a atacar você primeiro). Aliança de no máximo 3 jogadores; aliados não se atacam. As IAs se aliam entre si e podem pedir aliança a você.
+- Até 12 jogadores (você + 11).
+- Aviões ainda mais lentos (metade da v0.2.0), mar azul mais escuro e a barra cinza do topo saiu.
+
+## v0.2.0 — 2026-12-13
+- Aviões 4 vezes mais lentos (dá para acompanhar o voo e planejar o ataque).
+- Velocidade do jogo à escolha no topo: 0,25×, 0,5×, 1×, 1,5×, 2× e 3×.
+- Mapa reformado: países menores que o Paraguai foram juntados ao vizinho. Agora são 73 territórios para conquistar, e cada um é maior.
+- O mar é azul-claro.
+- Menu novo: sua arte de fundo, título com contorno, botões redondos para rivais e nível, e um botão JOGAR grande.
+
+## v0.1.1 — 2026-12-13
+- Corrigido: as quantidades de aviões de cada país não apareciam e o arrasto só funcionava numa faixa do topo. Agora todo o mapa responde ao toque e cada país mostra o seu número.
+- Novo: botão de velocidade no topo (1×, 2×, 0,5×) para a produção de 1 avião por segundo e o voo andarem mais rápido ou mais devagar.
+
+## v0.1.0 — 2026-12-13
+- O jogo se chama **Hello World**; embaixo do ícone aparece **Hello**.
+- Primeira versão jogável: mapa-múndi com 169 países (na v0.2.0 viraram 73 territórios). Toque no país onde quer começar, arraste de um país seu até qualquer outro e todos os aviões decolam. Zoom com dois dedos, mover o mapa arrastando no vazio. Contra 1 a 6 rivais controlados pelo celular, em 3 níveis.

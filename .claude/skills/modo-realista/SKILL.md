@@ -31,7 +31,8 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - Seleção: marcar um país seu (toque, como para atacar) e tocar no botão ⬆ amarelo do topo (`melhorar`); abre o menu (`_MelhoriasDialog`) e pausa o jogo.
 - Quatro, uma vez cada por país: **Fortaleza** (defesa ×1,5, `defesaDe`), **Porto** (produção ×1,5, `_producaoEm`), **Aeroporto** (aviões que saem voam ×1,5 mais rápido, `Esquadrao.velocidade`), **Depósito** (limite 99→150, `tetoDe`).
 - Custo: as três primeiras 30, 60, 100 **na ordem de compra** no mesmo país (`kCustosMelhoria`); Depósito 150 fixo (`kCustoDeposito`).
-- **Pagamento (decisão minha):** como 100 e 150 passam do limite de 99 do país, o custo sai primeiro dos aviões do país escolhido e, se faltar, dos outros países do jogador (os mais cheios primeiro). Só compra se o total de aviões do dono cobre o custo.
+- **Pagamento (decisão do dono, v0.14.1):** o custo é **dividido por igual entre todos os países do jogador** (como um império): 30 com 3 países = 10 de cada. Quem não tem a parte paga o que tem e o resto é redividido entre os demais; a sobra do arredondamento fica com os mais cheios. Só compra se o total cobre o custo. Dá para evoluir um país de fronteira sem esvaziá-lo.
+- **Fortaleza não converte aviões:** os 20 de um país continuam 20; ×1,5 vale só quando ele é atacado (cada atacante derruba 1/1,5 defensor) e é o que o inimigo vê no número do alvo (30).
 - Conquistar o país apaga as melhorias. Vão no jogo salvo (4º item de `estado`; velocidade do esquadrão em `esq`).
 - IA (`_melhorarIA`, `MelhoriaPorNivel`): na jogada, antes de atacar, chance fácil 25%, normal 50%, difícil 90%; Fortaleza no país ameaçado, senão Depósito/Porto/Fortaleza no país mais cheio (≥ 40 aviões), sempre sobrando 30 aviões. Só no realista.
 - Testes: `realista_test.dart` (grupo "melhorias") e `jogo_screen_test.dart` (botão e compra).

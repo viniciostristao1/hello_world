@@ -357,9 +357,8 @@ class Partida {
       if (estado[i].dono == f) estado[i].inteiras,
   ].fold(0, (a, b) => a + b);
 
-  /// Compra a melhoria [m] no território [i] para [dono]. O custo sai primeiro dos aviões de [i]; se
-  /// faltar (o limite é 99 e a 3ª melhoria custa 100), sai dos outros territórios do dono, os mais
-  /// cheios primeiro. Só no modo realista.
+  /// Compra a melhoria [m] no território [i] para [dono]. O custo é dividido por igual entre todos
+  /// os territórios do dono (decisão do dono, 14/12/2026). Só no modo realista.
   RespostaMelhoria melhorar(int i, Melhoria m, int dono) {
     if (!realista) return RespostaMelhoria.modoSimples;
     if (!iniciada || acabou || estado[i].dono != dono) {
@@ -368,19 +367,24 @@ class Partida {
     final custo = custoMelhoria(i, m);
     if (custo == null) return RespostaMelhoria.jaTem;
     if (_totalDe(dono) < custo) return RespostaMelhoria.semAvioes;
-    var falta = custo.toDouble();
-    final ordem = [
-      i,
-      ...[
+    // o custo é dividido por igual entre todos os territórios do dono (como um império); quem não
+    // tem a parte dele paga o que tem e o resto é redividido entre os demais. Sobras do
+    // arredondamento ficam com os mais cheios.
+    var falta = custo;
+    while (falta > 0) {
+      final ativos = [
         for (final j in mundo.jogaveis)
-          if (j != i && estado[j].dono == dono) j,
-      ]..sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas)),
-    ];
-    for (final j in ordem) {
-      final tira = math.min(falta, estado[j].inteiras.toDouble());
-      estado[j].tropas -= tira;
-      falta -= tira;
-      if (falta <= 0) break;
+          if (estado[j].dono == dono && estado[j].inteiras > 0) j,
+      ]..sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
+      if (ativos.isEmpty) break;
+      final base = falta ~/ ativos.length;
+      final extra = falta % ativos.length;
+      for (var k = 0; k < ativos.length; k++) {
+        final paga = base + (k < extra ? 1 : 0);
+        final tira = math.min(paga, estado[ativos[k]].inteiras);
+        estado[ativos[k]].tropas -= tira;
+        falta -= tira;
+      }
     }
     estado[i].melhorias |= m.bit;
     return RespostaMelhoria.comprou;

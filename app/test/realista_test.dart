@@ -231,38 +231,51 @@ void main() {
       },
     );
 
-    test(
-      'sem aviões não compra; o custo que passa do país sai dos outros países seus',
-      () {
-        final p = comMelhorias();
-        for (final i in mundo.jogaveis) {
-          if (p.estado[i].dono == kJogador) p.estado[i].tropas = 5;
-        }
-        p.estado[bra].tropas = 20;
-        final total = mundo.jogaveis
-            .where((i) => p.estado[i].dono == kJogador)
-            .fold<int>(0, (a, i) => a + p.estado[i].inteiras);
-        expect(total, lessThan(30));
-        expect(
-          p.melhorar(bra, Melhoria.porto, kJogador),
-          RespostaMelhoria.semAvioes,
-        );
-        expect(p.estado[bra].melhorias, 0);
-        // com 2 países seus: 20 + 15 = 35 ≥ 30; tira 20 de bra e 10 do outro
-        final outro = mundo.jogaveis.firstWhere(
-          (i) => p.estado[i].dono == kNeutro,
-        );
-        p.estado[outro]
+    test('sem aviões não compra; o custo é dividido por igual entre todos os países seus', () {
+      final p = comMelhorias();
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == kJogador) p.estado[i].tropas = 5;
+      }
+      p.estado[bra].tropas = 20;
+      expect(p.melhorar(bra, Melhoria.porto, kJogador), RespostaMelhoria.semAvioes);
+      expect(p.estado[bra].melhorias, 0);
+      final livres = mundo.jogaveis.where((i) => p.estado[i].dono == kNeutro).take(2).toList();
+      for (final i in livres) {
+        p.estado[i]
           ..dono = kJogador
-          ..tropas = 15;
-        expect(
-          p.melhorar(bra, Melhoria.porto, kJogador),
-          RespostaMelhoria.comprou,
-        );
-        expect(p.estado[bra].tropas, lessThan(1));
-        expect(p.estado[outro].tropas, closeTo(5, 1.1));
-      },
-    );
+          ..tropas = 40;
+      }
+      p.estado[bra].tropas = 40;
+      // 3 países com 40: cada um paga 10 dos 30
+      expect(p.melhorar(bra, Melhoria.porto, kJogador), RespostaMelhoria.comprou);
+      for (final i in [bra, ...livres]) {
+        expect(p.estado[i].tropas, closeTo(30, 0.01));
+      }
+      // 60 em 3 países: 20 cada
+      expect(p.melhorar(bra, Melhoria.fortaleza, kJogador), RespostaMelhoria.comprou);
+      for (final i in [bra, ...livres]) {
+        expect(p.estado[i].tropas, closeTo(10, 0.01));
+      }
+    });
+
+    test('quem não tem a parte paga o que tem e os outros cobrem; a sobra do arredondamento vai a quem tem mais', () {
+      final p = comMelhorias();
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == kJogador) p.estado[i].tropas = 0;
+      }
+      final livres = mundo.jogaveis.where((i) => p.estado[i].dono == kNeutro).take(2).toList();
+      for (final i in livres) {
+        p.estado[i].dono = kJogador;
+      }
+      p.estado[bra].tropas = 3; // paga só 3 dos 10 da parte
+      p.estado[livres[0]].tropas = 50;
+      p.estado[livres[1]].tropas = 40;
+      expect(p.melhorar(bra, Melhoria.porto, kJogador), RespostaMelhoria.comprou);
+      expect(p.estado[bra].tropas, closeTo(0, 0.01));
+      final a = 50 - p.estado[livres[0]].tropas, b = 40 - p.estado[livres[1]].tropas;
+      expect(a + b, closeTo(27, 0.01), reason: '30 − 3');
+      expect(a, greaterThanOrEqualTo(b));
+    });
 
     test('só no modo realista e só em país seu', () {
       final s = nova(modo: Modo.classico, adversarios: 1);
