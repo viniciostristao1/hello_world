@@ -1,2 +1,2 @@
 /// Versão do app. Precisa ser igual à do `pubspec.yaml` (o `versao_test` trava a igualdade).
-const String kVersao = '0.17.1';
+const String kVersao = '0.17.2';

@@ -263,11 +263,21 @@ class JogoScreenState extends State<JogoScreen>
     _ataquesAnteriores = ataques;
   }
 
-  /// Tolerância do toque: o dedo acerta o país pequeno se estiver a até 22 px da âncora.
-  int? _ondeToca(Offset telaPos) => widget.mundo.ondeToca(
-    camera.paraMundo(telaPos),
-    tolerancia: 22 / camera.escala,
-  );
+  /// Parte do mapa em jogo: o mundo inteiro ou, na missão de uma região, a janela dela (o resto
+  /// nem é desenhado). A câmera não deixa essa área sair da tela.
+  late final Rect _areaDoMapa = partida.regiao == null
+      ? Offset.zero & Size(widget.mundo.largura, widget.mundo.altura)
+      : widget.mundo.caixaDaRegiao(partida.regiao!);
+
+  /// Tolerância do toque: o dedo acerta o país pequeno se estiver a até 22 px da âncora. Na missão,
+  /// país de fora da região conta como mar (toque limpa a seleção, a seta não aponta para ele).
+  int? _ondeToca(Offset telaPos) {
+    final i = widget.mundo.ondeToca(
+      camera.paraMundo(telaPos),
+      tolerancia: 22 / camera.escala,
+    );
+    return i != null && partida.naRegiao(i) ? i : null;
+  }
 
   @visibleForTesting
   Offset telaDe(int territorio) =>
@@ -297,10 +307,8 @@ class JogoScreenState extends State<JogoScreen>
   void _toque(Offset pos) {
     final i = _ondeToca(pos);
     if (!partida.iniciada) {
-      // o toque só marca o país; quem começa o jogo é o botão Começar. Na missão, só vale país dela.
-      if (i != null && partida.missao != null && !partida.alvos.contains(i)) {
-        return;
-      }
+      // o toque só marca o país; quem começa o jogo é o botão Começar. Na missão, só vale país dela
+      // (`_ondeToca` trata o de fora como mar).
       setState(() => _candidato = i);
       return;
     }
@@ -414,7 +422,7 @@ class JogoScreenState extends State<JogoScreen>
     }
     camera.desloc += d.focalPointDelta;
     if (_zoom) camera.zoomEm(d.localFocalPoint, _escalaInicio * d.scale);
-    camera.limitar(_tela, Size(widget.mundo.largura, widget.mundo.altura));
+    camera.limitar(_tela, _areaDoMapa);
   }
 
   void _fim(ScaleEndDetails d) {
@@ -526,6 +534,13 @@ class JogoScreenState extends State<JogoScreen>
               _tela,
               Size(widget.mundo.largura, widget.mundo.altura),
             );
+            // missão de uma região: abre enquadrada nela, abaixo dos botões do topo
+            if (partida.regiao != null) {
+              camera.enquadrar(
+                Rect.fromLTRB(8, 60, _tela.width - 8, _tela.height - 8),
+                _areaDoMapa,
+              );
+            }
             _ajustado = true;
           }
           // expand: sem isso a pilha encolhe para o maior filho não posicionado (a barra do topo, 64 px)
@@ -614,21 +629,24 @@ class JogoScreenState extends State<JogoScreen>
                           ),
                           const SizedBox(width: 8),
                         ],
-                        IconButton.filled(
-                          key: const Key('continentes'),
-                          style: IconButton.styleFrom(
-                            backgroundColor: barraContinentes
-                                ? Colors.white
-                                : Colors.white70,
-                            foregroundColor: Cores.texto,
+                        // na missão de uma região os outros continentes nem são desenhados
+                        if (partida.regiao == null) ...[
+                          IconButton.filled(
+                            key: const Key('continentes'),
+                            style: IconButton.styleFrom(
+                              backgroundColor: barraContinentes
+                                  ? Colors.white
+                                  : Colors.white70,
+                              foregroundColor: Cores.texto,
+                            ),
+                            onPressed: () => setState(
+                              () => barraContinentes = !barraContinentes,
+                            ),
+                            icon: const Icon(Icons.public),
+                            tooltip: 'Continentes',
                           ),
-                          onPressed: () => setState(
-                            () => barraContinentes = !barraContinentes,
-                          ),
-                          icon: const Icon(Icons.public),
-                          tooltip: 'Continentes',
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
                         ListenableBuilder(
                           listenable: _quadro,
                           builder: (_, filho) => _Pulsar(

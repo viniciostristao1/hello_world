@@ -24,6 +24,16 @@ class Camera {
     );
   }
 
+  /// Enquadra [area] (unidades de mapa) na [janela] (pixels da tela). O zoom mínimo passa a ser o
+  /// desse enquadramento: é a região de uma missão, e fora dela não há nada desenhado.
+  void enquadrar(Rect janela, Rect area) {
+    final e = math.min(janela.width / area.width, janela.height / area.height);
+    escala = e;
+    escalaMin = e * 0.9;
+    escalaMax = math.max(escalaMax, e * 4);
+    desloc = janela.center - area.center * e;
+  }
+
   /// Muda a escala mantendo parado o ponto do mapa que está sob [focoTela].
   void zoomEm(Offset focoTela, double nova) {
     nova = nova.clamp(escalaMin, escalaMax);
@@ -32,12 +42,13 @@ class Camera {
     desloc = focoTela - m * nova;
   }
 
-  /// Não deixa o mapa sair da tela por completo.
-  void limitar(Size tela, Size mundo) {
-    final w = mundo.width * escala, h = mundo.height * escala;
+  /// Não deixa a [area] do mapa (o mundo inteiro, ou a região da missão) sair da tela por completo.
+  void limitar(Size tela, Rect area) {
+    final w = area.width * escala, h = area.height * escala;
+    final l = area.left * escala, t = area.top * escala;
     const folga = 80.0;
-    final x = desloc.dx.clamp(folga - w, tela.width - folga);
-    final y = desloc.dy.clamp(folga - h, tela.height - folga);
+    final x = desloc.dx.clamp(folga - w - l, tela.width - folga - l);
+    final y = desloc.dy.clamp(folga - h - t, tela.height - folga - t);
     desloc = Offset(x, y);
   }
 }

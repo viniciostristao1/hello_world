@@ -213,7 +213,137 @@ void main() {
     );
   });
 
+  group('o mapa da missão mostra só a região', () {
+    test(
+      'a janela de cada região cobre os países dela e não vira o mundo inteiro',
+      () {
+        for (var m = 0; m < kMissoes.length; m++) {
+          final p = Partida.nova(mundo, configDaMissao(m));
+          if (kMissoes[m].paises.isEmpty) {
+            expect(p.regiao, isNull, reason: 'a missão do mundo mostra tudo');
+            continue;
+          }
+          expect(p.regiao, p.alvos.toSet());
+          final caixa = mundo.caixaDaRegiao(p.regiao!);
+          for (final i in p.alvos) {
+            expect(
+              caixa.contains(mundo.territorios[i].ancora),
+              isTrue,
+              reason: '${kMissoes[m].nome}: ${mundo.territorios[i].id}',
+            );
+          }
+          // Fiji, Chukotka e Aleutas cruzam a linha de data: sem cortá-las, Europa e Ásia
+          // enquadrariam o mapa inteiro
+          expect(
+            caixa.width,
+            lessThan(mundo.largura / 2),
+            reason: '${kMissoes[m].nome}: ${caixa.width}',
+          );
+        }
+        final sul = Partida.nova(mundo, configDaMissao(0));
+        expect(sul.aparece(idx(mundo, 'USA')), isFalse);
+        expect(sul.aparece(bra), isTrue);
+        final livre = Partida.nova(mundo, const Config());
+        expect(livre.regiao, isNull);
+        expect(livre.aparece(idx(mundo, 'USA')), isTrue);
+      },
+    );
+
+    testWidgets(
+      'a missão abre enquadrada na região e sem o botão de continentes',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 800);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: JogoScreen(mundo: mundo, config: configDaMissao(0)),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+        final tela = Offset.zero & const Size(800, 400);
+        for (final id in ['BRA', 'ARG', 'COL', 'PER', 'BOL']) {
+          expect(
+            tela.contains(s.telaDe(idx(mundo, id))),
+            isTrue,
+            reason: '$id na tela',
+          );
+        }
+        expect(tela.contains(s.telaDe(idx(mundo, 'USA'))), isFalse);
+        expect(find.byKey(const Key('continentes')), findsNothing);
+        await tester.pump(const Duration(milliseconds: 300));
+      },
+    );
+  });
+
   group('missão só dentro da região', () {
+    test(
+      'o jogador só manda aviões para países da região (pedido do dono)',
+      () {
+        final p = nova(0); // América do Sul
+        p.estado[bra].tropas = 50;
+        final chn = idx(mundo, 'CHN'), arg = idx(mundo, 'ARG');
+        expect(p.enviar([bra], chn, kJogador), 0, reason: 'a China é de fora');
+        expect(p.esquadroes, isEmpty);
+        expect(p.estado[bra].inteiras, 50, reason: 'nada saiu');
+        expect(p.enviar([bra], arg, kJogador), 1);
+        // no jogo livre continua valendo o mundo todo
+        final livre = Partida.nova(mundo, const Config(semente: 2))
+          ..iaAtiva = false
+          ..diplomaciaAtiva = false;
+        livre.iniciar(bra);
+        expect(livre.enviar([bra], chn, kJogador), 1);
+      },
+    );
+
+    testWidgets(
+      'na tela da missão, país de fora não recebe aviões nem por toque nem por arrasto',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 800);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: JogoScreen(mundo: mundo, config: configDaMissao(0)),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+        await tester.tapAt(s.telaDe(bra));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(const Key('comecar')));
+        await tester.pump(const Duration(milliseconds: 100));
+        final p = s.partida
+          ..iaAtiva = false
+          ..diplomaciaAtiva = false;
+        p.estado[bra].tropas = 40;
+        final usa = idx(mundo, 'USA');
+        // toque: marca o Brasil e toca nos EUA (fora da região)
+        await tester.tapAt(s.telaDe(bra));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(s.selecao, {bra});
+        await tester.tapAt(s.telaDe(usa));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(p.esquadroes, isEmpty, reason: 'toque fora da região');
+        // arrasto do Brasil até os EUA
+        final g = await tester.startGesture(s.telaDe(bra));
+        await g.moveBy(const Offset(0, -20));
+        await tester.pump(const Duration(milliseconds: 50));
+        await g.moveTo(s.telaDe(usa));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(
+          s.gestoAtual?.alvo,
+          isNull,
+          reason: 'a seta não aponta para fora',
+        );
+        await g.up();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(p.esquadroes, isEmpty, reason: 'arrasto fora da região');
+        await tester.pump(const Duration(milliseconds: 500));
+      },
+    );
+
     test('as IAs nascem dentro da região e nunca saem dela', () {
       for (var m = 0; m < kMissoes.length; m++) {
         final p = Partida.nova(mundo, configDaMissao(m));

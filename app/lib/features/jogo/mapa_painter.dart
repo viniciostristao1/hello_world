@@ -160,6 +160,8 @@ class MapaPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..color = Cores.borda;
     for (final i in mundo.ordemDesenho) {
+      // missão de uma região: o resto do mundo nem aparece
+      if (!partida.aparece(i)) continue;
       final t = mundo.territorios[i];
       Color c;
       if (!t.jogavel) {
@@ -187,6 +189,7 @@ class MapaPainter extends CustomPainter {
     final r = raioEmblema();
     final tela = Offset.zero & size;
     for (final i in mundo.jogaveis) {
+      if (!partida.aparece(i)) continue;
       final t = mundo.territorios[i];
       final e = partida.estado[i];
       final pos = camera.paraTela(t.ancora);

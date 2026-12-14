@@ -469,9 +469,25 @@ class Partida {
     return [for (final id in m.paises) ?mundo.indiceDe(id)];
   }();
 
-  /// Onde o jogo acontece para as IAs: na missão, só a região dela (nada de adversário pelo mundo);
-  /// no jogo livre, o mundo todo.
+  /// Onde o jogo acontece: na missão, só a região dela (IAs e jogador); no jogo livre, o mundo todo.
   Iterable<int> get _palco => missao == null ? mundo.jogaveis : alvos;
+
+  /// Países que aparecem no mapa quando a missão é um pedaço do mundo (pedido do dono, 14/12/2026:
+  /// a tela abre enquadrada na região e o resto nem aparece). Nulo no jogo livre e na missão do
+  /// mundo todo.
+  late final Set<int>? regiao = missao == null || missao!.paises.isEmpty
+      ? null
+      : alvos.toSet();
+
+  /// O território [i] é desenhado? (fora da região da missão, não)
+  bool aparece(int i) => regiao?.contains(i) ?? true;
+
+  /// O território [i] é jogável e, na missão, é da região? Só esses recebem aviões.
+  bool naRegiao(int i) =>
+      i >= 0 &&
+      i < estado.length &&
+      mundo.territorios[i].jogavel &&
+      (missao == null || alvos.contains(i));
 
   /// Quantos alvos da missão são do jogador.
   int get alvosMeus => alvos.where((i) => estado[i].dono == kJogador).length;
@@ -551,7 +567,8 @@ class Partida {
   }
 
   /// Manda todas as tropas de cada origem de [dono] para [destino] (como no State.io).
-  /// Devolve quantos esquadrões saíram.
+  /// Devolve quantos esquadrões saíram. Na missão, só países da região recebem aviões (pedido do
+  /// dono, 14/12/2026): fora dela nenhuma IA ataca, e ali o jogador produziria em paz.
   int enviar(
     Iterable<int> origens,
     int destino,
@@ -559,11 +576,7 @@ class Partida {
     double fracao = 1,
   }) {
     if (!iniciada || acabou) return 0;
-    if (destino < 0 ||
-        destino >= estado.length ||
-        !mundo.territorios[destino].jogavel) {
-      return 0;
-    }
+    if (!naRegiao(destino)) return 0;
     var n = 0;
     for (final o in origens.toSet()) {
       if (o == destino) continue;
@@ -927,7 +940,7 @@ class Partida {
     int? pior;
     var falta = 0.0;
     int? fraco;
-    for (final i in mundo.jogaveis) {
+    for (final i in _palco) {
       if (estado[i].dono != de) continue;
       if (fraco == null || estado[i].tropas < estado[fraco].tropas) fraco = i;
       final f = _hostilIndo(de, i) - estado[i].tropas - _jaIndo(de, i);

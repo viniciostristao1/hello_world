@@ -37,6 +37,9 @@ class Territorio {
   late final List<Rect> _caixasAneis = [for (final r in aneis) _caixaDe(r)];
   late final Rect caixa = _caixasAneis.reduce((a, b) => a.expandToInclude(b));
 
+  /// Caixas de cada anel; a primeira é a do maior (o corpo do país, sem as ilhas).
+  List<Rect> get caixasAneis => _caixasAneis;
+
   /// Área do maior anel (decide quantas tropas a defesa neutra começa tendo).
   late final double area = _areaDe(aneis.first);
   late final Path caminho = _montaCaminho();
@@ -127,6 +130,23 @@ class Mundo {
 
   /// Território que contém o país [id] (o próprio, ou o grupo em que ele foi juntado).
   int? indiceDe(String id) => _porId[id];
+
+  /// Janela que enquadra os territórios [ids] (a região de uma missão): o maior anel de cada um e
+  /// as ilhas a até [folga] unidades deles. Ilhas do outro lado do mapa ficam de fora: Fiji,
+  /// Chukotka e as Aleutas cruzam a linha de data, e com elas a janela viraria o mundo inteiro.
+  Rect caixaDaRegiao(Iterable<int> ids, {double folga = 150}) {
+    final nucleo = ids
+        .map((i) => territorios[i].caixasAneis.first)
+        .reduce((a, b) => a.expandToInclude(b));
+    final perto = nucleo.inflate(folga);
+    var r = nucleo;
+    for (final i in ids) {
+      for (final c in territorios[i].caixasAneis) {
+        if (perto.overlaps(c)) r = r.expandToInclude(c);
+      }
+    }
+    return r;
+  }
 
   factory Mundo.fromJson(Map<String, dynamic> j) {
     final lista = (j['t'] as List).cast<Map<String, dynamic>>();

@@ -50,6 +50,6 @@ A ordem fácil < normal < difícil continua com as melhorias. O difícil compra 
 - A nova tentativa e o cache da CI só se provam no próximo build com falha de rede.
 
 ## Sugestões ao dono (não mudei)
-1. **Missão:** o jogador pode conquistar neutros fora da região, onde nenhuma IA ataca, e produzir em paz. Sugestão: na missão, o jogador também só manda aviões para países da região.
+1. **Missão:** o jogador podia conquistar neutros fora da região, onde nenhuma IA ataca, e produzir em paz. Sugestão: na missão, o jogador também só manda aviões para países da região. **Aprovada e feita na v0.17.2** ("pode limitar a missão à região").
 2. **Realista no difícil:** se o difícil parecer duro demais jogando, o primeiro ajuste é a chance de melhorar (90%), não a inteligência.
 3. Um processo de teste do Flutter ficou esquecido na VPS desde 13/12 22:42 (pid 1377341, 2 MB, desta pasta). Não é desta sessão; deixei como estava, pelo PROTOCOLO_VPS.
