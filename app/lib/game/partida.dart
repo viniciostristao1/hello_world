@@ -585,23 +585,66 @@ class Partida {
       final q = fracao >= 1
           ? e.inteiras
           : math.max(1, (e.inteiras * fracao).floor());
-      e.tropas -= q;
-      esquadroes.add(
-        Esquadrao(
-          origem: o,
-          destino: destino,
-          dono: dono,
-          quantidade: q,
-          de: mundo.territorios[o].ancora,
-          para: mundo.territorios[destino].ancora,
-          velocidade: e.tem(Melhoria.aeroporto)
-              ? kVelocidadeAviao * kBonusAeroporto
-              : kVelocidadeAviao,
-        ),
-      );
+      _decolar(o, destino, q);
       n++;
     }
     return n;
+  }
+
+  /// Modo automático (pedido do dono, 14/12/2026: ajuda quando há muitos países e alguns com aviões
+  /// demais): divide os aviões de [origem] em duas metades para os 2 países de [dono] com menos
+  /// aviões, contando os dele já a caminho deles (assim tocar de novo espalha, em vez de encher os
+  /// mesmos dois). O avião ímpar vai para o mais fraco; com um só outro país, vai tudo para ele.
+  /// Devolve os destinos que receberam aviões, do mais fraco para o outro.
+  List<int> distribuir(int origem, int dono) {
+    if (!iniciada || acabou) return const [];
+    final total = estado[origem].dono == dono ? estado[origem].inteiras : 0;
+    if (total < 1) return const [];
+    final aCaminho = <int, int>{};
+    for (final s in esquadroes) {
+      if (s.dono == dono) {
+        aCaminho[s.destino] = (aCaminho[s.destino] ?? 0) + s.quantidade;
+      }
+    }
+    double forca(int i) => estado[i].tropas + (aCaminho[i] ?? 0);
+    final meus =
+        [
+          for (final i in _palco)
+            if (i != origem && estado[i].dono == dono) i,
+        ]..sort((a, b) {
+          final c = forca(a).compareTo(forca(b));
+          return c != 0 ? c : a.compareTo(b);
+        });
+    if (meus.isEmpty) return const [];
+    final partes = meus.length == 1
+        ? [total]
+        : [total - total ~/ 2, total ~/ 2];
+    final destinos = <int>[];
+    for (var k = 0; k < partes.length; k++) {
+      if (partes[k] < 1) continue;
+      _decolar(origem, meus[k], partes[k]);
+      destinos.add(meus[k]);
+    }
+    return destinos;
+  }
+
+  /// Tira [quantidade] aviões de [origem] e os põe no ar rumo a [destino], em nome do dono dela.
+  void _decolar(int origem, int destino, int quantidade) {
+    final e = estado[origem];
+    e.tropas -= quantidade;
+    esquadroes.add(
+      Esquadrao(
+        origem: origem,
+        destino: destino,
+        dono: e.dono,
+        quantidade: quantidade,
+        de: mundo.territorios[origem].ancora,
+        para: mundo.territorios[destino].ancora,
+        velocidade: e.tem(Melhoria.aeroporto)
+            ? kVelocidadeAviao * kBonusAeroporto
+            : kVelocidadeAviao,
+      ),
+    );
   }
 
   void avancar(double dt) {

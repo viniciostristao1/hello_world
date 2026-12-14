@@ -2,6 +2,12 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.18.0 (modo automático)
+- **Causa:** o dono pediu um botão no topo que, ligado, faz o toque num país seu dividir os aviões dele entre os 2 seus com menos ("ajuda em momentos com muitos territórios e alguns com aviões demais").
+- **Mudou:** `Partida.distribuir` (e `_decolar`, que o `enviar` também usa); `JogoScreenState.automatico`, botão `automatico`, faixa de 4 s; teste do topo em 640×360 com todos os botões.
+- **Decisões minhas:** "menos aviões" conta os seus já a caminho (senão tocar de novo enche os mesmos dois); o ímpar vai ao mais fraco; com o automático ligado, segurar continua marcando (é a porta para o ⬆ de melhorias).
+- **Tropeço:** a faixa contava o `dt` do jogo, limitado a 0,05 s por quadro, e no teste (um `pump` de 5 s) não sumia; tempo de tela se mede com o tempo real do quadro.
+
 ## 2026-12-14 — v0.17.2 (missão limitada à região)
 - **Causa:** a auditoria achou que, na missão, o jogador conquistava neutros de fora da região, onde nenhuma IA ataca, e produzia ali em paz; o dono aprovou limitar ("pode limitar a missão à região") e acrescentou que o mapa poderia abrir com zoom na região e o resto nem aparecer.
 - **Mudou:** `Partida.naRegiao` (jogável e, na missão, da região) checado em `enviar`; `destinoDeReforco` olha só o `_palco`; `_ondeToca` da tela trata país de fora como mar; `Partida.regiao`/`aparece`, `Mundo.caixaDaRegiao`, `Camera.enquadrar` e `limitar(Rect)`; o painter pula o que não aparece; sem botão Continentes na missão de região.

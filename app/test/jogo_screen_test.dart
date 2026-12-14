@@ -1337,6 +1337,82 @@ void main() {
   });
 
   testWidgets(
+    'o topo cabe num celular pequeno deitado (640×360) com todos os botões, automático incluído',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JogoScreen(
+            mundo: mundo,
+            config: const Config(semente: 3, modo: Modo.realista, limite: 20),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+      await comecarEm(tester, s, bra);
+      await tester.tapAt(s.telaDe(bra)); // marcado: aparece o ⬆ de melhorias
+      await tester.pump(const Duration(milliseconds: 100));
+      for (final k in [
+        'automatico',
+        'melhorar',
+        'continentes',
+        'jogadores',
+        'velocidade',
+        'producao',
+        'pausar',
+      ]) {
+        expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+      }
+      // estouro de layout vira exceção e derruba o teste
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('automatico')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 5));
+      expect(find.textContaining('Modo automático ligado'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'modo automático: o botão do topo liga, e tocar num país seu divide os aviões entre os 2 mais fracos',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false;
+      final col = idx(mundo, 'COL');
+      for (final (i, t) in [(bra, 40.0), (arg, 5.0), (col, 10.0)]) {
+        s.partida.estado[i]
+          ..dono = kJogador
+          ..tropas = t;
+      }
+      expect(s.automatico, isFalse);
+      await tester.tap(find.byKey(const Key('automatico')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.automatico, isTrue);
+      expect(find.textContaining('Modo automático ligado'), findsOneWidget);
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.selecao, isEmpty, reason: 'no automático o toque não marca');
+      expect(
+        {for (final e in s.partida.esquadroes) e.destino: e.quantidade},
+        {arg: 20, col: 20},
+      );
+      // desligado, o toque volta a marcar
+      await tester.tap(find.byKey(const Key('automatico')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.automatico, isFalse);
+      await tester.tapAt(s.telaDe(col));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.selecao, {col});
+      await tester.pump(const Duration(seconds: 3));
+    },
+  );
+
+  testWidgets(
     'Jogar de novo começa do zero: tempo jogado e alerta de ataque da partida nova',
     (tester) async {
       Som.ligado = true;

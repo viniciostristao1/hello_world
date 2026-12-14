@@ -110,6 +110,15 @@ class JogoScreenState extends State<JogoScreen>
   @visibleForTesting
   bool get pausado => _pausado;
 
+  /// Modo automático (botão do topo, pedido do dono, 14/12/2026): tocar num país seu divide os
+  /// aviões dele entre os 2 seus com menos (`Partida.distribuir`). Arrastar continua mandando tudo
+  /// para onde o dedo soltar, e segurar continua marcando o país (é por aí que se usa o ⬆ de
+  /// melhorias com o automático ligado).
+  bool automatico = false;
+
+  /// Segundos (de relógio, não de jogo) que faltam para sumir a faixa que explica o automático.
+  double _avisoAuto = 0;
+
   /// Velocidade do jogo (a produção de 1 tropa/s, o voo e a IA andam juntos). Uma das `kVelocidades`.
   double velocidade = 1;
   Duration _ultimo = Duration.zero;
@@ -177,7 +186,8 @@ class JogoScreenState extends State<JogoScreen>
   }
 
   void _aCadaQuadro(Duration t) {
-    final dt = ((t - _ultimo).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    final real = (t - _ultimo).inMicroseconds / 1e6;
+    final dt = real.clamp(0.0, 0.05);
     _ultimo = t;
     if (!_pausado) {
       partida.avancar(dt * velocidade);
@@ -200,6 +210,11 @@ class JogoScreenState extends State<JogoScreen>
       camera.escala = lerpDouble(anim.deEscala, anim.paraEscala, k)!;
       camera.desloc = Offset.lerp(anim.deDesloc, anim.paraDesloc, k)!;
       if (anim.t >= 1) _animCamera = null;
+    }
+    if (_avisoAuto > 0) {
+      _avisoAuto -=
+          real; // tempo de relógio: o dt do jogo é limitado a 0,05 s por quadro
+      if (_avisoAuto <= 0 && mounted) setState(() {});
     }
     if (_desdeSalvar >= 5) {
       _desdeSalvar = 0;
@@ -326,10 +341,23 @@ class JogoScreenState extends State<JogoScreen>
         _selecao.clear();
         _fracao = 1;
       } else if (partida.estado[i].dono == kJogador) {
-        _selecao.add(i);
+        if (automatico) {
+          for (final d in partida.distribuir(i, kJogador)) {
+            _efeitos.destacar(d, reforco: true);
+          }
+        } else {
+          _selecao.add(i);
+        }
       }
     });
   }
+
+  void _alternarAutomatico() => setState(() {
+    automatico = !automatico;
+    _avisoAuto = automatico ? 4 : 0;
+    _selecao.clear();
+    _fracao = 1;
+  });
 
   /// Manda os aviões e pisca o contorno do destino (vermelho se ataque, verde se reforço).
   void _enviar(Iterable<int> origens, int destino, {double fracao = 1}) {
@@ -519,6 +547,7 @@ class JogoScreenState extends State<JogoScreen>
     _contagemAnterior = null;
     _ataquesAnteriores = 0;
     _ultimoAlerta = -10;
+    _avisoAuto = 0; // o modo automático em si fica como o jogador deixou
     _efeitos = Efeitos();
   });
 
@@ -613,6 +642,25 @@ class JogoScreenState extends State<JogoScreen>
                           tooltip: 'Menu',
                         ),
                         const Spacer(),
+                        if (partida.iniciada) ...[
+                          IconButton.filled(
+                            key: const Key('automatico'),
+                            style: IconButton.styleFrom(
+                              backgroundColor: automatico
+                                  ? Cores.texto
+                                  : Colors.white70,
+                              foregroundColor: automatico
+                                  ? Colors.white
+                                  : Cores.texto,
+                            ),
+                            onPressed: _alternarAutomatico,
+                            icon: const Icon(Icons.call_split),
+                            tooltip: automatico
+                                ? 'Modo automático: ligado'
+                                : 'Modo automático',
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         if (partida.iniciada &&
                             partida.realista &&
                             !partida.acabou &&
@@ -808,6 +856,21 @@ class JogoScreenState extends State<JogoScreen>
                       _fracao < 1
                           ? '${(_fracao * 100).round()}% dos aviões: toque no destino'
                           : 'Agora toque no destino (inimigo ou aliado)',
+                    ),
+                  ),
+                ),
+              if (partida.iniciada && _avisoAuto > 0 && _selecao.isEmpty)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      0,
+                      16,
+                      24 + (barraContinentes ? ContinentesBar.altura : 0),
+                    ),
+                    child: const _Faixa(
+                      'Modo automático ligado: toque num país seu para dividir os aviões entre os 2 mais fracos',
                     ),
                   ),
                 ),

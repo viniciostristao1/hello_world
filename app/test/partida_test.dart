@@ -1322,4 +1322,74 @@ void main() {
       expect(Dificuldade.dificil.reforcoAliado, 0.3);
     });
   });
+
+  group('modo automático (v0.18.0, pedido do dono)', () {
+    final col = idx(mundo, 'COL'), per = idx(mundo, 'PER');
+
+    /// Jogador com BRA 41, ARG 5, COL 10 e PER 20.
+    Partida comQuatro() {
+      final p = nova();
+      for (final (i, t) in [
+        (bra, 41.0),
+        (arg, 5.0),
+        (col, 10.0),
+        (per, 20.0),
+      ]) {
+        p.estado[i]
+          ..dono = kJogador
+          ..tropas = t;
+      }
+      return p;
+    }
+
+    Map<int, int> voando(Partida p) => {
+      for (final e in p.esquadroes) e.destino: e.quantidade,
+    };
+
+    test(
+      'divide os aviões do país tocado entre os 2 seus com menos (o ímpar vai ao mais fraco)',
+      () {
+        final p = comQuatro();
+        expect(p.distribuir(bra, kJogador), [arg, col]);
+        expect(voando(p), {arg: 21, col: 20});
+        expect(p.estado[bra].inteiras, 0);
+        ateChegar(p);
+        expect(p.estado[arg].inteiras, greaterThanOrEqualTo(26));
+        expect(p.estado[col].inteiras, greaterThanOrEqualTo(30));
+      },
+    );
+
+    test('conta os aviões seus já a caminho: tocar de novo espalha', () {
+      final p = comQuatro();
+      p.distribuir(bra, kJogador); // ARG 5+21, COL 10+20 a caminho
+      expect(
+        p.distribuir(per, kJogador),
+        [bra, arg],
+        reason: 'BRA ficou com 0; ARG tem 26 contando os que voam; COL 30',
+      );
+    });
+
+    test(
+      'com um só outro país vai tudo para ele; sozinho ou sem aviões, nada sai',
+      () {
+        final p = nova();
+        p.estado[bra].tropas = 30;
+        expect(p.distribuir(bra, kJogador), isEmpty, reason: 'só tem o Brasil');
+        p.estado[arg]
+          ..dono = kJogador
+          ..tropas = 3;
+        expect(p.distribuir(bra, kJogador), [arg]);
+        expect(voando(p), {arg: 30});
+        expect(p.distribuir(bra, kJogador), isEmpty, reason: 'sem aviões');
+        expect(p.distribuir(usa, kJogador), isEmpty, reason: 'não é seu');
+      },
+    );
+
+    test('com 1 avião só, ele vai para o mais fraco', () {
+      final p = comQuatro();
+      p.estado[per].tropas = 1;
+      expect(p.distribuir(per, kJogador), [arg]);
+      expect(voando(p), {arg: 1});
+    });
+  });
 }

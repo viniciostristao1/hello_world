@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.18.0 — 2026-12-14
+- **Modo automático:** botão novo no topo da tela do jogo (fica escuro quando ligado). Com ele ligado, toque num país seu e os aviões dele se dividem sozinhos ao meio entre os **2 países seus com menos aviões**. Bom para quando você tem muitos países e alguns com aviões demais. Arrastar continua igual; para usar as melhorias com o automático ligado, segure o dedo no país.
+
 ## v0.17.2 — 2026-12-14
 - **Missão só na região:** na campanha, o mapa já abre com zoom na região da missão, e o resto do mundo nem aparece; você também só pode mandar aviões para países dela. A missão "O mundo em 15 minutos" continua com o mapa inteiro.
 
