@@ -6,12 +6,13 @@ import '../../game/partida.dart';
 import '../../theme/cores.dart';
 import 'desenho.dart';
 
-String nomeDe(int f) => Cores.nomesFaccoes[f];
+String nomeDe(int f) => Cores.nome(f);
 
 /// Texto curto de um fato diplomático (sem verbo, para não errar a concordância com "Você").
 String textoDoAviso(Aviso a) => switch (a.tipo) {
   TipoAviso.alianca => '${nomeDe(a.a)} + ${nomeDe(a.b)}: aliança formada',
   TipoAviso.guerra => '${nomeDe(a.a)} → guerra contra ${nomeDe(a.b)}',
+  TipoAviso.saiu => '${nomeDe(a.a)} saiu da aliança',
 };
 
 /// Resposta a um pedido de aliança. [outro] é o nome (ou os nomes) de quem respondeu; as frases não
@@ -33,15 +34,22 @@ String textoDaResposta(
 
 /// Bolinha na cor da facção com o emblema dela.
 class EmblemaIcone extends StatelessWidget {
-  const EmblemaIcone(this.faccao, {super.key, this.tamanho = 34});
+  const EmblemaIcone(
+    this.faccao, {
+    super.key,
+    this.tamanho = 34,
+    this.bruto = false,
+  });
 
+  /// Facção (ou, com [bruto], a identidade de cor e emblema diretamente: o menu escolhe assim).
   final int faccao;
+  final bool bruto;
   final double tamanho;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: Size.square(tamanho),
-    painter: _EmblemaIconePainter(faccao),
+    painter: _EmblemaIconePainter(bruto ? faccao : Cores.identidade(faccao)),
   );
 }
 
@@ -71,12 +79,9 @@ class _EmblemaIconePainter extends CustomPainter {
 /// Quem aparece numa linha do painel: os aliados do jogador juntos, cada aliança de rivais junta, e
 /// cada jogador sozinho. Aliados ficam lado a lado, em colunas.
 class _Grupo {
-  _Grupo(this.membros, {this.meu = false, this.eliminados = const []});
+  _Grupo(this.membros, {this.meu = false});
 
   final List<int> membros;
-
-  /// Membros da aliança já eliminados: ficam na mesma linha, apagados, em vez de ir para o rodapé.
-  final List<int> eliminados;
 
   /// A aliança do jogador (sem ele).
   final bool meu;
@@ -111,15 +116,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     final porTamanho = [for (var f = 1; f < p.faccoes; f++) f]
       ..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
     final grupos = <_Grupo>[
-      if (meusAliados.isNotEmpty)
-        _Grupo(
-          meusAliados,
-          meu: true,
-          eliminados: [
-            for (final m in p.membrosAlianca(kJogador))
-              if (m != kJogador && !p.viva(m)) m,
-          ],
-        ),
+      if (meusAliados.isNotEmpty) _Grupo(meusAliados, meu: true),
     ];
     for (final f in porTamanho) {
       if (feitos.contains(f) || !p.viva(f)) continue;
@@ -128,15 +125,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
           if (p.viva(m) && !feitos.contains(m)) m,
       ]..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
       feitos.addAll(membros);
-      grupos.add(
-        _Grupo(
-          membros,
-          eliminados: [
-            for (final m in p.membrosAlianca(f))
-              if (!p.viva(m)) m,
-          ],
-        ),
-      );
+      grupos.add(_Grupo(membros));
     }
     return grupos;
   }
@@ -185,10 +174,9 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
   Widget build(BuildContext context) {
     final minha = p.membrosAlianca(kJogador);
     final grupos = _grupos();
-    final naLinha = {for (final g in grupos) ...g.eliminados};
     final mortos = [
       for (var f = 1; f < p.faccoes; f++)
-        if (!p.viva(f) && !naLinha.contains(f)) f,
+        if (!p.viva(f)) f,
     ];
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -293,10 +281,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
             child: Wrap(
               spacing: 22,
               runSpacing: 6,
-              children: [
-                for (final m in g.membros) _coluna(m),
-                for (final m in g.eliminados) _eliminado(m),
-              ],
+              children: [for (final m in g.membros) _coluna(m)],
             ),
           ),
           const SizedBox(width: 10),
@@ -356,23 +341,6 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     visualDensity: VisualDensity.compact,
     padding: const EdgeInsets.symmetric(horizontal: 10),
     minimumSize: const Size(0, 34),
-  );
-
-  /// Aliado que já caiu: pequeno e apagado, na mesma linha da aliança.
-  Widget _eliminado(int f) => Opacity(
-    opacity: 0.5,
-    child: Row(
-      key: Key('eliminado_$f'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        EmblemaIcone(f, tamanho: 22),
-        const SizedBox(width: 6),
-        Text(
-          '${nomeDe(f)} (eliminado)',
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-        ),
-      ],
-    ),
   );
 
   /// Uma coluna de jogador: ícone ao lado de nome, territórios e aviões.

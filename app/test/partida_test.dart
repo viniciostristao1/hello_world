@@ -187,6 +187,83 @@ void main() {
     expect(p.estado[bra].tropas, kTetoProducao);
   });
 
+  group('produção, 15 jogadores e alianças dinâmicas', () {
+    double tropasApos(double producao) {
+      final p = Partida.nova(
+        mundo,
+        Config(adversarios: 2, semente: 1, producao: producao),
+      )..iniciar(bra);
+      p.iaAtiva = false;
+      p.estado[bra].tropas = 10;
+      p.avancar(10);
+      return p.estado[bra].tropas - 10;
+    }
+
+    test(
+      'a velocidade de produção multiplica o 1 por segundo (0,25x a 2,5x)',
+      () {
+        expect(tropasApos(1), closeTo(10, 0.01));
+        expect(tropasApos(0.25), closeTo(2.5, 0.01));
+        expect(tropasApos(0.5), closeTo(5, 0.01));
+        expect(tropasApos(1.5), closeTo(15, 0.01));
+        expect(tropasApos(2.5), closeTo(25, 0.01));
+      },
+    );
+
+    test('produção e cor vão e voltam no jogo salvo', () {
+      final p = Partida.nova(
+        mundo,
+        const Config(adversarios: 2, semente: 1, producao: 1.5, cor: 9),
+      )..iniciar(bra);
+      final q = Partida.deJson(mundo, p.toJson())!;
+      expect(q.config.producao, 1.5);
+      expect(q.config.cor, 9);
+    });
+
+    test('15 jogadores: 14 rivais começam, cada um com um território', () {
+      final p = Partida.nova(mundo, const Config(adversarios: 14, semente: 4))
+        ..iniciar(bra);
+      expect(p.faccoes, 15);
+      for (var f = 0; f < 15; f++) {
+        expect(p.contagem[f], 1, reason: 'facção $f');
+      }
+    });
+
+    test('eliminado sai da aliança e libera a vaga para outro entrar', () {
+      final p = nova(adversarios: 4)..iaAtiva = false;
+      p.exigeAvioesForcado = 0;
+      p.estado[bra].tropas = 99;
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      expect(p.propor(kJogador, 2), RespostaAlianca.aceitou);
+      expect(p.propor(kJogador, 3), RespostaAlianca.cheia);
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 2) p.estado[i].dono = 1;
+      }
+      p.avancar(0.05);
+      expect(p.membrosAlianca(kJogador), {kJogador, 1});
+      expect(p.propor(kJogador, 3), RespostaAlianca.aceitou);
+      expect(p.membrosAlianca(kJogador), {kJogador, 1, 3});
+    });
+
+    test('a IA às vezes sai da aliança, mas raramente', () {
+      var saidas = 0;
+      const rodadas = 400;
+      for (var k = 0; k < rodadas; k++) {
+        final p = nova(adversarios: 3, semente: k + 1)
+          ..iaAtiva = false
+          ..diplomaciaAtiva = false;
+        p.exigeAvioesForcado = 0;
+        p.estado[bra].tropas = 99;
+        p.propor(1, 2);
+        expect(p.aliados(1, 2), isTrue);
+        p.diplomaciaDaIAParaTeste(1);
+        if (!p.aliados(1, 2)) saidas++;
+      }
+      expect(saidas, greaterThan(0));
+      expect(saidas, lessThan(rodadas * 0.15));
+    });
+  });
+
   group('combate', () {
     test(
       '30 atacam 20: os aviões se anulam e o conquistado fica com o saldo (10), não com 50',
@@ -780,11 +857,15 @@ void main() {
         p.diplomaciaAtiva = true;
         for (var t = 0.0; t < 400; t += 0.1) {
           p.avancar(0.1);
-          expect(
-            p.pedido,
-            isNull,
-            reason: 'a 2 está em guerra com o jogador (t=${p.tempo})',
-          );
+          final ped = p.pedido;
+          if (ped != null) {
+            // as alianças mudam: a 1 pode ter saído da dupla, e aí convida em nome só dela
+            expect(
+              p.membrosAlianca(ped.de).every((m) => !p.emGuerra(m, kJogador)),
+              isTrue,
+              reason: 'convite em nome de aliança com inimigo (t=${p.tempo})',
+            );
+          }
         }
       },
     );

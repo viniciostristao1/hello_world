@@ -317,31 +317,28 @@ void main() {
     },
   );
 
-  testWidgets('aliado eliminado fica na linha da aliança, não no rodapé', (
-    tester,
-  ) async {
-    final s = await comPartida(tester);
-    s.partida.estado[bra].tropas = 99;
-    s.partida.exigeAvioesForcado = 0;
-    expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
-    expect(s.partida.propor(kJogador, 2), RespostaAlianca.aceitou);
-    for (final i in s.partida.mundo.jogaveis) {
-      if (s.partida.estado[i].dono == 2) s.partida.estado[i].dono = 1;
-    }
-    s.partida.esquadroes.clear();
-    s.partida.avancar(0.05);
-    expect(s.partida.viva(2), isFalse);
-    await abrirPainel(tester);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('grupo_1')),
-        matching: find.byKey(const Key('eliminado_2')),
-      ),
-      findsOneWidget,
-      reason: 'na linha da aliança',
-    );
-    expect(find.textContaining('Eliminados:'), findsNothing);
-  });
+  testWidgets(
+    'aliado eliminado sai da aliança e vai para o rodapé; a vaga fica livre',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 99;
+      s.partida.exigeAvioesForcado = 0;
+      expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
+      expect(s.partida.propor(kJogador, 2), RespostaAlianca.aceitou);
+      expect(s.partida.cabeAlianca(kJogador, 3), isFalse, reason: 'cheia');
+      for (final i in s.partida.mundo.jogaveis) {
+        if (s.partida.estado[i].dono == 2) s.partida.estado[i].dono = 1;
+      }
+      s.partida.esquadroes.clear();
+      s.partida.avancar(0.05);
+      expect(s.partida.viva(2), isFalse);
+      expect(s.partida.membrosAlianca(kJogador), {kJogador, 1});
+      expect(s.partida.cabeAlianca(kJogador, 3), isTrue, reason: 'vaga livre');
+      await abrirPainel(tester);
+      expect(find.byKey(const Key('jogador_2')), findsNothing);
+      expect(find.textContaining('Eliminados: Marrons'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'os aliados aparecem lado a lado, em colunas na mesma linha, com um só "Aliado" e um só botão Reforços',
@@ -473,15 +470,26 @@ void main() {
   });
 
   test(
-    'há cor, emblema e nome para os 12 jogadores, todas as cores diferentes',
+    'há cor, emblema e nome para os 15 jogadores, todas as cores diferentes',
     () {
-      expect(Cores.faccoes.length, 12);
-      expect(Cores.emblemas.length, 12);
-      expect(Cores.nomesFaccoes.length, 12);
-      expect(Cores.faccoes.toSet().length, 12);
-      expect(Cores.nomesFaccoes.toSet().length, 12);
+      expect(Cores.faccoes.length, 15);
+      expect(Cores.emblemas.length, 15);
+      expect(Cores.nomesFaccoes.length, 15);
+      expect(Cores.faccoes.toSet().length, 15);
+      expect(Cores.nomesFaccoes.toSet().length, 15);
     },
   );
+
+  test('a cor escolhida troca de lugar com a de quem a teria; o nome do jogador é Você', () {
+    addTearDown(() => Cores.escolher(0));
+    Cores.escolher(7);
+    expect(Cores.cor(0), Cores.faccoes[7]);
+    expect(Cores.cor(7), Cores.faccoes[0]);
+    expect(Cores.cor(3), Cores.faccoes[3]);
+    expect(Cores.nome(0), 'Você');
+    expect(Cores.nome(7), 'Salmões');
+    expect({for (var f = 0; f < 15; f++) Cores.cor(f)}.length, 15);
+  });
 
   /// Território do rival [f] que dê para tocar: fora dos botões do topo e longe do Brasil (>120 px,
   /// para o arrasto passar do limite de movimento). Nulo se aquele rival não tem nenhum assim.

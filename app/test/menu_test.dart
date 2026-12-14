@@ -33,40 +33,71 @@ void main() {
     );
   }
 
+  /// Passa pelos três passos do NOVO JOGO até o botão JOGAR.
+  Future<void> ateOUltimoPasso(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('novo_jogo')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const Key('proximo')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const Key('proximo')));
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+
   testWidgets(
     'o menu mostra título, rivais, nível e Jogar sem estourar a tela, e as escolhas chegam na partida',
     (tester) async {
       await abrir(tester);
       expect(find.text('NOVO JOGO'), findsOneWidget);
-      for (final n in [2, 3, 4, 6, 9, 12]) {
+      expect(
+        find.byKey(const Key('jogadores_12')),
+        findsNothing,
+        reason: 'as escolhas só aparecem depois de NOVO JOGO',
+      );
+      expect(find.text('HELLO'), findsWidgets);
+      await tester.tap(find.byKey(const Key('novo_jogo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      // passo 1: jogadores e nível
+      for (final n in [2, 3, 4, 6, 9, 12, 15]) {
         expect(find.byKey(Key('jogadores_$n')), findsOneWidget);
       }
       for (final d in Dificuldade.values) {
         expect(find.byKey(Key('nivel_${d.name}')), findsOneWidget);
       }
-      expect(find.text('HELLO'), findsWidgets);
-      expect(tester.takeException(), isNull);
-
-      // (no mesmo teste: o rootBundle guarda em cache o carregamento do mapa, e um 2º teste
-      // herdaria um Future de outra zona de tempo falso, que nunca completa)
-      expect(find.byKey(const Key('bonus_10')), findsOneWidget);
+      expect(find.byKey(const Key('bonus_10')), findsNothing);
+      await tester.tap(find.byKey(const Key('jogadores_15')));
+      await tester.tap(find.byKey(const Key('nivel_dificil')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      // passo 2: cor/ícone e bônus
+      expect(find.byKey(const Key('cor_14')), findsOneWidget);
       for (final b in [10, 20, 30, 50]) {
         expect(find.byKey(Key('bonus_$b')), findsOneWidget);
       }
+      await tester.tap(find.byKey(const Key('cor_7')));
       await tester.tap(find.byKey(const Key('bonus_30')));
-      await tester.tap(find.byKey(const Key('jogadores_12')));
-      await tester.tap(find.byKey(const Key('nivel_dificil')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('novo_jogo')));
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      // passo 3: velocidade dos aviões novos
+      for (final v in [0.25, 0.5, 1.0, 1.5, 2.5]) {
+        expect(find.byKey(Key('producao_$v')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const Key('producao_2.5')));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('jogar')));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 600));
       final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
       expect(
         jogo.config.adversarios,
-        11,
-        reason: '12 jogadores = você + 11 rivais',
+        14,
+        reason: '15 jogadores = você + 14 rivais',
       );
       expect(jogo.config.bonusAvioes, 30);
+      expect(jogo.config.producao, 2.5);
+      expect(jogo.config.cor, 7);
       expect(jogo.config.dificuldade, Dificuldade.dificil);
     },
   );
@@ -146,15 +177,26 @@ void main() {
         JogoSalvo.chave: jsonEncode(jogoSalvo(mundo)),
       });
       await abrir(tester);
-      await tester.tap(find.byKey(const Key('novo_jogo')));
+      await ateOUltimoPasso(tester);
+      await tester.tap(find.byKey(const Key('jogar')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Começar um jogo novo?'), findsOneWidget);
       await tester.tap(find.byKey(const Key('cancelar_novo')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(JogoScreen), findsNothing);
+      expect(
+        await tester.runAsync(JogoSalvo.carregar),
+        isNotNull,
+        reason: 'cancelar mantém o jogo salvo',
+      );
+      // voltar ao início: o cartão Retomar continua lá
+      for (var k = 0; k < 3; k++) {
+        await tester.tap(find.byKey(const Key('voltar')));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
       expect(find.byKey(const Key('retomar')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('novo_jogo')));
+      await ateOUltimoPasso(tester);
+      await tester.tap(find.byKey(const Key('jogar')));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(const Key('confirmar_novo')));
       await tester.pump(const Duration(milliseconds: 100));

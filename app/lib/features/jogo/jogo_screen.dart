@@ -106,6 +106,7 @@ class JogoScreenState extends State<JogoScreen>
   @override
   void initState() {
     super.initState();
+    Cores.escolher(widget.config.cor);
     velocidade = widget.velocidadeInicial;
     // jogo retomado começa pausado: o jogador se situa antes de o relógio correr
     _pausado = widget.retomada != null;

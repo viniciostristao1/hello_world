@@ -153,7 +153,7 @@ class MapaPainter extends CustomPainter {
         c = Cores.terraMorta;
       } else {
         final e = partida.estado[i];
-        c = e.dono == kNeutro ? Cores.neutro : Cores.faccoes[e.dono];
+        c = e.dono == kNeutro ? Cores.neutro : Cores.cor(e.dono);
         final dt = partida.tempo - e.mudouEm;
         if (dt >= 0 && dt < 0.5) c = Color.lerp(Colors.white, c, dt / 0.5)!;
       }
@@ -181,7 +181,7 @@ class MapaPainter extends CustomPainter {
       final lado = math.sqrt(t.area) * camera.escala;
       if (lado < 5) {
         if (e.dono != kNeutro) {
-          canvas.drawCircle(pos, 2.2, Paint()..color = Cores.emblemas[e.dono]);
+          canvas.drawCircle(pos, 2.2, Paint()..color = Cores.emblema(e.dono));
         }
         continue;
       }
@@ -189,8 +189,8 @@ class MapaPainter extends CustomPainter {
         canvas,
         pos,
         r,
-        e.dono,
-        e.dono == kNeutro ? Colors.white : Cores.emblemas[e.dono],
+        Cores.forma(e.dono),
+        e.dono == kNeutro ? Colors.white : Cores.emblema(e.dono),
       );
       final tp = _numero(
         efeitos.numero(partida, i),
@@ -260,7 +260,7 @@ class MapaPainter extends CustomPainter {
       final linhas = (qtd - 1) ~/ 3;
       final passo = 9 / len;
       final lider = s.progresso * (1 + linhas * passo);
-      final p = Paint()..color = Cores.emblemas[s.dono];
+      final p = Paint()..color = Cores.emblema(s.dono);
       for (var k = 0; k < qtd; k++) {
         final tk = lider - (k ~/ 3) * passo;
         if (tk < 0 || tk > 1) continue;

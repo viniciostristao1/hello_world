@@ -18,7 +18,7 @@ const double kVelocidadeAviao =
 const int kTropasIniciais = 25;
 
 /// Máximo de facções controladas pela IA (12 jogadores no total, contando o jogador).
-const int kMaxAdversarios = 11;
+const int kMaxAdversarios = 14;
 
 /// Máximo de jogadores numa mesma aliança.
 const int kMaxAlianca = 3;
@@ -146,7 +146,7 @@ enum Relacao { neutra, aliada, guerra }
 /// O que aconteceu quando alguém propôs uma aliança.
 enum RespostaAlianca { aceitou, recusou, cheia, jaAliados, eliminado, aguarde }
 
-enum TipoAviso { alianca, guerra }
+enum TipoAviso { alianca, guerra, saiu }
 
 /// O que aconteceu quando o jogador pediu reforços aos aliados.
 enum RespostaReforco { enviou, aguarde, semAvioes, semDestino, semAliados }
@@ -177,15 +177,23 @@ class Config {
     this.dificuldade = Dificuldade.normal,
     this.semente = 1,
     this.bonusAvioes = 0,
+    this.producao = 1.0,
+    this.cor = 0,
   });
 
-  /// De 1 a 11 facções controladas pela IA.
+  /// De 1 a 14 facções controladas pela IA.
   final int adversarios;
   final Dificuldade dificuldade;
   final int semente;
 
   /// Aviões a mais no país inicial do jogador (escolha do menu: 10, 20, 30 ou 50).
   final int bonusAvioes;
+
+  /// Velocidade com que os aviões novos surgem, para todos (0,25x a 2,5x; 1 = 1 por segundo).
+  final double producao;
+
+  /// Identidade (cor e emblema) do jogador, de 0 a 14.
+  final int cor;
 }
 
 class EstadoTerritorio {
@@ -400,7 +408,10 @@ class Partida {
     }
     final p = pedido;
     if (p != null &&
-        (tempo > p.expira || !viva(p.de) || aliados(p.de, kJogador))) {
+        (tempo > p.expira ||
+            !viva(p.de) ||
+            aliados(p.de, kJogador) ||
+            membrosAlianca(p.de).any((m) => emGuerra(m, kJogador)))) {
       pedido = null;
     }
     _recontar();
@@ -432,6 +443,11 @@ class Partida {
       if (d != kNeutro) c[d]++;
     }
     contagem = c;
+    // alianças são dinâmicas: quem foi eliminado sai delas e libera a vaga
+    for (final g in aliancas.toList()) {
+      g.removeWhere((m) => m != kJogador && !viva(m));
+      if (g.length < 2) aliancas.remove(g);
+    }
     // Fim do jogo (pedido do dono, 14/12/2026): vitória quando o jogador e os aliados dele têm todos os
     // territórios do mapa (os neutros também); derrota quando o jogador fica sem território (aviões
     // em voo não contam). A vitória vem primeiro: se os aliados têm tudo, vale, mesmo sem território seu.
@@ -559,10 +575,21 @@ class Partida {
     _unir(p.de, kJogador);
   }
 
+  @visibleForTesting
+  void diplomaciaDaIAParaTeste(int f) => _diplomaciaIA(f);
+
   /// A IA [f] tenta uma aliança: com outra IA mais fraca (que aceita pela regra dos aviões) ou,
   /// pedindo ao jogador, que decide.
   void _diplomaciaIA(int f) {
     if (!viva(f)) return;
+    // de vez em quando a IA sai da aliança (poucas vezes: as alianças mudam, mas devagar)
+    final minha = membrosAlianca(f);
+    if (minha.length > 1 && _rng.nextDouble() < kChanceSairAlianca) {
+      minha.remove(f);
+      if (minha.length < 2) aliancas.remove(minha);
+      avisos.add(Aviso(TipoAviso.saiu, f, f, tempo));
+      return;
+    }
     final cands = [
       for (var g = 0; g < faccoes; g++)
         if (g != f &&
@@ -588,6 +615,9 @@ class Partida {
       propor(f, g);
     }
   }
+
+  /// Chance, a cada rodada de diplomacia, de uma IA aliada deixar a aliança.
+  static const double kChanceSairAlianca = 0.04;
 
   // ---- reforços de aliados ----
 
@@ -714,7 +744,9 @@ class Partida {
   /// Aviões produzidos por segundo num território de [dono] (as IAs seguem o `producao` do nível).
   double _producaoDe(int dono) {
     if (dono == kNeutro) return 0;
-    return kProducaoPorSeg * (dono == kJogador ? 1.0 : nivel(dono).producao);
+    return kProducaoPorSeg *
+        config.producao *
+        (dono == kJogador ? 1.0 : nivel(dono).producao);
   }
 
   /// Aviões de [f] e de aliados dele já a caminho do território [j].
@@ -915,6 +947,8 @@ class Partida {
     'dif': config.dificuldade.name,
     'sem': config.semente,
     'bon': config.bonusAvioes,
+    'prod': config.producao,
+    'cor': config.cor,
     'tempo': tempo,
     'estado': [
       for (final e in estado) [e.dono, e.tropas, e.mudouEm],
@@ -940,6 +974,8 @@ class Partida {
         dificuldade: Dificuldade.values.byName(j['dif'] as String),
         semente: j['sem'] as int,
         bonusAvioes: (j['bon'] as int?) ?? 0,
+        producao: ((j['prod'] as num?) ?? 1).toDouble(),
+        cor: (j['cor'] as int?) ?? 0,
       );
       final p = Partida.nova(mundo, config);
       final est = j['estado'] as List;

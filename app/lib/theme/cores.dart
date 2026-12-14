@@ -12,7 +12,7 @@ abstract final class Cores {
   /// Seta que reforça um território seu ou de aliado (em vez de atacar).
   static const Color setaAliada = Color(0xAA1FA84F);
 
-  /// Preenchimento do território de cada facção (0 = jogador). São 12: o jogo vai até 12 jogadores.
+  /// Preenchimento do território de cada facção (0 = jogador). São 15 identidades: o jogo vai até 15 jogadores.
   static const List<Color> faccoes = [
     Color(0xFFF77B6B), // salmão (jogador)
     Color(0xFF4DB2F6), // azul
@@ -26,6 +26,9 @@ abstract final class Cores {
     Color(0xFFB5436B), // vinho
     Color(0xFFB7D84B), // limão
     Color(0xFF4A5FC1), // índigo
+    Color(0xFFE0443E), // vermelho
+    Color(0xFF6B7682), // grafite
+    Color(0xFF8FE3F0), // ciano
   ];
 
   /// Emblema e aviões de cada facção (versão escura do preenchimento).
@@ -42,10 +45,13 @@ abstract final class Cores {
     Color(0xFF5A1530),
     Color(0xFF55661A),
     Color(0xFF1A2466),
+    Color(0xFF6E1210),
+    Color(0xFF1F262E),
+    Color(0xFF1B6A78),
   ];
 
   static const List<String> nomesFaccoes = [
-    'Você',
+    'Salmões',
     'Azuis',
     'Marrons',
     'Verdes',
@@ -57,5 +63,27 @@ abstract final class Cores {
     'Vinhos',
     'Limões',
     'Índigos',
+    'Vermelhos',
+    'Grafites',
+    'Cianos',
   ];
+
+  /// Identidade (cor, emblema e nome) escolhida pelo jogador no menu: a dele troca de lugar com a de
+  /// quem teria a identidade escolhida, e as demais seguem na ordem.
+  static int _escolhida = 0;
+
+  static void escolher(int identidade) =>
+      _escolhida = identidade.clamp(0, faccoes.length - 1);
+
+  /// Identidade que a facção [f] usa na tela.
+  static int identidade(int f) =>
+      f == _escolhida ? 0 : (f == 0 ? _escolhida : f);
+
+  static Color cor(int f) => faccoes[identidade(f)];
+  static Color emblema(int f) => emblemas[identidade(f)];
+
+  /// Forma do emblema (-1 = neutro).
+  static int forma(int f) => f < 0 ? -1 : identidade(f);
+
+  static String nome(int f) => f == 0 ? 'Você' : nomesFaccoes[identidade(f)];
 }

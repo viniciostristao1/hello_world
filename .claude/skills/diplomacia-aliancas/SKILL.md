@@ -76,3 +76,8 @@ A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais
 
 ## 6. Entrega
 Resposta curta para o celular: o que mudou na regra, em quais níveis, o que é **[dono]** e o que é **[minha]** (para ele confirmar), a saída dos testes e o que não foi conferido. No mesmo commit: AGENTS §2 e §7, `ATUALIZACOES.md`, `APRENDIZADOS.md` e esta skill, se a regra mudou.
+
+## Alianças dinâmicas (v0.11.0)
+- Eliminado sai da aliança em `_recontar` e libera a vaga (máx. 3 vivos); o painel o mostra só no rodapé.
+- A IA aliada sai da aliança com `kChanceSairAlianca` (4% por rodada); não subir sem pedido do dono.
+- Convite pendente de IA cai se a aliança dela ganha um inimigo do jogador.

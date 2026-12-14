@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../game/partida.dart';
 import '../../models/mundo.dart';
 import '../../services/jogo_salvo.dart';
+import '../../theme/cores.dart';
 import '../../util/versao.dart';
+import '../jogo/jogadores_panel.dart' show EmblemaIcone;
 import '../jogo/jogo_screen.dart';
 
 const Color _laranja = Color(0xFFFFB020);
@@ -20,7 +22,14 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   /// O mapa, assim que carrega (os botões Jogar e Retomar esperam por ele).
   Mundo? _mundo;
-  int _jogadores = 4; // total, contando você (até 12)
+  int _jogadores = 4; // total, contando você (até 15)
+
+  /// Passo do NOVO JOGO: 0 = início (Retomar / Novo jogo), 1 a 3 = as escolhas, duas por vez.
+  int _passo = 0;
+
+  /// Cor e emblema do jogador (0 a 14) e velocidade com que os aviões novos surgem.
+  int _cor = 0;
+  double _producao = 1.0;
   Dificuldade _dificuldade = Dificuldade.normal;
 
   /// Aviões a mais no país inicial (10, 20, 30 ou 50).
@@ -98,6 +107,7 @@ class _MenuScreenState extends State<MenuScreen> {
       await JogoSalvo.apagar();
       setState(() => _salvo = null);
     }
+    setState(() => _passo = 0);
     await _abrir(
       JogoScreen(
         mundo: mundo,
@@ -105,6 +115,8 @@ class _MenuScreenState extends State<MenuScreen> {
           adversarios: _jogadores - 1,
           dificuldade: _dificuldade,
           bonusAvioes: _bonus,
+          producao: _producao,
+          cor: _cor,
           semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
         ),
       ),
@@ -166,6 +178,12 @@ class _MenuScreenState extends State<MenuScreen> {
                           jogadores: _jogadores,
                           dificuldade: _dificuldade,
                           bonus: _bonus,
+                          passo: _passo,
+                          aoMudarPasso: (p) => setState(() => _passo = p),
+                          cor: _cor,
+                          aoMudarCor: (c) => setState(() => _cor = c),
+                          producao: _producao,
+                          aoMudarProducao: (v) => setState(() => _producao = v),
                           aoMudarBonus: (b) => setState(() => _bonus = b),
                           nomesNivel: _nomesNivel,
                           aoMudarJogadores: (n) =>
@@ -270,6 +288,12 @@ class _Painel extends StatelessWidget {
     required this.aoMudarNivel,
     required this.bonus,
     required this.aoMudarBonus,
+    required this.passo,
+    required this.aoMudarPasso,
+    required this.cor,
+    required this.aoMudarCor,
+    required this.producao,
+    required this.aoMudarProducao,
     required this.mundo,
     required this.aoJogar,
     required this.salvo,
@@ -283,6 +307,12 @@ class _Painel extends StatelessWidget {
   final ValueChanged<Dificuldade> aoMudarNivel;
   final int bonus;
   final ValueChanged<int> aoMudarBonus;
+  final int passo;
+  final ValueChanged<int> aoMudarPasso;
+  final int cor;
+  final ValueChanged<int> aoMudarCor;
+  final double producao;
+  final ValueChanged<double> aoMudarProducao;
   final Mundo? mundo;
   final ValueChanged<Mundo> aoJogar;
   final Map<String, dynamic>? salvo;
@@ -302,93 +332,219 @@ class _Painel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (salvo != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: _BotaoRetomar(
-                resumo: JogoSalvo.resumo(salvo!),
-                aoTocar: mundo == null ? null : () => aoRetomar(mundo!),
-              ),
-            ),
-          const _Rotulo('JOGADORES'),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final n in const [2, 3, 4, 6, 9, 12])
-                _Opcao(
-                  key: Key('jogadores_$n'),
-                  texto: '$n',
-                  marcada: jogadores == n,
-                  aoTocar: () => aoMudarJogadores(n),
-                  largura: 46,
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const _Rotulo('NÍVEL'),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final d in Dificuldade.values) ...[
-                if (d != Dificuldade.values.first) const SizedBox(width: 8),
-                Expanded(
-                  child: _Opcao(
-                    key: Key('nivel_${d.name}'),
-                    texto: nomesNivel[d]!,
-                    marcada: dificuldade == d,
-                    aoTocar: () => aoMudarNivel(d),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 14),
-          const _Rotulo('AVIÕES BÔNUS NO SEU PAÍS'),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final b in const [10, 20, 30, 50])
-                _Opcao(
-                  key: Key('bonus_$b'),
-                  texto: '+$b',
-                  marcada: bonus == b,
-                  aoTocar: () => aoMudarBonus(b),
-                  largura: 72,
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 60,
-            child: FilledButton.icon(
-              key: const Key('novo_jogo'),
-              style: FilledButton.styleFrom(
-                backgroundColor: _verde,
-                disabledBackgroundColor: Colors.white24,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2,
-                ),
-              ),
-              onPressed: mundo == null ? null : () => aoJogar(mundo!),
-              icon: Icon(
-                mundo != null ? Icons.play_arrow_rounded : Icons.hourglass_top,
-                size: 34,
-              ),
-              label: Text(mundo != null ? 'NOVO JOGO' : 'CARREGANDO'),
-            ),
-          ),
+          if (passo == 0) ..._inicio(),
+          if (passo == 1) ..._passo1(),
+          if (passo == 2) ..._passo2(),
+          if (passo == 3) ..._passo3(),
         ],
       ),
     );
   }
+
+  /// Botão grande verde (NOVO JOGO, PRÓXIMO, JOGAR).
+  Widget _grande(
+    Key key,
+    String texto,
+    IconData icone,
+    VoidCallback? aoTocar,
+  ) => SizedBox(
+    height: 60,
+    child: FilledButton.icon(
+      key: key,
+      style: FilledButton.styleFrom(
+        backgroundColor: _verde,
+        disabledBackgroundColor: Colors.white24,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+        textStyle: const TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 2,
+        ),
+      ),
+      onPressed: aoTocar,
+      icon: Icon(icone, size: 34),
+      label: Text(texto),
+    ),
+  );
+
+  /// Cabeçalho dos passos: "Voltar" e "1/3".
+  Widget _topo(int n) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      children: [
+        TextButton.icon(
+          key: const Key('voltar'),
+          style: TextButton.styleFrom(foregroundColor: Colors.white70),
+          onPressed: () => aoMudarPasso(n - 1),
+          icon: const Icon(Icons.arrow_back, size: 20),
+          label: const Text('Voltar'),
+        ),
+        const Spacer(),
+        Text(
+          '$n/3',
+          key: const Key('passo'),
+          style: const TextStyle(
+            color: Colors.white70,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  List<Widget> _inicio() => [
+    if (salvo != null)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: _BotaoRetomar(
+          resumo: JogoSalvo.resumo(salvo!),
+          aoTocar: mundo == null ? null : () => aoRetomar(mundo!),
+        ),
+      ),
+    _grande(
+      const Key('novo_jogo'),
+      mundo != null ? 'NOVO JOGO' : 'CARREGANDO',
+      mundo != null ? Icons.play_arrow_rounded : Icons.hourglass_top,
+      mundo == null ? null : () => aoMudarPasso(1),
+    ),
+  ];
+
+  List<Widget> _passo1() => [
+    _topo(1),
+    const _Rotulo('JOGADORES'),
+    const SizedBox(height: 8),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final n in const [2, 3, 4, 6, 9, 12, 15])
+          _Opcao(
+            key: Key('jogadores_$n'),
+            texto: '$n',
+            marcada: jogadores == n,
+            aoTocar: () => aoMudarJogadores(n),
+            largura: 40,
+          ),
+      ],
+    ),
+    const SizedBox(height: 16),
+    const _Rotulo('NÍVEL'),
+    const SizedBox(height: 8),
+    Row(
+      children: [
+        for (final d in Dificuldade.values) ...[
+          if (d != Dificuldade.values.first) const SizedBox(width: 8),
+          Expanded(
+            child: _Opcao(
+              key: Key('nivel_${d.name}'),
+              texto: nomesNivel[d]!,
+              marcada: dificuldade == d,
+              aoTocar: () => aoMudarNivel(d),
+            ),
+          ),
+        ],
+      ],
+    ),
+    const SizedBox(height: 18),
+    _grande(
+      const Key('proximo'),
+      'PRÓXIMO',
+      Icons.arrow_forward_rounded,
+      () => aoMudarPasso(2),
+    ),
+  ];
+
+  List<Widget> _passo2() => [
+    _topo(2),
+    const _Rotulo('SUA COR E ÍCONE'),
+    const SizedBox(height: 10),
+    Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (var i = 0; i < Cores.faccoes.length; i++)
+          GestureDetector(
+            key: Key('cor_$i'),
+            onTap: () => aoMudarCor(i),
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: cor == i ? _laranja : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+              child: EmblemaIcone(i, tamanho: 38, bruto: true),
+            ),
+          ),
+      ],
+    ),
+    const SizedBox(height: 16),
+    const _Rotulo('AVIÕES BÔNUS NO SEU PAÍS'),
+    const SizedBox(height: 8),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final b in const [10, 20, 30, 50])
+          _Opcao(
+            key: Key('bonus_$b'),
+            texto: '+$b',
+            marcada: bonus == b,
+            aoTocar: () => aoMudarBonus(b),
+            largura: 72,
+          ),
+      ],
+    ),
+    const SizedBox(height: 18),
+    _grande(
+      const Key('proximo'),
+      'PRÓXIMO',
+      Icons.arrow_forward_rounded,
+      () => aoMudarPasso(3),
+    ),
+  ];
+
+  static const _producoes = [
+    (0.25, '0,25x'),
+    (0.5, '0,5x'),
+    (1.0, '1x'),
+    (1.5, '1,5x'),
+    (2.5, '2,5x'),
+  ];
+
+  List<Widget> _passo3() => [
+    _topo(3),
+    const _Rotulo('VELOCIDADE DOS AVIÕES NOVOS'),
+    const SizedBox(height: 4),
+    const Text(
+      'Quão rápido cada território produz aviões (1x = 1 por segundo).',
+      style: TextStyle(color: Colors.white60, fontSize: 12),
+    ),
+    const SizedBox(height: 10),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final (v, nome) in _producoes)
+          _Opcao(
+            key: Key('producao_$v'),
+            texto: nome,
+            marcada: producao == v,
+            aoTocar: () => aoMudarProducao(v),
+            largura: 56,
+          ),
+      ],
+    ),
+    const SizedBox(height: 18),
+    _grande(
+      const Key('jogar'),
+      'JOGAR',
+      Icons.play_arrow_rounded,
+      mundo == null ? null : () => aoJogar(mundo!),
+    ),
+  ];
 }
 
 class _Rotulo extends StatelessWidget {

@@ -126,6 +126,20 @@ final List<Path> _emblemas = [
     ..lineTo(-0.4, 0.1)
     ..lineTo(-0.95, 0.1)
     ..close(),
+  // pentágono
+  _poligono(5, 1),
+  // octógono
+  _poligono(8, 1),
+  // gota
+  Path()
+    ..moveTo(0, -1)
+    ..cubicTo(0.3, -0.5, 0.85, -0.1, 0.85, 0.4)
+    ..cubicTo(0.85, 0.85, 0.45, 1, 0, 1)
+    ..cubicTo(-0.45, 1, -0.85, 0.85, -0.85, 0.4)
+    ..cubicTo(-0.85, -0.1, -0.3, -0.5, 0, -1)
+    ..close(),
+  // quadrado
+  Path()..addRect(const Rect.fromLTRB(-0.8, -0.8, 0.8, 0.8)),
 ];
 
 Path _poligono(int lados, double raio) {

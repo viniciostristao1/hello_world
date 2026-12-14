@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.11.0 — 2026-12-14
+- **NOVO JOGO em passos** (como no Mateflow), duas escolhas por vez: 1) jogadores e nível; 2) **cor e ícone do seu território** (15 opções) e aviões bônus; 3) **velocidade dos aviões novos** (0,25x, 0,5x, 1x, 1,5x, 2,5x) e JOGAR.
+- **Até 15 jogadores.**
+- **Alianças que mudam:** quem é eliminado sai da aliança e libera a vaga (uma aliança com dois pode aceitar ou convidar um terceiro). As IAs raramente saem de uma aliança e depois podem se aliar a outro. O painel mostra os eliminados só embaixo.
+
 ## v0.10.0 — 2026-12-14
 - **Território circulado:** em vez da bolinha, o país inteiro (todas as ilhas) ganha contorno branco quando você o marca, e o país de destino ganha contorno vermelho (ataque) ou verde (reforço) enquanto você arrasta e pisca por um instante depois que os aviões saem, no arrasto e no toque.
 - **Contagem animada:** quando os aviões chegam, o número do país desce (ou sobe) de um em um: 10, 9, 8, 7… Se o país muda de dono, conta até zero antes de mostrar o saldo.
