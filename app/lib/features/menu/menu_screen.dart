@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../game/campanha.dart';
 import '../../game/partida.dart';
@@ -6,6 +7,7 @@ import '../../models/mundo.dart';
 import '../../services/jogo_salvo.dart';
 import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
+import '../../services/som.dart';
 import '../../theme/cores.dart';
 import '../../util/versao.dart';
 import '../jogo/jogadores_panel.dart' show EmblemaIcone;
@@ -592,6 +594,7 @@ class _Painel extends StatelessWidget {
         ),
       ],
     ),
+    const _BotaoSom(),
   ];
 
   List<Widget> _passo1() => [
@@ -939,6 +942,44 @@ class _BotaoRetomar extends StatelessWidget {
           ],
         ),
       ),
+    ),
+  );
+}
+
+/// Liga e desliga os sons e a vibração do jogo (fica guardado no aparelho).
+class _BotaoSom extends StatefulWidget {
+  const _BotaoSom();
+
+  @override
+  State<_BotaoSom> createState() => _BotaoSomState();
+}
+
+class _BotaoSomState extends State<_BotaoSom> {
+  @override
+  void initState() {
+    super.initState();
+    // o valor guardado chega um instante depois de abrir o menu
+    SharedPreferences.getInstance()
+        .then((sp) {
+          final v = sp.getBool(Som.chave);
+          if (v != null && v != Som.ligado && mounted) {
+            setState(() => Som.ligado = v);
+          }
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    key: const Key('som'),
+    style: TextButton.styleFrom(foregroundColor: Colors.white70),
+    onPressed: () async {
+      await Som.definir(!Som.ligado);
+      if (mounted) setState(() {});
+    },
+    icon: Icon(Som.ligado ? Icons.volume_up : Icons.volume_off, size: 18),
+    label: Text(
+      Som.ligado ? 'Som e vibração: ligados' : 'Som e vibração: desligados',
     ),
   );
 }

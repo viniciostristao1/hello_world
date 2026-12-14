@@ -5,6 +5,7 @@ import 'package:conquista_mundo/features/menu/menu_screen.dart';
 import 'package:conquista_mundo/game/campanha.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/services/progresso_campanha.dart';
+import 'package:conquista_mundo/services/som.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -210,5 +211,100 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
       },
     );
+  });
+
+  group('missão só dentro da região', () {
+    test('as IAs nascem dentro da região e nunca saem dela', () {
+      for (var m = 0; m < kMissoes.length; m++) {
+        final p = Partida.nova(mundo, configDaMissao(m));
+        final alvos = p.alvos.toSet();
+        p.iniciar(p.alvos.first);
+        for (var f = 1; f < p.faccoes; f++) {
+          expect(
+            [
+              for (final i in alvos)
+                if (p.estado[i].dono == f) i,
+            ],
+            isNotEmpty,
+            reason: 'missão $m: a IA $f nasce na região',
+          );
+        }
+        for (var t = 0; t < 600; t++) {
+          p.avancar(0.5);
+        }
+        for (final i in mundo.jogaveis) {
+          if (alvos.contains(i)) continue;
+          expect(
+            p.estado[i].dono,
+            kNeutro,
+            reason: 'missão $m: ${mundo.territorios[i].id} fora da região',
+          );
+        }
+      }
+    });
+  });
+
+  group('sons e vibração', () {
+    setUp(() {
+      Som.ligado = true;
+      Som.historico.clear();
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('as ondas são WAV válidos e diferentes', () {
+      for (final e in Efeito.values) {
+        final w = Som.onda(e);
+        expect(String.fromCharCodes(w.sublist(0, 4)), 'RIFF');
+        expect(String.fromCharCodes(w.sublist(8, 12)), 'WAVE');
+        expect(w.length, greaterThan(2000));
+      }
+      expect(Som.onda(Efeito.vitoria), isNot(Som.onda(Efeito.derrota)));
+    });
+
+    test('desligado não toca nada', () async {
+      await Som.definir(false);
+      Som.historico.clear();
+      Som.tocar(Efeito.alerta);
+      expect(Som.historico, isEmpty);
+      await Som.definir(true);
+      Som.tocar(Efeito.alerta);
+      expect(Som.historico, contains(Efeito.alerta));
+    });
+
+    testWidgets('o jogo pede som ao conquistar, ao perder e ao fim', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 800);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JogoScreen(mundo: mundo, config: const Config(semente: 3)),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+      s.partida.iniciar(bra);
+      s.partida.iaAtiva = false;
+      s.partida.diplomaciaAtiva = false;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      Som.historico.clear();
+      s.partida.estado[idx(mundo, 'ARG')].dono = kJogador;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Som.historico, contains(Efeito.conquista));
+      s.partida.estado[idx(mundo, 'ARG')].dono = 1;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Som.historico, contains(Efeito.perda));
+      for (final i in mundo.jogaveis) {
+        s.partida.estado[i].dono = 1;
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(Som.historico, contains(Efeito.derrota));
+      await tester.pump(const Duration(milliseconds: 500));
+    });
   });
 }

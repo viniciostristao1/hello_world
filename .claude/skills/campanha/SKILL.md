@@ -12,6 +12,7 @@ description: Conduz mudanças na campanha do Hello World (v0.16.0): as 7 missõe
 - Tempo esgotado ou sem território = derrota. Estrelas (`estrelasDaVitoria`): 1 ao vencer, 2 em até 2/3 do tempo, 3 em até 1/3.
 - O jogador escolhe o país inicial, mas **só dentro da região da missão** (o toque fora dela é ignorado). Os países da missão que não são dele ficam com contorno amarelo suave.
 - A missão seguinte só abre depois de vencer a anterior (`ProgressoCampanha.aberta`); estrelas em `shared_preferences` (`campanha_v1`).
+- **Só na região (v0.17.0):** as IAs nascem dentro dos alvos e só escolhem alvos neles (`Partida._palco`); fora da região tudo fica neutro.
 - Semente fixa por missão (`7000 + i`). Missão não entra na tabela de Recordes.
 
 ## 2. Onde mexer

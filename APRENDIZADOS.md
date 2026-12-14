@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.17.0 (sons e vibração; missão só na região)
+- **Causa:** o dono pediu os sons aprovados e que as missões não tenham adversários fora da região.
+- **Mudou:** `services/som.dart` (`Som`, `Efeito`, WAV gerado em código, `audioplayers` + `HapticFeedback`), `_sons()` na tela do jogo, botão `som` no menu; `Partida._palco` (as IAs nascem e escolhem alvo só nos `alvos` da missão).
+- **Lição:** serviço de áudio só liga no `main` (`Som.ativo`); nos testes só registra em `Som.historico`, senão o plugin quebra o teste. Vibração é `HapticFeedback`: depende do toque com vibração ligado no aparelho. Nada disso foi ouvido em aparelho real.
+
 ## 2026-12-14 — v0.16.0 (campanha por regiões)
 - **Causa:** o dono aprovou a lista de 7 missões: ele escolhe o país inicial e só ele conta na vitória, então no fim declara guerra a um aliado.
 - **Mudou:** `campanha.dart` (`kMissoes`, `configDaMissao`, `estrelasDaVitoria`), `Config.missao`, `Partida.alvos/missaoCompleta/missaoPedeGuerra`, `ProgressoCampanha`, `_MissaoAvisos`, `_Pulsar`, botão CAMPANHA; skill `campanha`.
@@ -51,51 +56,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Mudou:** `Cores.cor/emblema/nome/forma` consultam uma permutação (`escolher`); `Config.producao` e `Config.cor` no jogo salvo; menu com `_passo`; `_recontar` poda mortos das alianças; `_diplomaciaIA` sai da aliança com 4%; 4 formas de emblema novas.
 - **Tropeço:** a saída aleatória de aliança mudou a sequência de sorteios e revelou um convite de IA que ficava válido depois de a aliança dela ganhar um inimigo do jogador: o convite agora cai nesse caso. Também reformatei testes com `dart format test` de novo (inflou o diff); desfeito com `git checkout` e reaplicado só o que mudou.
 - **Dívida:** sem prévia em aparelho dos passos do menu; IA com 15 jogadores em 37 territórios não foi medida em partida longa.
-
-## 2026-12-14 — v0.10.0 (contorno do território, contagem animada, aviões 1/2, eliminados na linha)
-- **Causa:** pedidos do dono: circular o país (não bolinha) na seleção, no alvo do arrasto e no alvo do toque; números descendo um a um; dúvida se 30 vs 20 somava 50; aviões na metade; eliminados da aliança na linha dela.
-- **Mudou:** `Efeitos` (mapa_painter.dart) guarda só de tela a contagem exibida (segue o valor real a `max(10, 3·dif)` passos/s; dono muda → conta até 0) e os contornos que piscam 1,2 s; `_contorno` desenha preenchimento, brilho e traço no `caminho` do território. `kVelocidadeAviao` 32,5 → 16,25. `_Grupo.eliminados` mostra mortos da aliança na linha.
-- **Conferido:** `_chegada` já fazia `resto = defesa − ataque` e `−resto` para o conquistador; não soma. A impressão de 50 vem de reforço a país seu/aliado (soma de propósito) ou de dois esquadrões na mesma chegada.
-- **Tropeço:** `dart format lib test` reformatou testes alheios e inflou o diff; revertido com `git checkout` e só o que mudou reaplicado.
-- **Dívida:** sem conferência em aparelho; IA com aviões mais lentos não foi remedida em duelo (testes de campeonato passam).
-
-## 2026-12-14 — v0.9.0 (fim do jogo: derrota sem território, vitória do jogador e aliados com o mapa todo)
-- **Causa:** o dono pediu que o jogo termine quando ele é derrotado (seus territórios) ou quando ele ou os aliados conquistam todos os territórios.
-- **Mudou:** `_recontar` ficou com duas regras, vitória (todos os `jogaveis` de dono não neutro e aliado do jogador) e derrota (`contagem[kJogador] == 0`); antes era "eliminar todos os rivais" e "sem território nem avião". O texto da tela final ganhou três versões. Dicas do painel e a skill de diplomacia deixaram de dizer que é preciso trair aliados para vencer.
-- **Validação:** 105 testes (5 de fim do jogo no motor, 2 de textos na tela, o de apagar o salvo ao acabar mudou de "IAs eliminadas" para "mapa todo do jogador").
-- **Tropeço:** o teste de dois fins na mesma tela reaproveitou o estado (mesmo tipo de widget na árvore): descartar com `pumpWidget(SizedBox())` entre os dois.
-- **Dívida:** vitória exige os neutros; não medi a duração de uma partida inteira contra as IAs (neutros de até 99 aviões, até 12 jogadores).
-
-## 2026-12-14 — v0.8.0 (normal mais leve, painel de jogadores novo, reforços de aliados)
-- **Causa:** depois de jogar a v0.7.0 o dono disse que o normal estava tão difícil quanto o difícil ("o médio poderia ser o difícil de tão difícil"), pediu o jogo pausado ao clicar em Jogadores e redesenhou o painel: aliados lado a lado em colunas, botão Reforços ao lado de "Aliado", botão Guerra ao lado de "Neutro" ou "Inimigo", sem a tela que abria ao tocar no jogador.
-- **Calibração do normal:** medi quatro candidatos (crescimento sozinho aos 120 s e duelos): 19, 15,8, 12,9 e 10,3 territórios (o antigo era 26 e o fácil 7). Fiquei com 5 s, hesitação 20%, produção 80%, ruído 6 (14 aos 120 s). O difícil não mudou e segue vencendo (15 a 1).
-- **Feito:** `Partida.pedirReforcos` (+ `destinoDeReforco`, `esperaReforcoDe`, `Dificuldade.reforcoAliado`); `JogadoresPanel` reescrito (grupos, colunas, botões por linha); `abrirJogadores` agora pausa de verdade (`_pausado`), e o `_painelAberto` saiu.
-- **Dúvidas que resolvi e registrei para o dono:** (1) sem o diálogo antigo não haveria como propor aliança, então **Aliar-se** virou botão da linha; (2) sem Guerra no aliado não dá para vencer (é preciso eliminar todos), então os aliados também têm **Guerra**, que rompe a aliança; (3) li "inimigo é quando já houver aliança com outros jogadores" como: jogador que está numa aliança de outros; (4) o jogo fica pausado depois de fechar o painel.
-- **Validação:** 100 testes (8 novos de painel e reforços, 5 de motor de reforço, normal ajustado nos de nível), capturas do painel.
-- **Tropeços:** (1) `dart format lib test` reformatou todos os testes e inflou o diff (1.100 linhas num arquivo): formatar só o que mudei; (2) o `replace` por script falhou de novo depois do `dart format` (recuo) e abortou sem escrever: o `assert` pegou, como previsto; (3) criei sem querer um teste "(sobra do teste anterior)" ao dividir um bloco por script e removi; (4) o teste do aliado do normal assumia produção 1,0.
-
-## 2026-12-14 — v0.7.0 (níveis de verdade, país seu como destino, pausa ao voltar, Bolívia, começar com confirmação)
-- **Causa:** pedidos do dono: botão JOGAR → NOVO JOGO; pausar automático ao voltar (retomar); mandar aviões para país seu (remanejar); skill para os níveis e IA de verdade ("o fácil está no mínimo médio"); países do tamanho da Bolívia para cima. No meio do trabalho, bug dele: o jogo começou sozinho enquanto ele mexia em velocidade, aliados e continentes.
-- **Bug do jogo que começa sozinho:** antes de começar, `_toque` chamava `partida.iniciar` com a tolerância de 22 px do toque; a barra de continentes se fecha ao escolher e os toques seguintes, onde estavam os botões, caíam no mapa. Conserto: o toque só marca (`_candidato`), o botão Começar inicia; teste que reproduz o cenário. Lacuna de conferência: os testes sempre começavam a partida com um toque e nunca com toques soltos antes de começar.
-- **IA por nível, medida:** `Dificuldade` ganhou `producao`, `margem`, `ruido`, `passividade`, `multiOrigem`, `defende`. Duelos IA × IA (`nivelPorFaccao`, 24 sementes, 420 s): o primeiro difícil (com previsão de produção, evacuação e consolidação) **perdia do normal** (2 a 14). Desligando um recurso por vez: sem defesa perdia, sem previsão ganhava 14–2, sem consolidação 13–3. Ficou só a defesa (`_defender`: reforça a tempo; não usa território ameaçado como origem; retalia): 23 a 1. O fácil: 5,5 s → 9 s, hesitação 30% → 40%, produção 70% → 60% (sozinho 7 territórios aos 2 min contra 26 do normal).
-- **Causa-raiz do difícil fraco:** todo ataque manda todos os aviões e deixa o território vazio; o normal ("o mais barato") pega a capital vazia do rival. Evacuar não ajuda (defender mata atacantes; fugir só os poupa).
-- **Feito também:** destino de arrasto/toque pode ser país seu (`GestoSeta.alvo` com origens acumuladas só quando o dedo segue adiante); retomar abre pausado e `AppLifecycleState` pausa; `PAIS_REFERENCIA = 'BOL'` (100 territórios, 37 jogáveis) e regra de ilha solta pequena (Kerguelen); menu valida o salvo contra o mapa; skill `niveis-ia`; `IMPOSSIVEL.md`.
-- **Tropeços:** (1) meu script de ajuste do fácil trocou o enum dos **três** níveis (regex sem delimitar o bloco) e os testes pegaram; (2) `dart format` mudou o recuo e meu `replace` não casou numa edição, o arquivo ficou com referência a método removido; (3) `printf` esqueceu a chave final de um teste; (4) `ed()` só confere se o arquivo mudou, não se cada `replace` casou.
-- **Validação:** 92 testes (13 novos de níveis, 4 de remanejar, 3 de pausa, 2 de começar com confirmação, mapa); duelos acima; capturas.
-- **Dívida:** dificuldade contra humano não medida (só IA × IA); a IA normal continua atacando a capital vazia do jogador, o que o jogador sente.
-
-## 2026-12-13 — v0.6.0 (diplomacia por nível, convite de dupla, aviões bônus, skill; push liberado)
-- **Causa:** o dono pediu: o convite de aliança pode vir de uma dupla (um dos dois convida um terceiro); níveis: fácil convida antes que difícil, e no difícil "geralmente 80%" a IA só aceita se o jogador tiver mais aviões; uma skill bem detalhada sobre alianças; escolher aviões bônus no início (10, 20, 30, 50); e "pode pushar tudo quando pronto".
-- **Feito:** `Dificuldade` virou enum com `pedidoDesde`, `diploMin/Max`, `chancePedido`, `exigeAvioes`; `propor` usa `forcaGrupo` e sorteia a exigência só quando o proponente é mais fraco; `aguarde` + `esperaPara` (20 s); `_diplomaciaIA` convida em nome da aliança e não convida se alguém da dupla está em guerra com o jogador; cartão do convite diz quem convida; `Config.bonusAvioes` + linha no menu; skill `diplomacia-aliancas`.
-- **Interpretação do "80%":** P(recusa | proponente mais fraco) = `exigeAvioes`; aceita sempre se mais forte. O dono só fixou o difícil; fácil 40% e normal 60% são minhas e estão marcadas para confirmação.
-- **Validação:** 79 testes, 12 novos (níveis em ordem, convite mais cedo no fácil em 6 sementes, taxas de recusa 40/60/80% em 600 propostas, espera de 20 s, força da aliança, dupla convida, ninguém convida com guerra na dupla, bônus 0 a 50, bônus no salvo, textos na tela e no painel, menu).
-- **Tropeços:** teste de aliança por força com empate (`<=` recusa); cartão do convite estourou a linha com o texto novo (agora `Flexible`); `toJson` não gravou o bônus porque o `dart format` havia mudado o recuo e meu `replace` não casou (o teste do salvo pegou); `dart format` espalhou formatação por arquivos sem mudança.
-- **Dívida:** o painel e o cartão só foram vistos em captura headless.
-
-## 2026-12-13 — v0.5.0 (botão Continentes; commit local, sem push)
-- **Causa:** o dono pediu um botão "continentes" no topo que mostra embaixo 6 botõezinhos com o mapa de cada continente num quadrado; ao tocar, zoom automático no continente.
-- **Feito:** `Continente` (enum), `Mundo.vistas` (de `cv` no JSON), `gerar_mapa.py` com `VISTAS` (caixas lon/lat amostradas na projeção), `ContinentesBar` com miniaturas (`CustomPaint` recortando o mapa na janela), botão no HUD, `irParaContinente` com animação de câmera no ticker.
-- **Decisão guiada por medida:** com a barra aberta o zoom enquadrava só 224 px de 400 e a África ficava a 1,2×; a barra passou a se fechar ao escolher, e o zoom chegou a ~1,8×.
-- **Validação:** 67 testes (3 novos: janelas dos continentes com 30+ países conhecidos, barra e zoom animado na tela, arrasto cancela o zoom) e capturas da barra e da África.
-- **Tropeço:** limite de teste 1,8× contra 1,79× real (limite relaxado para 1,7×; o número que importa é "bem maior que o mapa inteiro").
-- **Dívida:** miniaturas só vistas em captura; conferir no aparelho o tamanho dos botões (62 px) e se 6 cabem na largura de telas pequenas (a barra tem ~540 px).

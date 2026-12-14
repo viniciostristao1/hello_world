@@ -468,6 +468,10 @@ class Partida {
     return [for (final id in m.paises) ?mundo.indiceDe(id)];
   }();
 
+  /// Onde o jogo acontece para as IAs: na missão, só a região dela (nada de adversário pelo mundo);
+  /// no jogo livre, o mundo todo.
+  Iterable<int> get _palco => missao == null ? mundo.jogaveis : alvos;
+
   /// Quantos alvos da missão são do jogador.
   int get alvosMeus => alvos.where((i) => estado[i].dono == kJogador).length;
 
@@ -517,7 +521,7 @@ class Partida {
     estado[inicioJogador].tropas += config.bonusAvioes;
     for (var f = 1; f < faccoes; f++) {
       final candidatos = <(double, int)>[];
-      for (final i in mundo.jogaveis) {
+      for (final i in _palco) {
         if (escolhidos.contains(i)) continue;
         final d = escolhidos
             .map(
@@ -1096,7 +1100,7 @@ class Partida {
     final base = mundo.territorios[meus.first].ancora;
     int? alvo;
     var melhor = double.infinity;
-    for (final j in mundo.jogaveis) {
+    for (final j in _palco) {
       final dono = estado[j].dono;
       if (aliados(f, dono)) continue;
       final dist = (mundo.territorios[j].ancora - base).distance;

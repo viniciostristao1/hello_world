@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.17.0 — 2026-12-14
+- **Sons e vibração:** som curto e vibração ao conquistar um país, perder um país, ao vir ataque contra você (no máximo um alerta a cada 3 s) e ao vencer ou perder. Interruptor **Som e vibração** na tela inicial do menu.
+- **Campanha só dentro da região:** as IAs nascem dentro da região da missão e só atacam países dela. Nada de adversário pelo mundo.
+
 ## v0.16.0 — 2026-12-14
 - **Campanha:** botão **CAMPANHA** no início, com 7 missões: América do Sul, América do Norte, Europa, África, Ásia, Duas Américas e O mundo em 15 minutos (Realista). Você escolhe o país inicial, dentro da região, e precisa ter **sozinho** todos os países da missão antes do tempo acabar.
 - **Estrelas:** 1 ao vencer, 2 em menos de 2/3 do tempo, 3 em menos de 1/3. A missão seguinte abre ao vencer a anterior; as estrelas ficam salvas no aparelho.

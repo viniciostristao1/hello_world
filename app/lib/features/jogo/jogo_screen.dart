@@ -13,6 +13,7 @@ import '../../game/pontuacao.dart';
 import '../../services/jogo_salvo.dart';
 import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
+import '../../services/som.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
 import 'continentes_bar.dart';
@@ -180,6 +181,7 @@ class JogoScreenState extends State<JogoScreen>
     _ultimo = t;
     if (!_pausado) {
       partida.avancar(dt * velocidade);
+      _sons();
       if (partida.pedido != null && mounted) {
         // convite de aliança: o jogo para até o jogador responder
         _pausado = true;
@@ -210,6 +212,11 @@ class JogoScreenState extends State<JogoScreen>
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
       JogoSalvo.apagar();
+      Som.tocar(
+        partida.resultado == Resultado.vitoria
+            ? Efeito.vitoria
+            : Efeito.derrota,
+      );
       _pontos = calcularPontos(partida);
       if (partida.missao != null) {
         _estrelas = partida.resultado == Resultado.vitoria
@@ -223,6 +230,28 @@ class JogoScreenState extends State<JogoScreen>
       }
       setState(() {});
     }
+  }
+
+  int _contagemAnterior = 0;
+  int _ataquesAnteriores = 0;
+  double _ultimoAlerta = -10;
+
+  /// Sons e vibração: país conquistado, país perdido, ataque novo a caminho (no máximo um alerta a
+  /// cada 3 s de jogo) e o fim da partida.
+  void _sons() {
+    if (!partida.iniciada) return;
+    final agora = partida.contagem[kJogador];
+    if (_contagemAnterior != 0 || partida.tempo > 0) {
+      if (agora > _contagemAnterior) Som.tocar(Efeito.conquista);
+      if (agora < _contagemAnterior && agora > 0) Som.tocar(Efeito.perda);
+    }
+    _contagemAnterior = agora;
+    final ataques = partida.ataquesA(kJogador).length;
+    if (ataques > _ataquesAnteriores && partida.tempo - _ultimoAlerta >= 3) {
+      _ultimoAlerta = partida.tempo;
+      Som.tocar(Efeito.alerta);
+    }
+    _ataquesAnteriores = ataques;
   }
 
   /// Tolerância do toque: o dedo acerta o país pequeno se estiver a até 22 px da âncora.
