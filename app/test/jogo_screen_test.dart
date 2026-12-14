@@ -560,7 +560,12 @@ void main() {
       final alvo = s.partida.mundo.jogaveis.firstWhere(
         (i) => s.partida.estado[i].dono == kNeutro,
       );
-      await tester.longPressAt(s.telaDe(bra));
+      // um toque parado de 0,6 s ainda não abre a escolha (poderia ser o começo de um arrasto)
+      final dedo = await tester.startGesture(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(const Key('fracao_50')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+      await dedo.up();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const Key('fracao_50')), findsOneWidget);
@@ -588,7 +593,8 @@ void main() {
       s.partida.enviar([ia], bra, 1);
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const Key('alerta_ataque')), findsOneWidget);
-      expect(find.textContaining('Sob ataque'), findsOneWidget);
+      expect(find.textContaining('Sob ataque'), findsNothing);
+      expect(find.textContaining('aviões'), findsNothing);
       s.partida.esquadroes.clear();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const Key('alerta_ataque')), findsNothing);

@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.15.1 (alerta discreto, segurar 0,9 s, neblina sem "?")
+- **Causa:** o dono achou a faixa do alerta grande demais, o segurar curto se confundia com arrasto e não quis "?" na neblina.
+- **Mudou:** `_AlertaAtaque` (só segundos, tamanho 10, canto de baixo), `RawGestureDetector` com `LongPressGestureRecognizer(duration: kTempoSegurar)`, painter e painel sem valor sob neblina.
+- **Lição:** `GestureDetector` não deixa mudar a duração do long press; `RawGestureDetector` deixa. No teste, `startGesture` + pausas, não `longPressAt` (que usa 0,5 s).
+
 ## 2026-12-14 — v0.15.0 (envio parcial, alerta, resumo, neblina, produção no topo)
 - **Causa:** o dono escolheu 6 das 10 ideias: resumo do fim, enviar metade (segurando), alerta de ataque, neblina de guerra (no menu) e a produção no topo; campanha e sons ficaram para a v0.16.0.
 - **Mudou:** `Partida` (`enviar(fracao:)`, `ataquesA`, `historico`, `producaoVivo`, `numeroVisivel`, `Config.neblina`); `_segurar` (showMenu), `_AlertaAtaque`, botão `producao`, `GraficoHistorico`; menu passo 3.

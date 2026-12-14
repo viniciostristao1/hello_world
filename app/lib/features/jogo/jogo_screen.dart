@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -18,6 +19,10 @@ import 'mapa_painter.dart';
 
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
 const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
+
+/// Quanto tempo o dedo fica parado num país seu para abrir a escolha 100% / 50%. Mais longo que o
+/// padrão do Flutter (0,5 s) para não confundir com o início de um arrasto para atacar.
+const Duration kTempoSegurar = Duration(milliseconds: 900);
 
 /// Velocidades dos aviões novos (produção) escolhíveis no jogo.
 const List<double> kProducoes = [0.25, 0.5, 1, 1.5, 2.5];
@@ -278,7 +283,7 @@ class JogoScreenState extends State<JogoScreen>
   /// Segurar o dedo num país seu abre a escolha simples "100%" ou "50%" dos aviões; depois é tocar
   /// no destino. O arrasto continua mandando tudo, rápido.
   Future<void> _segurar(Offset pos) async {
-    if (!partida.iniciada || partida.acabou) return;
+    if (!partida.iniciada || partida.acabou || _gesto != null || _zoom) return;
     final i = _ondeToca(pos);
     if (i == null || partida.estado[i].dono != kJogador) return;
     final tela = MediaQuery.of(context).size;
@@ -467,24 +472,39 @@ class JogoScreenState extends State<JogoScreen>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) => _toque(d.localPosition),
-                    onLongPressStart: (d) => _segurar(d.localPosition),
                     onScaleStart: _inicio,
                     onScaleUpdate: _atualiza,
                     onScaleEnd: _fim,
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: MapaPainter(
-                          partida: partida,
-                          camera: camera,
-                          gesto: () => _gesto,
-                          selecao: () => {..._selecao, ?_candidato},
-                          efeitos: _efeitos,
-                          convidante: () => partida.pedido?.de,
-                          ameacados: () => {
-                            for (final a in partida.ataquesA(kJogador))
-                              a.destino,
-                          },
-                          repaint: _quadro,
+                    child: RawGestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      gestures: {
+                        LongPressGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              LongPressGestureRecognizer
+                            >(
+                              () => LongPressGestureRecognizer(
+                                duration: kTempoSegurar,
+                              ),
+                              (r) =>
+                                  r.onLongPressStart = (d) =>
+                                      _segurar(d.localPosition),
+                            ),
+                      },
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: MapaPainter(
+                            partida: partida,
+                            camera: camera,
+                            gesto: () => _gesto,
+                            selecao: () => {..._selecao, ?_candidato},
+                            efeitos: _efeitos,
+                            convidante: () => partida.pedido?.de,
+                            ameacados: () => {
+                              for (final a in partida.ataquesA(kJogador))
+                                a.destino,
+                            },
+                            repaint: _quadro,
+                          ),
                         ),
                       ),
                     ),
@@ -667,8 +687,8 @@ class JogoScreenState extends State<JogoScreen>
                 ),
               ),
               Positioned(
-                top: 72,
-                left: 12,
+                right: 10,
+                bottom: 4 + (barraContinentes ? ContinentesBar.altura : 0),
                 child: _AlertaAtaque(partida: partida, repaint: _quadro),
               ),
               // o convite fica no canto de baixo, pequeno: o mapa (com os territórios de quem convida
@@ -1253,7 +1273,8 @@ class _MelhoriasDialogState extends State<_MelhoriasDialog> {
   }
 }
 
-/// Faixa vermelha "Sob ataque" com os países seus que têm aviões inimigos a caminho.
+/// Segundos até chegar o ataque a cada país seu atacado: números bem pequenos na parte de baixo
+/// do mapa (o país atacado pisca em vermelho no mapa). Não pega toque nem cobre o mapa.
 class _AlertaAtaque extends StatelessWidget {
   const _AlertaAtaque({required this.partida, required this.repaint});
 
@@ -1268,37 +1289,20 @@ class _AlertaAtaque extends StatelessWidget {
         if (!partida.iniciada || partida.acabou) return const SizedBox.shrink();
         final lista = partida.ataquesA(kJogador);
         if (lista.isEmpty) return const SizedBox.shrink();
-        return Container(
+        return Wrap(
           key: const Key('alerta_ataque'),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xE6B71C1C),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Sob ataque!',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
+          spacing: 6,
+          children: [
+            for (final a in lista.take(12))
+              Text(
+                '${a.restante.ceil()}',
+                style: const TextStyle(
+                  color: Color(0xFFFF8A80),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
-              for (final a in lista.take(3))
-                Text(
-                  '${partida.mundo.territorios[a.destino].nome}: ${a.quantidade} aviões, chegam em ${a.restante.ceil()} s',
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              if (lista.length > 3)
-                Text(
-                  '+${lista.length - 3} países',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-            ],
-          ),
+          ],
         );
       },
     ),

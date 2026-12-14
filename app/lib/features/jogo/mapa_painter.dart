@@ -130,7 +130,7 @@ class MapaPainter extends CustomPainter {
       _numeros.putIfAbsent(n * 100 + fonte.round(), () {
         return TextPainter(
           text: TextSpan(
-            text: n < 0 ? '?' : '$n',
+            text: '$n',
             style: TextStyle(
               color: Cores.texto,
               fontSize: fonte.roundToDouble(),
@@ -210,13 +210,13 @@ class MapaPainter extends CustomPainter {
           partida.aliados(kJogador, e.dono)) {
         _sinalAliado(canvas, pos, r);
       }
-      final tp = _numero(
-        partida.numeroVisivel(i)
-            ? efeitos.numero(partida, i, defesa: _defesaVista(i))
-            : -1,
-        (r * 1.3).clamp(8.0, 18.0),
-      );
-      tp.paint(canvas, pos + Offset(-tp.width / 2, r));
+      if (partida.numeroVisivel(i)) {
+        final tp = _numero(
+          efeitos.numero(partida, i, defesa: _defesaVista(i)),
+          (r * 1.3).clamp(8.0, 18.0),
+        );
+        tp.paint(canvas, pos + Offset(-tp.width / 2, r));
+      }
     }
   }
 

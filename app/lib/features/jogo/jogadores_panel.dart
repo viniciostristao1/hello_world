@@ -365,12 +365,11 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
             '${p.contagem[f]} territórios',
             style: const TextStyle(fontSize: 12.5, color: Colors.black87),
           ),
-          Text(
-            p.neblina && !p.aliados(kJogador, f)
-                ? '? aviões'
-                : '${p.forca(f).round()} aviões',
-            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
-          ),
+          if (!p.neblina || p.aliados(kJogador, f))
+            Text(
+              '${p.forca(f).round()} aviões',
+              style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+            ),
         ],
       ),
     ],

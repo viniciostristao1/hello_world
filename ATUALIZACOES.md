@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.15.1 — 2026-12-14
+- **Alerta de ataque mais discreto:** sem faixa. O país atacado só pisca em vermelho, e os segundos até chegar aparecem como números bem pequenos no canto de baixo do mapa.
+- **Enviar metade:** é preciso segurar o dedo 0,9 s (antes 0,5 s) para abrir 100% / 50%, para não confundir com o começo de um arrasto.
+- **Neblina de guerra:** o número some de vez (sem "?").
+
 ## v0.15.0 — 2026-12-14
 - **Enviar metade:** segure o dedo num país seu e escolha **100%** ou **50%** dos aviões; depois toque no destino. Arrastar continua mandando tudo, rápido.
 - **Alerta de ataque:** faixa vermelha "Sob ataque!" com o país, os aviões e os segundos até chegar; o contorno do país pisca em vermelho.
