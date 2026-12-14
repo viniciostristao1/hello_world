@@ -13,6 +13,11 @@ String textoDoAviso(Aviso a) => switch (a.tipo) {
   TipoAviso.alianca => '${nomeDe(a.a)} + ${nomeDe(a.b)}: aliança formada',
   TipoAviso.guerra => '${nomeDe(a.a)} → guerra contra ${nomeDe(a.b)}',
   TipoAviso.saiu => '${nomeDe(a.a)} saiu da aliança',
+  TipoAviso.tratado => '${nomeDe(a.a)} + ${nomeDe(a.b)}: tratado de paz',
+  TipoAviso.fimTratado =>
+    'Tratado de paz entre ${nomeDe(a.a)} e ${nomeDe(a.b)} terminou',
+  TipoAviso.quebrou => '${nomeDe(a.a)} → tratado rompido com ${nomeDe(a.b)}',
+  TipoAviso.traicao => '${nomeDe(a.a)} → traição contra ${nomeDe(a.b)}!',
 };
 
 /// Resposta a um pedido de aliança. [outro] é o nome (ou os nomes) de quem respondeu; as frases não
@@ -30,6 +35,28 @@ String textoDaResposta(
   RespostaAlianca.cheia => 'Uma aliança só pode ter $kMaxAlianca jogadores.',
   RespostaAlianca.jaAliados => 'Vocês já são aliados.',
   RespostaAlianca.eliminado => '$outro: já eliminado.',
+  RespostaAlianca.desconfiam =>
+    'Ninguém confia em você depois da traição. Espere um pouco.',
+};
+
+/// Resposta a um pedido de tratado de paz (modo realista).
+String textoDoTratado(
+  RespostaTratado r,
+  String outro, {
+  double espera = 0,
+}) => switch (r) {
+  RespostaTratado.aceitou =>
+    'Tratado de paz com $outro por ${(Partida.kDuracaoTratado / 60).round()} min. Atacar quebra o tratado.',
+  RespostaTratado.recusou =>
+    '$outro: paz recusada. Tente de novo em ${espera.ceil()} s.',
+  RespostaTratado.aguarde =>
+    '$outro: paz recusada há pouco. Tente de novo em ${espera.ceil()} s.',
+  RespostaTratado.jaTem => 'Já há um tratado de paz com $outro.',
+  RespostaTratado.jaAliados => 'Vocês já são aliados.',
+  RespostaTratado.eliminado => '$outro: já eliminado.',
+  RespostaTratado.desconfiam =>
+    'Ninguém confia em você depois da traição. Espere um pouco.',
+  RespostaTratado.modoClassico => 'Tratados só existem no modo realista.',
 };
 
 /// Bolinha na cor da facção com o emblema dela.
@@ -133,6 +160,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
   /// Aliado (da aliança do jogador), em guerra, inimigo (numa aliança de outros) ou neutro.
   String _estado(_Grupo g) {
     if (g.meu) return 'Aliado';
+    if (g.membros.every((m) => p.tratado(kJogador, m))) return 'Em paz';
     if (g.membros.any((m) => p.emGuerra(kJogador, m))) return 'Em guerra';
     return g.membros.length > 1 ? 'Inimigo' : 'Neutro';
   }
@@ -146,12 +174,21 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     );
   });
 
+  void _paz(_Grupo g) => setState(() {
+    final r = p.proporTratado(kJogador, g.representante);
+    _mensagem = textoDoTratado(
+      r,
+      _nomes(g.membros),
+      espera: p.esperaTratadoPara(g.representante),
+    );
+  });
+
   void _guerra(_Grupo g) => setState(() {
     for (final m in g.membros) {
       p.declararGuerra(kJogador, m);
     }
     _mensagem = g.meu
-        ? 'Aliança rompida. Guerra declarada a ${_nomes(g.membros)}.'
+        ? 'Aliança rompida. Guerra declarada a ${_nomes(g.membros)}.${p.realista ? ' Foi traição: ninguém confia em você por 4 min.' : ''}'
         : 'Guerra declarada a ${_nomes(g.membros)}.';
   });
 
@@ -222,6 +259,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 children: [
                   for (final g in grupos) _linha(g),
+                  if (p.realista) _legendaTipos(),
                   if (mortos.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -243,6 +281,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     final estado = _estado(g);
     final cor = switch (estado) {
       'Aliado' => Colors.green.shade700,
+      'Em paz' => Colors.blue.shade700,
       'Em guerra' || 'Inimigo' => Colors.red.shade700,
       _ => Colors.black54,
     };
@@ -294,6 +333,14 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                       onPressed: () => _aliar(g),
                       child: const Text('Aliar-se'),
                     ),
+                    if (p.realista &&
+                        !g.membros.every((m) => p.tratado(kJogador, m)))
+                      OutlinedButton(
+                        key: Key('paz_${g.representante}'),
+                        style: _estiloBotao(Colors.teal.shade700),
+                        onPressed: () => _paz(g),
+                        child: const Text('Paz'),
+                      ),
                     if (!emGuerraComTodos)
                       OutlinedButton(
                         key: Key('guerra_${g.representante}'),
@@ -317,6 +364,16 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     visualDensity: VisualDensity.compact,
     padding: const EdgeInsets.symmetric(horizontal: 10),
     minimumSize: const Size(0, 34),
+  );
+
+  /// Legenda dos tipos de território do modo realista.
+  Widget _legendaTipos() => Padding(
+    key: const Key('legenda_tipos'),
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+    child: Text(
+      'Tipos: ${[for (final t in TipoTerritorio.values) '${t.letra.isEmpty ? '·' : t.letra} ${t.nome} (produz ×${t.producao.toString().replaceAll('.', ',')}, defende ×${t.defesa.toString().replaceAll('.', ',')})'].join(' · ')}',
+      style: const TextStyle(fontSize: 12, color: Colors.black54),
+    ),
   );
 
   /// Uma coluna de jogador: ícone ao lado de nome, territórios e aviões.

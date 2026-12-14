@@ -7,7 +7,9 @@ import 'package:flutter/scheduler.dart';
 import '../../game/partida.dart';
 import '../../models/continente.dart';
 import '../../models/mundo.dart';
+import '../../game/pontuacao.dart';
 import '../../services/jogo_salvo.dart';
+import '../../services/recordes.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
 import 'continentes_bar.dart';
@@ -102,6 +104,10 @@ class JogoScreenState extends State<JogoScreen>
   bool _zoom = false;
   bool _avisouFim = false;
 
+  /// Pontuação da partida terminada e a posição nos recordes (nulo = fora dos 10 melhores).
+  int _pontos = 0;
+  int? _posicao;
+
   /// Segundos de jogo de verdade (sem contar pausa nem painel aberto nem a velocidade escolhida).
   late double jogado = widget.jogadoInicial;
   double _desdeSalvar = 0;
@@ -187,7 +193,9 @@ class JogoScreenState extends State<JogoScreen>
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
       JogoSalvo.apagar();
+      _pontos = calcularPontos(partida);
       setState(() {});
+      _registrarRecorde();
     }
   }
 
@@ -346,7 +354,27 @@ class JogoScreenState extends State<JogoScreen>
     });
   }
 
+  /// Guarda a pontuação na tabela de recordes (só neste aparelho).
+  Future<void> _registrarRecorde() async {
+    final p = partida;
+    final pos = await Recordes.registrar(
+      Recorde(
+        pontos: _pontos,
+        data: DateTime.now(),
+        vitoria: p.resultado == Resultado.vitoria,
+        nivel: p.config.dificuldade.name,
+        jogadores: p.faccoes,
+        modo: p.config.modo.name,
+        segundos: p.tempo.round(),
+        desafio: p.config.desafio,
+      ),
+    );
+    if (mounted && identical(p, partida)) setState(() => _posicao = pos);
+  }
+
   void _reiniciar() => setState(() {
+    _pontos = 0;
+    _posicao = null;
     partida = Partida.nova(widget.mundo, widget.config);
     _gesto = null;
     _pausado = false;
@@ -443,6 +471,10 @@ class JogoScreenState extends State<JogoScreen>
                           tooltip: 'Jogadores',
                         ),
                         const SizedBox(width: 8),
+                        if (partida.iniciada && partida.restante != null) ...[
+                          _Relogio(partida: partida, repaint: _quadro),
+                          const SizedBox(width: 8),
+                        ],
                         PopupMenuButton<double>(
                           key: const Key('velocidade'),
                           tooltip: 'Velocidade',
@@ -556,7 +588,7 @@ class JogoScreenState extends State<JogoScreen>
                           80 + (barraContinentes ? ContinentesBar.altura : 0),
                     ),
                     child: const _Faixa(
-                      'Jogo pausado. Toque em ▶ para continuar',
+                      'Jogo pausado. Você pode dar ordens: elas saem ao continuar ▶',
                     ),
                   ),
                 ),
@@ -575,6 +607,9 @@ class JogoScreenState extends State<JogoScreen>
                 _FimDeJogo(
                   venceu: partida.resultado == Resultado.vitoria,
                   sozinho: partida.contagem[kJogador] == partida.totalJogaveis,
+                  tempoEsgotado: partida.tempoEsgotado,
+                  pontos: _pontos,
+                  posicao: _posicao,
                   aoJogar: _reiniciar,
                 ),
             ],
@@ -590,19 +625,22 @@ class _Faixa extends StatelessWidget {
   final String texto;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: Colors.black87,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      child: Text(
-        texto,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) => IgnorePointer(
+    // só informa: não pode engolir o toque no mapa por baixo (dá ordens com o jogo pausado)
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black87,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        child: Text(
+          texto,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     ),
@@ -613,6 +651,9 @@ class _FimDeJogo extends StatelessWidget {
   const _FimDeJogo({
     required this.venceu,
     required this.sozinho,
+    required this.tempoEsgotado,
+    required this.pontos,
+    required this.posicao,
     required this.aoJogar,
   });
 
@@ -620,6 +661,9 @@ class _FimDeJogo extends StatelessWidget {
 
   /// Na vitória: o jogador tem sozinho todos os territórios (senão foi com os aliados).
   final bool sozinho;
+  final bool tempoEsgotado;
+  final int pontos;
+  final int? posicao;
   final VoidCallback aoJogar;
 
   @override
@@ -630,7 +674,11 @@ class _FimDeJogo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            venceu
+            tempoEsgotado
+                ? (venceu
+                      ? 'Tempo esgotado: você é o maior do mundo!'
+                      : 'Tempo esgotado: alguém dominou mais que você')
+                : venceu
                 ? (sozinho
                       ? 'Você conquistou o mundo!'
                       : 'Você e seus aliados conquistaram o mundo!')
@@ -641,6 +689,26 @@ class _FimDeJogo extends StatelessWidget {
               fontWeight: FontWeight.w900,
             ),
           ),
+          const SizedBox(height: 10),
+          Text(
+            'Pontuação: $pontos',
+            key: const Key('pontuacao'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (posicao != null)
+            Text(
+              posicao == 1 ? 'Novo recorde!' : '$posicaoº nos recordes',
+              key: const Key('posicao_recorde'),
+              style: const TextStyle(
+                color: Color(0xFFFFD84D),
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           const SizedBox(height: 16),
           FilledButton(onPressed: aoJogar, child: const Text('Jogar de novo')),
           TextButton(
@@ -824,6 +892,40 @@ class _Convite extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Tempo que falta nas partidas com limite (Relâmpago e desafio do dia).
+class _Relogio extends StatelessWidget {
+  const _Relogio({required this.partida, required this.repaint});
+
+  final Partida partida;
+  final Listenable repaint;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: repaint,
+    builder: (context, _) {
+      final r = (partida.restante ?? 0).ceil();
+      return Container(
+        key: const Key('relogio'),
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: r <= 30 ? const Color(0xFFFFB4A8) : Colors.white70,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Text(
+          '${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}',
+          style: const TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+            color: Cores.texto,
           ),
         ),
       );

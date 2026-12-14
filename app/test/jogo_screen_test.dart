@@ -5,6 +5,7 @@ import 'package:conquista_mundo/theme/cores.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter/material.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
+import 'package:conquista_mundo/services/recordes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -466,6 +467,103 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(s.partida.aliados(kJogador, 3), isTrue);
     expect(find.textContaining('aliança formada'), findsOneWidget);
+  });
+
+  testWidgets('com o jogo pausado dá para mandar aviões; eles só voam ao continuar', (
+    tester,
+  ) async {
+    final s = await comPartida(tester);
+    s.partida.estado[bra].tropas = 40;
+    await tester.tap(find.byKey(const Key('pausar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isTrue);
+    final t0 = s.partida.tempo;
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(s.telaDe(arg));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.esquadroes, isNotEmpty, reason: 'a ordem vale parado');
+    expect(find.textContaining('dar ordens'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(s.partida.tempo, t0);
+    expect(s.partida.esquadroes.first.decorrido, 0, reason: 'parados na origem');
+    await tester.tap(find.byKey(const Key('pausar')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(s.partida.esquadroes.first.decorrido, greaterThan(0));
+  });
+
+  testWidgets('modo realista: o painel tem Paz e a legenda dos tipos; o simples não', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 800);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JogoScreen(
+          mundo: mundo,
+          config: const Config(semente: 3, modo: Modo.realista),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+    await comecarEm(tester, s, bra);
+    await abrirPainel(tester);
+    expect(find.byKey(const Key('legenda_tipos')), findsOneWidget);
+    expect(find.byKey(const Key('paz_1')), findsOneWidget);
+    s.partida.aceitaTratadoForcado = 1;
+    await tester.tap(find.byKey(const Key('paz_1')));
+    await bomba(tester);
+    expect(s.partida.tratado(kJogador, 1), isTrue);
+    expect(find.textContaining('Tratado de paz com Azuis'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
+      'Em paz',
+    );
+    expect(find.byKey(const Key('paz_1')), findsNothing);
+  });
+
+  testWidgets('modo simples: nada de Paz nem de legenda de tipos', (tester) async {
+    await comPartida(tester);
+    await abrirPainel(tester);
+    expect(find.byKey(const Key('paz_1')), findsNothing);
+    expect(find.byKey(const Key('legenda_tipos')), findsNothing);
+  });
+
+  testWidgets('partida com limite mostra o relógio; ao acabar mostra a pontuação e grava o recorde', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 800);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JogoScreen(
+          mundo: mundo,
+          config: const Config(semente: 3, limite: 20),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+    expect(find.byKey(const Key('relogio')), findsNothing, reason: 'antes de começar');
+    await comecarEm(tester, s, bra);
+    expect(find.byKey(const Key('relogio')), findsOneWidget);
+    expect(find.text('0:20'), findsOneWidget);
+    s.partida.avancar(25);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.acabou, isTrue);
+    expect(find.byKey(const Key('pontuacao')), findsOneWidget);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect((await tester.runAsync(Recordes.carregar))!.length, 1);
+    expect(find.byKey(const Key('posicao_recorde')), findsOneWidget);
+    expect(find.textContaining('Tempo esgotado'), findsOneWidget);
   });
 
   testWidgets('convite de aliança pausa o jogo até responder; depois o jogo volta', (

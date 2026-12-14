@@ -5,6 +5,7 @@ import 'package:conquista_mundo/features/menu/menu_screen.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/models/mundo.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
+import 'package:conquista_mundo/services/recordes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,10 +38,10 @@ void main() {
   Future<void> ateOUltimoPasso(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('novo_jogo')));
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byKey(const Key('proximo')));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byKey(const Key('proximo')));
-    await tester.pump(const Duration(milliseconds: 200));
+    for (var k = 0; k < 3; k++) {
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
   }
 
   testWidgets(
@@ -79,11 +80,21 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
-      // passo 3: velocidade dos aviões novos
+      // passo 3: velocidade dos aviões novos e modo de jogo
       for (final v in [0.25, 0.5, 1.0, 1.5, 2.5]) {
         expect(find.byKey(Key('producao_$v')), findsOneWidget);
       }
       await tester.tap(find.byKey(const Key('producao_2.5')));
+      await tester.tap(find.byKey(const Key('modo_realista')));
+      await tester.pump();
+      expect(find.textContaining('tratados de paz e traição'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      // passo 4: duração
+      for (final d in [0, 600, 300]) {
+        expect(find.byKey(Key('duracao_$d')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const Key('duracao_300')));
       await tester.pump();
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const Key('jogar')));
@@ -98,6 +109,8 @@ void main() {
       expect(jogo.config.bonusAvioes, 30);
       expect(jogo.config.producao, 2.5);
       expect(jogo.config.cor, 7);
+      expect(jogo.config.modo, Modo.realista);
+      expect(jogo.config.limite, 300);
       expect(jogo.config.dificuldade, Dificuldade.dificil);
     },
   );
@@ -190,7 +203,7 @@ void main() {
         reason: 'cancelar mantém o jogo salvo',
       );
       // voltar ao início: o cartão Retomar continua lá
-      for (var k = 0; k < 3; k++) {
+      for (var k = 0; k < 4; k++) {
         await tester.tap(find.byKey(const Key('voltar')));
         await tester.pump(const Duration(milliseconds: 200));
       }
@@ -228,4 +241,49 @@ void main() {
       );
     },
   );
+
+  testWidgets('o início tem Desafio do dia e Recordes; o desafio abre a partida com as regras do dia', (
+    tester,
+  ) async {
+    await abrir(tester);
+    expect(find.byKey(const Key('recordes')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('desafio_dia')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 600));
+    final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
+    expect(jogo.config.desafio, isNotNull);
+    expect(jogo.config.limite, 600);
+    expect(jogo.config.adversarios, 5);
+  });
+
+  testWidgets('Recordes sem partidas diz isso; com partidas lista os pontos', (
+    tester,
+  ) async {
+    await abrir(tester);
+    await tester.tap(find.byKey(const Key('recordes')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('sem_recordes')), findsOneWidget);
+    await tester.tap(find.text('Fechar'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.runAsync(
+      () => Recordes.registrar(
+        Recorde(
+          pontos: 1234,
+          data: DateTime.now(),
+          vitoria: true,
+          nivel: 'dificil',
+          jogadores: 6,
+          modo: 'realista',
+          segundos: 900,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('recordes')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('1234 pontos'), findsOneWidget);
+    expect(find.textContaining('Realista'), findsWidgets);
+  });
 }

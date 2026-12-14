@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../game/partida.dart';
 import '../../models/mundo.dart';
 import '../../services/jogo_salvo.dart';
+import '../../services/recordes.dart';
 import '../../theme/cores.dart';
 import '../../util/versao.dart';
 import '../jogo/jogadores_panel.dart' show EmblemaIcone;
@@ -30,6 +31,10 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Cor e emblema do jogador (0 a 14) e velocidade com que os aviões novos surgem.
   int _cor = 0;
   double _producao = 1.0;
+  Modo _modo = Modo.classico;
+
+  /// Duração da partida em segundos de jogo (0 = sem limite; 300 = Relâmpago).
+  double _limite = 0;
   Dificuldade _dificuldade = Dificuldade.normal;
 
   /// Aviões a mais no país inicial (10, 20, 30 ou 50).
@@ -80,7 +85,7 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   /// NOVO JOGO começa um jogo novo; se há um salvo, pergunta antes, porque ele será apagado.
-  Future<void> _jogar(Mundo mundo) async {
+  Future<void> _jogar(Mundo mundo, {Config? config}) async {
     if (_salvo != null) {
       final ok = await showDialog<bool>(
         context: context,
@@ -111,16 +116,84 @@ class _MenuScreenState extends State<MenuScreen> {
     await _abrir(
       JogoScreen(
         mundo: mundo,
-        config: Config(
-          adversarios: _jogadores - 1,
-          dificuldade: _dificuldade,
-          bonusAvioes: _bonus,
-          producao: _producao,
-          cor: _cor,
-          semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
-        ),
+        config:
+            config ??
+            Config(
+              modo: _modo,
+              limite: _limite,
+              adversarios: _jogadores - 1,
+              dificuldade: _dificuldade,
+              bonusAvioes: _bonus,
+              producao: _producao,
+              cor: _cor,
+              semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
+            ),
       ),
     );
+  }
+
+  /// Desafio do dia: mesma semente e regras para todo mundo, 10 minutos.
+  Future<void> _desafioDoDia(Mundo mundo) =>
+      _jogar(mundo, config: Config.doDia(DateTime.now()));
+
+  Future<void> _mostrarRecordes() async {
+    final lista = await Recordes.carregar();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Recordes'),
+        content: SizedBox(
+          width: 360,
+          child: lista.isEmpty
+              ? const Text(
+                  'Ainda não há partidas. Termine uma para entrar na tabela.',
+                  key: Key('sem_recordes'),
+                )
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (var i = 0; i < lista.length; i++)
+                      ListTile(
+                        key: Key('recorde_$i'),
+                        dense: true,
+                        leading: Text(
+                          '${i + 1}º',
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                        title: Text(
+                          '${lista[i].pontos} pontos',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(_descricao(lista[i])),
+                      ),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _descricao(Recorde r) {
+    final nivel = {
+      'facil': 'Fácil',
+      'normal': 'Normal',
+      'dificil': 'Difícil',
+    }[r.nivel];
+    return [
+      r.vitoria ? 'Vitória' : 'Derrota',
+      '$nivel',
+      '${r.jogadores} jogadores',
+      if (r.modo == 'realista') 'Realista',
+      '${(r.segundos / 60).round()} min',
+      if (r.desafio != null) 'Desafio ${r.desafio}',
+    ].join(' · ');
   }
 
   /// RETOMAR continua o jogo salvo de onde parou.
@@ -178,6 +251,12 @@ class _MenuScreenState extends State<MenuScreen> {
                           jogadores: _jogadores,
                           dificuldade: _dificuldade,
                           bonus: _bonus,
+                          modo: _modo,
+                          aoMudarModo: (m) => setState(() => _modo = m),
+                          limite: _limite,
+                          aoMudarLimite: (v) => setState(() => _limite = v),
+                          aoDesafio: _desafioDoDia,
+                          aoRecordes: _mostrarRecordes,
                           passo: _passo,
                           aoMudarPasso: (p) => setState(() => _passo = p),
                           cor: _cor,
@@ -288,6 +367,12 @@ class _Painel extends StatelessWidget {
     required this.aoMudarNivel,
     required this.bonus,
     required this.aoMudarBonus,
+    required this.modo,
+    required this.aoMudarModo,
+    required this.limite,
+    required this.aoMudarLimite,
+    required this.aoDesafio,
+    required this.aoRecordes,
     required this.passo,
     required this.aoMudarPasso,
     required this.cor,
@@ -307,6 +392,12 @@ class _Painel extends StatelessWidget {
   final ValueChanged<Dificuldade> aoMudarNivel;
   final int bonus;
   final ValueChanged<int> aoMudarBonus;
+  final Modo modo;
+  final ValueChanged<Modo> aoMudarModo;
+  final double limite;
+  final ValueChanged<double> aoMudarLimite;
+  final ValueChanged<Mundo> aoDesafio;
+  final VoidCallback aoRecordes;
   final int passo;
   final ValueChanged<int> aoMudarPasso;
   final int cor;
@@ -336,6 +427,7 @@ class _Painel extends StatelessWidget {
           if (passo == 1) ..._passo1(),
           if (passo == 2) ..._passo2(),
           if (passo == 3) ..._passo3(),
+          if (passo == 4) ..._passo4(),
         ],
       ),
     );
@@ -382,7 +474,7 @@ class _Painel extends StatelessWidget {
         ),
         const Spacer(),
         Text(
-          '$n/3',
+          '$n/4',
           key: const Key('passo'),
           style: const TextStyle(
             color: Colors.white70,
@@ -408,6 +500,28 @@ class _Painel extends StatelessWidget {
       mundo != null ? 'NOVO JOGO' : 'CARREGANDO',
       mundo != null ? Icons.play_arrow_rounded : Icons.hourglass_top,
       mundo == null ? null : () => aoMudarPasso(1),
+    ),
+    const SizedBox(height: 10),
+    Row(
+      children: [
+        Expanded(
+          child: _Pequeno(
+            key: const Key('desafio_dia'),
+            texto: 'DESAFIO DO DIA',
+            icone: Icons.today,
+            aoTocar: mundo == null ? null : () => aoDesafio(mundo!),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Pequeno(
+            key: const Key('recordes'),
+            texto: 'RECORDES',
+            icone: Icons.emoji_events,
+            aoTocar: aoRecordes,
+          ),
+        ),
+      ],
     ),
   ];
 
@@ -537,7 +651,72 @@ class _Painel extends StatelessWidget {
           ),
       ],
     ),
+    const SizedBox(height: 16),
+    const _Rotulo('MODO DE JOGO'),
+    const SizedBox(height: 8),
+    Row(
+      children: [
+        Expanded(
+          child: _Opcao(
+            key: const Key('modo_classico'),
+            texto: 'Simples',
+            marcada: modo == Modo.classico,
+            aoTocar: () => aoMudarModo(Modo.classico),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Opcao(
+            key: const Key('modo_realista'),
+            texto: 'Realista',
+            marcada: modo == Modo.realista,
+            aoTocar: () => aoMudarModo(Modo.realista),
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 4),
+    Text(
+      modo == Modo.realista
+          ? 'Territórios com tipos (produzem e defendem diferente), tratados de paz e traição.'
+          : 'Todos os territórios iguais, sem tratados nem traição.',
+      key: const Key('descricao_modo'),
+      style: const TextStyle(color: Colors.white60, fontSize: 12),
+    ),
     const SizedBox(height: 18),
+    _grande(
+      const Key('proximo'),
+      'PRÓXIMO',
+      Icons.arrow_forward_rounded,
+      () => aoMudarPasso(4),
+    ),
+  ];
+
+  static const _duracoes = [
+    (0.0, 'Sem limite'),
+    (600.0, '10 min'),
+    (300.0, 'Relâmpago 5 min'),
+  ];
+
+  List<Widget> _passo4() => [
+    _topo(4),
+    const _Rotulo('DURAÇÃO DA PARTIDA'),
+    const SizedBox(height: 4),
+    const Text(
+      'Com limite, no fim vence quem tem mais mundo (você e aliados contra cada rival).',
+      style: TextStyle(color: Colors.white60, fontSize: 12),
+    ),
+    const SizedBox(height: 10),
+    for (final (v, nome) in _duracoes) ...[
+      _Opcao(
+        key: Key('duracao_${v.round()}'),
+        texto: nome,
+        marcada: limite == v,
+        aoTocar: () => aoMudarLimite(v),
+      ),
+      const SizedBox(height: 8),
+    ],
+    const SizedBox(height: 6),
     _grande(
       const Key('jogar'),
       'JOGAR',
@@ -545,6 +724,38 @@ class _Painel extends StatelessWidget {
       mundo == null ? null : () => aoJogar(mundo!),
     ),
   ];
+}
+
+/// Botão pequeno (Desafio do dia, Recordes).
+class _Pequeno extends StatelessWidget {
+  const _Pequeno({
+    super.key,
+    required this.texto,
+    required this.icone,
+    required this.aoTocar,
+  });
+
+  final String texto;
+  final IconData icone;
+  final VoidCallback? aoTocar;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: Colors.white,
+      side: const BorderSide(color: Colors.white54, width: 2),
+      minimumSize: const Size(0, 46),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      textStyle: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1,
+      ),
+    ),
+    onPressed: aoTocar,
+    icon: Icon(icone, size: 18),
+    label: Text(texto),
+  );
 }
 
 class _Rotulo extends StatelessWidget {

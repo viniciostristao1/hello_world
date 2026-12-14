@@ -4,6 +4,9 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../models/mundo.dart';
+import 'tipos.dart';
+
+export 'tipos.dart';
 
 /// Dono de um território sem facção.
 const int kNeutro = -1;
@@ -144,9 +147,40 @@ enum Resultado { andamento, vitoria, derrota }
 enum Relacao { neutra, aliada, guerra }
 
 /// O que aconteceu quando alguém propôs uma aliança.
-enum RespostaAlianca { aceitou, recusou, cheia, jaAliados, eliminado, aguarde }
+enum RespostaAlianca {
+  aceitou,
+  recusou,
+  cheia,
+  jaAliados,
+  eliminado,
+  aguarde,
 
-enum TipoAviso { alianca, guerra, saiu }
+  /// Modo realista: quem traiu há pouco não consegue aliança.
+  desconfiam,
+}
+
+/// Resposta a um pedido de tratado de paz (só no modo realista).
+enum RespostaTratado {
+  aceitou,
+  recusou,
+  modoClassico,
+  jaAliados,
+  jaTem,
+  eliminado,
+  aguarde,
+  desconfiam,
+}
+
+/// Chance de uma IA aliada trair a aliança numa rodada de diplomacia (modo realista).
+extension TraicaoPorNivel on Dificuldade {
+  double get chanceTraicao => switch (this) {
+    Dificuldade.facil => 0.01,
+    Dificuldade.normal => 0.025,
+    Dificuldade.dificil => 0.05,
+  };
+}
+
+enum TipoAviso { alianca, guerra, saiu, tratado, fimTratado, quebrou, traicao }
 
 /// O que aconteceu quando o jogador pediu reforços aos aliados.
 enum RespostaReforco { enviou, aguarde, semAvioes, semDestino, semAliados }
@@ -179,6 +213,9 @@ class Config {
     this.bonusAvioes = 0,
     this.producao = 1.0,
     this.cor = 0,
+    this.modo = Modo.classico,
+    this.limite = 0,
+    this.desafio,
   });
 
   /// De 1 a 14 facções controladas pela IA.
@@ -194,6 +231,26 @@ class Config {
 
   /// Identidade (cor e emblema) do jogador, de 0 a 14.
   final int cor;
+
+  /// Clássico ou realista (tipos de território, tratados e traição).
+  final Modo modo;
+
+  /// Duração máxima em segundos de jogo (0 = sem limite). No fim, vence quem tem mais mundo.
+  final double limite;
+
+  /// Data (AAAA-MM-DD) se for o desafio do dia: mesma semente e regras para todo mundo.
+  final String? desafio;
+
+  /// O desafio do dia de [d]: 6 jogadores, normal, 10 minutos, semente da data.
+  factory Config.doDia(DateTime d) => Config(
+    adversarios: 5,
+    dificuldade: Dificuldade.normal,
+    semente: d.year * 10000 + d.month * 100 + d.day,
+    bonusAvioes: 10,
+    limite: 600,
+    desafio:
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+  );
 }
 
 class EstadoTerritorio {
@@ -237,7 +294,11 @@ class Esquadrao {
 class Partida {
   Partida._(this.mundo, this.config, this._rng, this.estado)
     : _relogioIA = List.filled(config.adversarios + 1, 0.0),
-      _relogioDiplo = List.filled(config.adversarios + 1, 0.0);
+      _relogioDiplo = List.filled(config.adversarios + 1, 0.0),
+      _tipos = [
+        for (final t in mundo.territorios)
+          t.jogavel ? tipoPorId(t.id) : TipoTerritorio.planicie,
+      ];
 
   factory Partida.nova(Mundo mundo, Config config) {
     final rng = math.Random(config.semente);
@@ -260,6 +321,12 @@ class Partida {
   final List<Esquadrao> esquadroes = [];
   final List<double> _relogioIA;
   final List<double> _relogioDiplo;
+  final List<TipoTerritorio> _tipos;
+
+  bool get realista => config.modo == Modo.realista;
+
+  /// Tipo do território [i]: no modo clássico todos são planície (nada muda).
+  TipoTerritorio tipo(int i) => realista ? _tipos[i] : TipoTerritorio.planicie;
 
   /// Alianças vigentes (2 ou 3 facções cada). Quem está fora de todas está sozinho.
   final List<Set<int>> aliancas = [];
@@ -305,6 +372,16 @@ class Partida {
   int get faccoes => config.adversarios + 1;
   int get totalJogaveis => mundo.jogaveis.length;
   bool get acabou => resultado != Resultado.andamento;
+
+  /// A partida acabou por tempo (modo com limite), não por território.
+  bool tempoEsgotado = false;
+
+  /// Segundos de jogo que faltam (nulo se a partida não tem limite).
+  double? get restante =>
+      config.limite > 0 ? math.max(0, config.limite - tempo) : null;
+
+  double _dominioDoGrupo(int f) =>
+      membrosAlianca(f).fold(0.0, (s, m) => s + dominio(m));
 
   /// Fixa o país do jogador e espalha as IAs pelo mundo (cada uma bem longe das anteriores).
   void iniciar(int inicioJogador) {
@@ -358,6 +435,10 @@ class Partida {
       final e = estado[o];
       if (e.dono != dono || e.inteiras < 1) continue;
       final q = e.inteiras;
+      final alvoDono = estado[destino].dono;
+      if (alvoDono != kNeutro && alvoDono != dono && tratado(dono, alvoDono)) {
+        quebrarTratado(dono, alvoDono);
+      }
       e.tropas -= q;
       esquadroes.add(
         Esquadrao(
@@ -377,10 +458,11 @@ class Partida {
   void avancar(double dt) {
     if (!iniciada || acabou) return;
     tempo += dt;
+    if (_tratados.isNotEmpty) _vencerTratados();
     for (final i in mundo.jogaveis) {
       final e = estado[i];
       if (e.dono != kNeutro && e.tropas < kTetoProducao) {
-        e.tropas = math.min(kTetoProducao, e.tropas + _producaoDe(e.dono) * dt);
+        e.tropas = math.min(kTetoProducao, e.tropas + _producaoEm(i) * dt);
       }
     }
     for (final s in List.of(esquadroes)) {
@@ -423,14 +505,16 @@ class Partida {
       e.tropas += s.quantidade;
       return;
     }
-    final resto = e.tropas - s.quantidade;
-    if (resto < 0) {
+    // cada atacante derruba 1/defesa defensor (defesa = 1 fora do modo realista)
+    final m = tipo(s.destino).defesa;
+    final defesa = e.tropas * m;
+    if (s.quantidade > defesa) {
       e
         ..dono = s.dono
-        ..tropas = -resto
+        ..tropas = s.quantidade - defesa
         ..mudouEm = tempo;
     } else {
-      e.tropas = resto;
+      e.tropas = (defesa - s.quantidade) / m;
     }
   }
 
@@ -459,6 +543,16 @@ class Partida {
       resultado = Resultado.vitoria;
     } else if (contagem[kJogador] == 0) {
       resultado = Resultado.derrota;
+    } else if (config.limite > 0 && tempo >= config.limite) {
+      // tempo esgotado: vence se o grupo do jogador tem mais mundo que qualquer outro
+      tempoEsgotado = true;
+      final meu = _dominioDoGrupo(kJogador);
+      var melhor = 0.0;
+      for (var f = 1; f < faccoes; f++) {
+        if (aliados(kJogador, f)) continue;
+        melhor = math.max(melhor, _dominioDoGrupo(f));
+      }
+      resultado = meu > melhor ? Resultado.vitoria : Resultado.derrota;
     }
   }
 
@@ -527,6 +621,7 @@ class Partida {
   RespostaAlianca propor(int de, int para) {
     if (!viva(para)) return RespostaAlianca.eliminado;
     if (aliados(de, para)) return RespostaAlianca.jaAliados;
+    if (desconfiam(de)) return RespostaAlianca.desconfiam;
     if (!cabeAlianca(de, para)) return RespostaAlianca.cheia;
     if (de == kJogador && esperaPara(para) > 0) return RespostaAlianca.aguarde;
     final fd = forcaGrupo(de);
@@ -556,13 +651,116 @@ class Partida {
   /// A partir daí [contra] passa a priorizar [de] como alvo.
   void declararGuerra(int de, int contra) {
     if (de == contra || contra == kNeutro || de == kNeutro) return;
+    if (tratado(de, contra)) quebrarTratado(de, contra);
+    var traicao = false;
     if (aliados(de, contra)) {
+      traicao = realista;
       final g = membrosAlianca(de);
       g.remove(de);
       if (g.length < 2) aliancas.remove(g);
     }
     _guerras.add(_chave(de, contra));
-    avisos.add(Aviso(TipoAviso.guerra, de, contra, tempo));
+    if (traicao) {
+      _traidorAte[de] = tempo + kDuracaoDesconfianca;
+      avisos.add(Aviso(TipoAviso.traicao, de, contra, tempo));
+    } else {
+      avisos.add(Aviso(TipoAviso.guerra, de, contra, tempo));
+    }
+  }
+
+  // ---- tratados de paz e traição (modo realista) ----
+
+  /// Duração de um tratado de paz, em segundos de jogo.
+  static const double kDuracaoTratado = 180;
+
+  /// Quanto tempo quem traiu (rompeu aliança ou tratado) fica sem conseguir aliança ou tratado.
+  static const double kDuracaoDesconfianca = 240;
+
+  final Map<int, double> _tratados = {};
+  final Map<int, double> _traidorAte = {};
+  final Map<int, double> _esperaTratadoAte = {};
+
+  /// Testes: força a chance de a IA aceitar um tratado (1 = sempre, 0 = nunca).
+  @visibleForTesting
+  double? aceitaTratadoForcado;
+
+  /// [a] e [b] têm um tratado de paz em vigor.
+  bool tratado(int a, int b) =>
+      realista && a != b && (_tratados[_chave(a, b)] ?? 0) > tempo;
+
+  /// Segundos que faltam para o tratado entre [a] e [b] acabar (0 = não há).
+  double tratadoRestante(int a, int b) =>
+      tratado(a, b) ? _tratados[_chave(a, b)]! - tempo : 0;
+
+  /// [f] traiu há pouco e ninguém confia nele (modo realista).
+  bool desconfiam(int f) => realista && (_traidorAte[f] ?? 0) > tempo;
+
+  /// Segundos até o jogador poder pedir tratado de novo a [f] (0 = já pode).
+  double esperaTratadoPara(int f) =>
+      math.max(0, (_esperaTratadoAte[f] ?? 0) - tempo);
+
+  /// [de] propõe paz por [kDuracaoTratado] s a [para] e a cada membro da aliança dele. Cada um decide:
+  /// aceita com chance maior se [de] é mais forte (85% contra 40%), vezes (1,2 − exigeAvioes do nível).
+  /// Durante o tratado a IA não ataca o parceiro; quem o ataca rompe o tratado e passa a ser tratado
+  /// como traidor.
+  RespostaTratado proporTratado(int de, int para) {
+    if (!realista) return RespostaTratado.modoClassico;
+    if (!viva(para)) return RespostaTratado.eliminado;
+    if (aliados(de, para)) return RespostaTratado.jaAliados;
+    final membros = membrosAlianca(para).where(viva).toList();
+    if (membros.every((m) => tratado(de, m))) return RespostaTratado.jaTem;
+    if (desconfiam(de)) return RespostaTratado.desconfiam;
+    if (de == kJogador && esperaTratadoPara(para) > 0) {
+      return RespostaTratado.aguarde;
+    }
+    final fd = forcaGrupo(de);
+    for (final m in membros) {
+      if (tratado(de, m)) continue;
+      final base = forca(m) <= fd ? 0.85 : 0.4;
+      final chance =
+          aceitaTratadoForcado ?? base * (1.2 - nivel(m).exigeAvioes);
+      if (_rng.nextDouble() >= chance) {
+        if (de == kJogador) _esperaTratadoAte[para] = tempo + kEsperaAposRecusa;
+        return RespostaTratado.recusou;
+      }
+    }
+    for (final m in membros) {
+      _tratados[_chave(de, m)] = tempo + kDuracaoTratado;
+      _guerras.remove(_chave(de, m));
+    }
+    avisos.add(Aviso(TipoAviso.tratado, de, para, tempo));
+    return RespostaTratado.aceitou;
+  }
+
+  /// [quem] rompe o tratado com [com]: ele passa a ser traidor.
+  void quebrarTratado(int quem, int com) {
+    if (_tratados.remove(_chave(quem, com)) == null) return;
+    _traidorAte[quem] = tempo + kDuracaoDesconfianca;
+    avisos.add(Aviso(TipoAviso.quebrou, quem, com, tempo));
+  }
+
+  void _vencerTratados() {
+    for (final c in _tratados.keys.toList()) {
+      if (_tratados[c]! <= tempo) {
+        _tratados.remove(c);
+        // o relógio e as facções saem da chave a*100+b
+        avisos.add(Aviso(TipoAviso.fimTratado, c ~/ 100, c % 100, tempo));
+      }
+    }
+  }
+
+  /// A IA [f] aliada trai um aliado mais fraco (só no modo realista, raramente).
+  bool _traicaoDaIA(int f) {
+    if (!realista || nivel(f).chanceTraicao <= 0) return false;
+    final vitimas = [
+      for (final m in membrosAlianca(f))
+        if (m != f && viva(m) && forca(f) > forca(m) * 1.2) m,
+    ];
+    if (vitimas.isEmpty || _rng.nextDouble() >= nivel(f).chanceTraicao) {
+      return false;
+    }
+    declararGuerra(f, vitimas[_rng.nextInt(vitimas.length)]);
+    return true;
   }
 
   /// O jogador responde ao pedido de aliança de uma IA (sem a regra dos aviões: a decisão é dele).
@@ -582,6 +780,17 @@ class Partida {
   /// pedindo ao jogador, que decide.
   void _diplomaciaIA(int f) {
     if (!viva(f)) return;
+    if (_traicaoDaIA(f)) return;
+    if (realista && _rng.nextDouble() < 0.3) {
+      final alvos = [
+        for (var g = 1; g < faccoes; g++)
+          if (g != f && viva(g) && !aliados(f, g) && !tratado(f, g)) g,
+      ];
+      if (alvos.isNotEmpty) {
+        proporTratado(f, alvos[_rng.nextInt(alvos.length)]);
+        return;
+      }
+    }
     // de vez em quando a IA sai da aliança (poucas vezes: as alianças mudam, mas devagar)
     final minha = membrosAlianca(f);
     if (minha.length > 1 && _rng.nextDouble() < kChanceSairAlianca) {
@@ -742,6 +951,9 @@ class Partida {
   // ---- IA de combate ----
 
   /// Aviões produzidos por segundo num território de [dono] (as IAs seguem o `producao` do nível).
+  /// Produção do território [i]: a do dono vezes o fator do tipo (modo realista).
+  double _producaoEm(int i) => _producaoDe(estado[i].dono) * tipo(i).producao;
+
   double _producaoDe(int dono) {
     if (dono == kNeutro) return 0;
     return kProducaoPorSeg *
@@ -804,9 +1016,13 @@ class Partida {
     var melhor = double.infinity;
     for (final j in mundo.jogaveis) {
       final dono = estado[j].dono;
-      if (aliados(f, dono)) continue;
+      if (aliados(f, dono) || tratado(f, dono)) continue;
       final dist = (mundo.territorios[j].ancora - base).distance;
-      var pts = estado[j].tropas + dist / 50 + _rng.nextDouble() * n.ruido;
+      var pts =
+          estado[j].tropas * tipo(j).defesa +
+          dist / 50 +
+          _rng.nextDouble() * n.ruido -
+          (tipo(j).producao - 1) * 8;
       if (dono != kNeutro) {
         if (emGuerra(f, dono)) {
           pts -= 20;
@@ -858,7 +1074,7 @@ class Partida {
     }
     if (fontes.isEmpty) return null;
 
-    final precisa = estado[alvo].tropas + n.margem;
+    final precisa = estado[alvo].tropas * tipo(alvo).defesa + n.margem;
     final usar = <int>[];
     var soma = 0.0;
     for (final i in fontes) {
@@ -893,7 +1109,7 @@ class Partida {
       final t = _chegadaHostil(f, i);
       if (q <= 0 || t == null) continue;
       final defesa =
-          math.min(kTetoProducao, estado[i].tropas + _producaoDe(f) * t) +
+          math.min(kTetoProducao, estado[i].tropas + _producaoEm(i) * t) +
           _jaIndo(f, i);
       if (defesa > q + 1) continue; // aguenta sozinho
       final falta = q + 2 - defesa;
@@ -948,6 +1164,15 @@ class Partida {
     'sem': config.semente,
     'bon': config.bonusAvioes,
     'prod': config.producao,
+    'modo': config.modo.name,
+    'lim': config.limite,
+    if (config.desafio != null) 'des': config.desafio,
+    'trat': [
+      for (final e in _tratados.entries) [e.key, e.value],
+    ],
+    'traid': [
+      for (final e in _traidorAte.entries) [e.key, e.value],
+    ],
     'cor': config.cor,
     'tempo': tempo,
     'estado': [
@@ -976,6 +1201,9 @@ class Partida {
         bonusAvioes: (j['bon'] as int?) ?? 0,
         producao: ((j['prod'] as num?) ?? 1).toDouble(),
         cor: (j['cor'] as int?) ?? 0,
+        modo: j['modo'] == 'realista' ? Modo.realista : Modo.classico,
+        limite: ((j['lim'] as num?) ?? 0).toDouble(),
+        desafio: j['des'] as String?,
       );
       final p = Partida.nova(mundo, config);
       final est = j['estado'] as List;
@@ -1005,6 +1233,12 @@ class Partida {
         p.aliancas.add({for (final f in a as List) f as int});
       }
       p._guerras.addAll([for (final g in j['guerras'] as List) g as int]);
+      for (final t in (j['trat'] as List?) ?? const []) {
+        p._tratados[(t as List)[0] as int] = (t[1] as num).toDouble();
+      }
+      for (final t in (j['traid'] as List?) ?? const []) {
+        p._traidorAte[(t as List)[0] as int] = (t[1] as num).toDouble();
+      }
       final ped = j['pedido'] as List?;
       if (ped != null) {
         p.pedido = PedidoAlianca(ped[0] as int, (ped[1] as num).toDouble());

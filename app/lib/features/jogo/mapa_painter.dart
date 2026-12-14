@@ -196,6 +196,7 @@ class MapaPainter extends CustomPainter {
         Cores.forma(e.dono),
         e.dono == kNeutro ? Colors.white : Cores.emblema(e.dono),
       );
+      if (partida.realista) _selo(canvas, pos, r, partida.tipo(i));
       final tp = _numero(
         efeitos.numero(partida, i),
         (r * 1.3).clamp(8.0, 18.0),
@@ -232,6 +233,42 @@ class MapaPainter extends CustomPainter {
         ..color = cor.withValues(alpha: forca),
     );
     canvas.restore();
+  }
+
+  static const Map<TipoTerritorio, Color> _coresSelo = {
+    TipoTerritorio.metropole: Color(0xFFFFC83D),
+    TipoTerritorio.industrial: Color(0xFF6C8EBF),
+    TipoTerritorio.fortaleza: Color(0xFF8D6E63),
+    TipoTerritorio.deserto: Color(0xFFD9B26F),
+  };
+
+  /// Selo do tipo do território (modo realista): bolinha com a letra no canto do emblema.
+  void _selo(Canvas canvas, Offset pos, double r, TipoTerritorio t) {
+    final cor = _coresSelo[t];
+    if (cor == null) return;
+    final c = pos + Offset(r * 0.95, -r * 0.95);
+    final rs = r * 0.62;
+    canvas.drawCircle(c, rs, Paint()..color = cor);
+    canvas.drawCircle(
+      c,
+      rs,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white,
+    );
+    final tp = TextPainter(
+      text: TextSpan(
+        text: t.letra,
+        style: TextStyle(
+          color: Cores.texto,
+          fontSize: (rs * 1.35).roundToDouble(),
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
   }
 
   void _selecionados(Canvas canvas) {
