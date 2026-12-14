@@ -306,5 +306,54 @@ void main() {
       expect(Som.historico, contains(Efeito.derrota));
       await tester.pump(const Duration(milliseconds: 500));
     });
+
+    testWidgets('começar e retomar a partida não tocam o som de conquista', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 800);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JogoScreen(mundo: mundo, config: const Config(semente: 3)),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+      Som.historico.clear();
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('comecar')));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(s.partida.iniciada, isTrue);
+      expect(
+        Som.historico,
+        isNot(contains(Efeito.conquista)),
+        reason: 'o país inicial não é uma conquista',
+      );
+
+      // retomar: o jogo abre pausado e, ao continuar, os países que já eram seus não tocam nada
+      final salvo = Partida.deJson(mundo, s.partida.toJson())!;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JogoScreen(mundo: mundo, config: salvo.config, retomada: salvo),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      Som.historico.clear();
+      await tester.tap(find.byKey(const Key('pausar')));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        Som.historico,
+        isNot(contains(Efeito.conquista)),
+        reason: 'retomar não é conquistar',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    });
   });
 }

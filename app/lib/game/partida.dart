@@ -24,7 +24,7 @@ const double kVelocidadeAviao =
     16.25; // unidades de mapa por segundo (a v0.10.0 cortou a metade: era 32.5)
 const int kTropasIniciais = 25;
 
-/// Máximo de facções controladas pela IA (12 jogadores no total, contando o jogador).
+/// Máximo de facções controladas pela IA (15 jogadores no total, contando o jogador).
 const int kMaxAdversarios = 14;
 
 /// Máximo de jogadores numa mesma aliança.
@@ -234,7 +234,8 @@ class Config {
   /// Duração máxima em segundos de jogo (0 = sem limite). No fim, vence quem tem mais mundo.
   final double limite;
 
-  /// Neblina de guerra (só no modo realista): o número dos países longe dos seus e dos aliados aparece como "?".
+  /// Neblina de guerra (só no modo realista): o número dos países longe dos seus e dos aliados some
+  /// (sem "?", decisão do dono).
   final bool neblina;
 
   /// Data (AAAA-MM-DD) se for o desafio do dia: mesma semente e regras para todo mundo.

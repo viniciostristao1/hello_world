@@ -95,7 +95,9 @@ abstract final class Recordes {
   }
 
   static Future<void> apagar() async {
-    final sp = await SharedPreferences.getInstance();
-    await sp.remove(chave);
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.remove(chave);
+    } catch (_) {}
   }
 }

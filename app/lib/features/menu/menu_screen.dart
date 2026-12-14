@@ -731,7 +731,7 @@ class _Painel extends StatelessWidget {
       const _Rotulo('NEBLINA DE GUERRA'),
       const SizedBox(height: 4),
       const Text(
-        'Com neblina, o número de aviões dos países longe de você e de seus aliados aparece como "?".',
+        'Com neblina, o número de aviões dos países longe de você e de seus aliados fica escondido.',
         style: TextStyle(color: Colors.white60, fontSize: 12),
       ),
       const SizedBox(height: 8),

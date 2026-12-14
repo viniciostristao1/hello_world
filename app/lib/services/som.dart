@@ -100,6 +100,12 @@ abstract final class Som {
     return dados.buffer.asUint8List();
   });
 
+  /// Quando cada efeito tocou pela última vez (ms do relógio do app). No Android cada `AudioPlayer`
+  /// prende um recurso do sistema: o mesmo som não abre outro player em menos de [_intervaloMs].
+  static final Map<Efeito, int> _tocouEm = {};
+  static final Stopwatch _relogio = Stopwatch()..start();
+  static const _intervaloMs = 150;
+
   /// Toca o som e vibra, se estiver ligado.
   static void tocar(Efeito e) {
     if (!ligado) return;
@@ -107,10 +113,22 @@ abstract final class Som {
       historico.add(e); // só nos testes
       return;
     }
+    final agora = _relogio.elapsedMilliseconds;
+    if (agora - (_tocouEm[e] ?? -_intervaloMs) < _intervaloMs) return;
+    _tocouEm[e] = agora;
     try {
       final p = AudioPlayer();
-      p.onPlayerComplete.first.then((_) => p.dispose());
-      p.play(BytesSource(onda(e)), volume: 0.7).catchError((_) => p.dispose());
+      var fechado = false;
+      void fechar() {
+        if (fechado) return;
+        fechado = true;
+        p.dispose().catchError((_) {});
+      }
+
+      // `first` falha com "No element" quando o player é descartado antes de terminar (falha ao
+      // tocar): esse erro é esperado e não pode escapar como erro não tratado.
+      p.onPlayerComplete.first.then((_) => fechar(), onError: (_) {});
+      p.play(BytesSource(onda(e)), volume: 0.7).catchError((_) => fechar());
     } catch (_) {}
     try {
       switch (e) {

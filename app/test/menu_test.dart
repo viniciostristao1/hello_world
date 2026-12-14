@@ -86,6 +86,9 @@ void main() {
       await tester.tap(find.byKey(const Key('modo_realista')));
       await tester.pump();
       expect(find.textContaining('3 tipos'), findsOneWidget);
+      // neblina sem "?" (decisão do dono, v0.15.1): o texto do menu não pode prometer o "?"
+      expect(find.textContaining('"?"'), findsNothing);
+      expect(find.textContaining('fica escondido'), findsOneWidget);
       await tester.tap(find.byKey(const Key('neblina_sim')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('proximo')));

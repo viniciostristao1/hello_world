@@ -6,6 +6,7 @@ import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter/material.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:conquista_mundo/services/recordes.dart';
+import 'package:conquista_mundo/services/som.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1298,4 +1299,100 @@ void main() {
     expect(s2.partida.resultado, Resultado.derrota);
     expect(find.text('Você perdeu todos os seus territórios'), findsOneWidget);
   });
+
+  testWidgets(
+    'vitória sem aliados, com países neutros sobrando, é "Você conquistou o mundo!"',
+    (tester) async {
+      final s = await comPartida(tester);
+      for (final i in s.partida.mundo.jogaveis) {
+        if (s.partida.estado[i].dono != kJogador) {
+          s.partida.estado[i].dono = kNeutro;
+        }
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.partida.resultado, Resultado.vitoria);
+      expect(find.text('Você conquistou o mundo!'), findsOneWidget);
+      expect(find.textContaining('seus aliados'), findsNothing);
+    },
+  );
+
+  testWidgets('país marcado que é conquistado sai da seleção e a faixa some', (
+    tester,
+  ) async {
+    final s = await comPartida(tester);
+    s.partida
+      ..iaAtiva = false
+      ..diplomaciaAtiva = false;
+    s.partida.estado[arg].dono = kJogador; // o jogador continua vivo
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.selecao, {bra});
+    expect(find.textContaining('Agora toque no destino'), findsOneWidget);
+    s.partida.estado[bra].dono = 1;
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.selecao, isEmpty);
+    expect(find.textContaining('Agora toque no destino'), findsNothing);
+  });
+
+  testWidgets(
+    'Jogar de novo começa do zero: tempo jogado e alerta de ataque da partida nova',
+    (tester) async {
+      Som.ligado = true;
+      final s = await comPartida(tester);
+      s.partida
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false;
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.jogado, greaterThan(1));
+      // a partida chega aos 10 min, recebe um ataque (alerta) e termina
+      s.partida.avancar(600);
+      final ia = s.partida.mundo.jogaveis.firstWhere(
+        (i) => s.partida.estado[i].dono == 1,
+      );
+      void ataque() => s.partida.esquadroes.add(
+        Esquadrao(
+          origem: ia,
+          destino: bra,
+          dono: 1,
+          quantidade: 5,
+          de: s.partida.mundo.territorios[ia].ancora,
+          para: s.partida.mundo.territorios[bra].ancora,
+        ),
+      );
+      ataque();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      for (final i in s.partida.mundo.jogaveis) {
+        if (s.partida.estado[i].dono != kJogador) {
+          s.partida.estado[i].dono = kNeutro;
+        }
+      }
+      s.partida.esquadroes.clear();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.partida.acabou, isTrue);
+
+      await tester.tap(find.text('Jogar de novo'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.jogado, 0, reason: 'o tempo da partida anterior não conta');
+      await comecarEm(tester, s, bra);
+      s.partida
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false;
+      Som.historico.clear();
+      ataque();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        Som.historico,
+        contains(Efeito.alerta),
+        reason: 'o alerta não pode esperar o relógio da partida anterior',
+      );
+      expect(s.jogado, lessThan(1));
+    },
+  );
 }

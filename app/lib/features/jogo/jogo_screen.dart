@@ -89,7 +89,7 @@ class JogoScreenState extends State<JogoScreen>
   /// Parte dos aviões que o próximo envio por toque manda (1 = todos; 0,5 = metade). Muda ao
   /// segurar o dedo num país seu.
   double _fracao = 1;
-  final Efeitos _efeitos = Efeitos();
+  Efeitos _efeitos = Efeitos();
 
   /// País tocado para começar, à espera da confirmação. Antes, o toque iniciava o jogo na hora, e
   /// toques perdidos no mapa (depois de escolher um continente, por exemplo) começavam o jogo sem o jogador.
@@ -205,9 +205,15 @@ class JogoScreenState extends State<JogoScreen>
       _desdeSalvar = 0;
       _salvar();
     }
-    _selecao.removeWhere(
-      (i) => partida.estado[i].dono != kJogador,
-    ); // conquistado: sai da seleção
+    // país marcado que foi conquistado sai da seleção; a faixa "toque no destino" e o botão de
+    // melhorias dependem dela, então a tela se refaz
+    final marcados = _selecao.length;
+    _selecao.removeWhere((i) => partida.estado[i].dono != kJogador);
+    if (_selecao.length != marcados && mounted) {
+      setState(() {
+        if (_selecao.isEmpty) _fracao = 1;
+      });
+    }
     _quadro.value++;
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
@@ -232,7 +238,9 @@ class JogoScreenState extends State<JogoScreen>
     }
   }
 
-  int _contagemAnterior = 0;
+  /// Países do jogador no quadro anterior (nulo até o 1º quadro da partida: o país inicial e os
+  /// países de um jogo retomado não são conquista).
+  int? _contagemAnterior;
   int _ataquesAnteriores = 0;
   double _ultimoAlerta = -10;
 
@@ -241,11 +249,12 @@ class JogoScreenState extends State<JogoScreen>
   void _sons() {
     if (!partida.iniciada) return;
     final agora = partida.contagem[kJogador];
-    if (_contagemAnterior != 0 || partida.tempo > 0) {
-      if (agora > _contagemAnterior) Som.tocar(Efeito.conquista);
-      if (agora < _contagemAnterior && agora > 0) Som.tocar(Efeito.perda);
-    }
+    final antes = _contagemAnterior;
     _contagemAnterior = agora;
+    if (antes != null) {
+      if (agora > antes) Som.tocar(Efeito.conquista);
+      if (agora < antes && agora > 0) Som.tocar(Efeito.perda);
+    }
     final ataques = partida.ataquesA(kJogador).length;
     if (ataques > _ataquesAnteriores && partida.tempo - _ultimoAlerta >= 3) {
       _ultimoAlerta = partida.tempo;
@@ -483,14 +492,26 @@ class JogoScreenState extends State<JogoScreen>
     if (mounted && identical(p, partida)) setState(() => _posicao = pos);
   }
 
+  /// "Jogar de novo": partida nova com a mesma configuração. Tudo o que a tela guarda da partida
+  /// anterior volta ao começo (o relógio do alerta e o tempo jogado usavam o tempo da partida velha).
   void _reiniciar() => setState(() {
     _pontos = 0;
     _posicao = null;
     _estrelas = 0;
     partida = Partida.nova(widget.mundo, widget.config);
     _gesto = null;
+    _selecao.clear();
+    _candidato = null;
+    _fracao = 1;
     _pausado = false;
+    _pausouPeloConvite = false;
     _avisouFim = false;
+    jogado = 0;
+    _desdeSalvar = 0;
+    _contagemAnterior = null;
+    _ataquesAnteriores = 0;
+    _ultimoAlerta = -10;
+    _efeitos = Efeitos();
   });
 
   @override
@@ -825,7 +846,9 @@ class JogoScreenState extends State<JogoScreen>
               if (partida.acabou)
                 _FimDeJogo(
                   venceu: partida.resultado == Resultado.vitoria,
-                  sozinho: partida.contagem[kJogador] == partida.totalJogaveis,
+                  sozinho: partida
+                      .membrosAlianca(kJogador)
+                      .every((m) => m == kJogador || !partida.viva(m)),
                   tempoEsgotado: partida.tempoEsgotado,
                   pontos: _pontos,
                   posicao: _posicao,
@@ -895,7 +918,8 @@ class _FimDeJogo extends StatelessWidget {
   /// Segundos de jogo que a partida durou.
   final double duracao;
 
-  /// Na vitória: o jogador tem sozinho todos os territórios (senão foi com os aliados).
+  /// Na vitória: o jogador não tem aliado vivo (senão a vitória foi com os aliados). Países neutros
+  /// podem sobrar: a vitória é não restar inimigo vivo.
   final bool sozinho;
   final bool tempoEsgotado;
   final int pontos;
