@@ -19,6 +19,9 @@ import 'mapa_painter.dart';
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
 const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
 
+/// Velocidades dos aviões novos (produção) escolhíveis no jogo.
+const List<double> kProducoes = [0.25, 0.5, 1, 1.5, 2.5];
+
 String rotuloVelocidade(double v) =>
     '${v.toString().replaceAll('.', ',').replaceAll(RegExp(r',0$'), '')}×';
 
@@ -74,6 +77,10 @@ class JogoScreenState extends State<JogoScreen>
 
   GestoSeta? _gesto;
   final Set<int> _selecao = {};
+
+  /// Parte dos aviões que o próximo envio por toque manda (1 = todos; 0,5 = metade). Muda ao
+  /// segurar o dedo num país seu.
+  double _fracao = 1;
   final Efeitos _efeitos = Efeitos();
 
   /// País tocado para começar, à espera da confirmação. Antes, o toque iniciava o jogo na hora, e
@@ -241,12 +248,15 @@ class JogoScreenState extends State<JogoScreen>
     setState(() {
       if (i == null) {
         _selecao.clear();
+        _fracao = 1;
       } else if (_selecao.contains(i)) {
         _selecao.remove(i); // tocar de novo no marcado desmarca
+        _fracao = 1;
       } else if (_selecao.isNotEmpty) {
         // destino: inimigo, neutro, aliado ou outro país seu (remanejar tropas)
-        _enviar(_selecao, i);
+        _enviar(_selecao, i, fracao: _fracao);
         _selecao.clear();
+        _fracao = 1;
       } else if (partida.estado[i].dono == kJogador) {
         _selecao.add(i);
       }
@@ -254,8 +264,8 @@ class JogoScreenState extends State<JogoScreen>
   }
 
   /// Manda os aviões e pisca o contorno do destino (vermelho se ataque, verde se reforço).
-  void _enviar(Iterable<int> origens, int destino) {
-    final n = partida.enviar(origens, destino, kJogador);
+  void _enviar(Iterable<int> origens, int destino, {double fracao = 1}) {
+    final n = partida.enviar(origens, destino, kJogador, fracao: fracao);
     if (n > 0) {
       final d = partida.estado[destino].dono;
       _efeitos.destacar(
@@ -265,12 +275,50 @@ class JogoScreenState extends State<JogoScreen>
     }
   }
 
+  /// Segurar o dedo num país seu abre a escolha simples "100%" ou "50%" dos aviões; depois é tocar
+  /// no destino. O arrasto continua mandando tudo, rápido.
+  Future<void> _segurar(Offset pos) async {
+    if (!partida.iniciada || partida.acabou) return;
+    final i = _ondeToca(pos);
+    if (i == null || partida.estado[i].dono != kJogador) return;
+    final tela = MediaQuery.of(context).size;
+    final f = await showMenu<double>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        pos.dx,
+        pos.dy,
+        tela.width - pos.dx,
+        tela.height - pos.dy,
+      ),
+      items: const [
+        PopupMenuItem(
+          key: Key('fracao_100'),
+          value: 1.0,
+          child: Text('100% dos aviões'),
+        ),
+        PopupMenuItem(
+          key: Key('fracao_50'),
+          value: 0.5,
+          child: Text('50% dos aviões'),
+        ),
+      ],
+    );
+    if (f == null || !mounted) return;
+    setState(() {
+      _selecao
+        ..clear()
+        ..add(i);
+      _fracao = f;
+    });
+  }
+
   void _inicio(ScaleStartDetails d) {
     _animCamera = null; // o dedo manda: cancela o zoom automático
     _escalaInicio = camera.escala;
     _zoom = d.pointerCount >= 2;
     _gesto = null;
     if (_zoom || !partida.iniciada || partida.acabou) return;
+    _fracao = 1;
     _selecao
         .clear(); // começou um arrasto: ele manda, e a seleção por toque é descartada
     final i = _ondeToca(_toqueInicial ?? d.localFocalPoint);
@@ -419,6 +467,7 @@ class JogoScreenState extends State<JogoScreen>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (d) => _toque(d.localPosition),
+                    onLongPressStart: (d) => _segurar(d.localPosition),
                     onScaleStart: _inicio,
                     onScaleUpdate: _atualiza,
                     onScaleEnd: _fim,
@@ -431,6 +480,10 @@ class JogoScreenState extends State<JogoScreen>
                           selecao: () => {..._selecao, ?_candidato},
                           efeitos: _efeitos,
                           convidante: () => partida.pedido?.de,
+                          ameacados: () => {
+                            for (final a in partida.ataquesA(kJogador))
+                              a.destino,
+                          },
                           repaint: _quadro,
                         ),
                       ),
@@ -540,6 +593,56 @@ class JogoScreenState extends State<JogoScreen>
                           ),
                         ),
                         const SizedBox(width: 8),
+                        PopupMenuButton<double>(
+                          key: const Key('producao'),
+                          tooltip: 'Velocidade dos aviões novos',
+                          initialValue: partida.producaoVivo,
+                          onSelected: (v) =>
+                              setState(() => partida.producaoVivo = v),
+                          itemBuilder: (_) => [
+                            for (final v in kProducoes)
+                              PopupMenuItem(
+                                value: v,
+                                child: Text(
+                                  'Aviões novos: ${rotuloVelocidade(v)}',
+                                ),
+                              ),
+                          ],
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 64,
+                              minHeight: 48,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: Colors.white70,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(24),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.flight_takeoff,
+                                  size: 18,
+                                  color: Cores.texto,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  rotuloVelocidade(partida.producaoVivo),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 16,
+                                    color: Cores.texto,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         IconButton.filled(
                           key: const Key('pausar'),
                           style: IconButton.styleFrom(
@@ -563,6 +666,11 @@ class JogoScreenState extends State<JogoScreen>
                   child: _PedidoEAvisos(partida: partida, repaint: _quadro),
                 ),
               ),
+              Positioned(
+                top: 72,
+                left: 12,
+                child: _AlertaAtaque(partida: partida, repaint: _quadro),
+              ),
               // o convite fica no canto de baixo, pequeno: o mapa (com os territórios de quem convida
               // pulsando) continua à vista
               Positioned(
@@ -582,8 +690,10 @@ class JogoScreenState extends State<JogoScreen>
                       bottom:
                           24 + (barraContinentes ? ContinentesBar.altura : 0),
                     ),
-                    child: const _Faixa(
-                      'Agora toque no destino (inimigo ou aliado)',
+                    child: _Faixa(
+                      _fracao < 1
+                          ? '${(_fracao * 100).round()}% dos aviões: toque no destino'
+                          : 'Agora toque no destino (inimigo ou aliado)',
                     ),
                   ),
                 ),
@@ -639,6 +749,9 @@ class JogoScreenState extends State<JogoScreen>
                   pontos: _pontos,
                   posicao: _posicao,
                   aoJogar: _reiniciar,
+                  historico: [...partida.historico, partida.contagem],
+                  faccoes: partida.faccoes,
+                  duracao: partida.tempo,
                 ),
             ],
           );
@@ -683,9 +796,19 @@ class _FimDeJogo extends StatelessWidget {
     required this.pontos,
     required this.posicao,
     required this.aoJogar,
+    required this.historico,
+    required this.faccoes,
+    required this.duracao,
   });
 
   final bool venceu;
+
+  /// Territórios de cada facção a cada 5 s de jogo (mais a amostra final): o gráfico do resumo.
+  final List<List<int>> historico;
+  final int faccoes;
+
+  /// Segundos de jogo que a partida durou.
+  final double duracao;
 
   /// Na vitória: o jogador tem sozinho todos os territórios (senão foi com os aliados).
   final bool sozinho;
@@ -695,58 +818,150 @@ class _FimDeJogo extends StatelessWidget {
   final VoidCallback aoJogar;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Colors.black54,
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            tempoEsgotado
-                ? (venceu
-                      ? 'Tempo esgotado: você é o maior do mundo!'
-                      : 'Tempo esgotado: alguém dominou mais que você')
-                : venceu
-                ? (sozinho
-                      ? 'Você conquistou o mundo!'
-                      : 'Você e seus aliados conquistaram o mundo!')
-                : 'Você perdeu todos os seus territórios',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w900,
-            ),
+  Widget build(BuildContext context) {
+    final titulo = Text(
+      tempoEsgotado
+          ? (venceu
+                ? 'Tempo esgotado: você é o maior do mundo!'
+                : 'Tempo esgotado: alguém dominou mais que você')
+          : venceu
+          ? (sozinho
+                ? 'Você conquistou o mundo!'
+                : 'Você e seus aliados conquistaram o mundo!')
+          : 'Você perdeu todos os seus territórios',
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 26,
+        fontWeight: FontWeight.w900,
+      ),
+    );
+    final maior = historico.fold<int>(0, (m, h) => math.max(m, h[kJogador]));
+    final min = duracao ~/ 60, seg = (duracao % 60).floor();
+    final dados = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Pontuação: $pontos',
+          key: const Key('pontuacao'),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
           ),
-          const SizedBox(height: 10),
+        ),
+        if (posicao != null)
           Text(
-            'Pontuação: $pontos',
-            key: const Key('pontuacao'),
+            posicao == 1 ? 'Novo recorde!' : '$posicaoº nos recordes',
+            key: const Key('posicao_recorde'),
             style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
+              color: Color(0xFFFFD84D),
+              fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
           ),
-          if (posicao != null)
-            Text(
-              posicao == 1 ? 'Novo recorde!' : '$posicaoº nos recordes',
-              key: const Key('posicao_recorde'),
-              style: const TextStyle(
-                color: Color(0xFFFFD84D),
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+        const SizedBox(height: 6),
+        Text(
+          'Duração $min:${seg.toString().padLeft(2, '0')} · seu maior domínio: $maior territórios',
+          key: const Key('resumo_texto'),
+          style: const TextStyle(color: Colors.white70, fontSize: 14),
+        ),
+        const SizedBox(height: 10),
+        FilledButton(onPressed: aoJogar, child: const Text('Jogar de novo')),
+        TextButton(
+          onPressed: () => Navigator.of(context).maybePop(),
+          child: const Text('Menu', style: TextStyle(color: Colors.white)),
+        ),
+      ],
+    );
+    return ColoredBox(
+      color: Colors.black54,
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              titulo,
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('grafico_resumo'),
+                width: 420,
+                height: 150,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white12,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: CustomPaint(
+                  painter: GraficoHistorico(historico, faccoes, duracao),
+                ),
               ),
-            ),
-          const SizedBox(height: 16),
-          FilledButton(onPressed: aoJogar, child: const Text('Jogar de novo')),
-          TextButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            child: const Text('Menu', style: TextStyle(color: Colors.white)),
+              const SizedBox(height: 8),
+              dados,
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// Gráfico de linhas do mundo (territórios) de cada facção ao longo da partida; a do jogador é
+/// mais grossa. Cada facção usa a cor dela.
+class GraficoHistorico extends CustomPainter {
+  GraficoHistorico(this.historico, this.faccoes, this.duracao);
+
+  final List<List<int>> historico;
+  final int faccoes;
+  final double duracao;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (historico.length < 2) return;
+    final maxY = math.max(
+      1,
+      historico.fold<int>(0, (m, h) => math.max(m, h.fold(0, math.max))),
+    );
+    final n = historico.length;
+    Offset ponto(int k, int v) =>
+        Offset(size.width * k / (n - 1), size.height - size.height * v / maxY);
+    final grade = Paint()
+      ..color = Colors.white24
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+      grade,
+    );
+    canvas.drawLine(Offset.zero, Offset(size.width, 0), grade);
+    for (var f = faccoes - 1; f >= 0; f--) {
+      final traco = Path();
+      for (var k = 0; k < n; k++) {
+        final pt = ponto(k, historico[k][f]);
+        k == 0 ? traco.moveTo(pt.dx, pt.dy) : traco.lineTo(pt.dx, pt.dy);
+      }
+      canvas.drawPath(
+        traco,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = f == kJogador ? 3.5 : 1.8
+          ..color = Cores.emblema(f),
+      );
+    }
+    final tp = TextPainter(
+      text: TextSpan(
+        text: '$maxY territórios',
+        style: const TextStyle(color: Colors.white70, fontSize: 10),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, const Offset(2, 2));
+  }
+
+  @override
+  bool shouldRepaint(GraficoHistorico o) =>
+      o.historico.length != historico.length || o.duracao != duracao;
 }
 
 /// Pedido de aliança de uma IA (Aceitar / Recusar) e os últimos fatos diplomáticos.
@@ -1036,4 +1251,56 @@ class _MelhoriasDialogState extends State<_MelhoriasDialog> {
       ],
     );
   }
+}
+
+/// Faixa vermelha "Sob ataque" com os países seus que têm aviões inimigos a caminho.
+class _AlertaAtaque extends StatelessWidget {
+  const _AlertaAtaque({required this.partida, required this.repaint});
+
+  final Partida partida;
+  final Listenable repaint;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: repaint,
+      builder: (context, _) {
+        if (!partida.iniciada || partida.acabou) return const SizedBox.shrink();
+        final lista = partida.ataquesA(kJogador);
+        if (lista.isEmpty) return const SizedBox.shrink();
+        return Container(
+          key: const Key('alerta_ataque'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xE6B71C1C),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sob ataque!',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                ),
+              ),
+              for (final a in lista.take(3))
+                Text(
+                  '${partida.mundo.territorios[a.destino].nome}: ${a.quantidade} aviões, chegam em ${a.restante.ceil()} s',
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              if (lista.length > 3)
+                Text(
+                  '+${lista.length - 3} países',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }

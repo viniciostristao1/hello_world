@@ -209,6 +209,7 @@ class Config {
     this.modo = Modo.classico,
     this.limite = 0,
     this.desafio,
+    this.neblina = false,
   });
 
   /// De 1 a 14 facções controladas pela IA.
@@ -230,6 +231,9 @@ class Config {
 
   /// Duração máxima em segundos de jogo (0 = sem limite). No fim, vence quem tem mais mundo.
   final double limite;
+
+  /// Neblina de guerra (só no modo realista): o número dos países longe dos seus e dos aliados aparece como "?".
+  final bool neblina;
 
   /// Data (AAAA-MM-DD) se for o desafio do dia: mesma semente e regras para todo mundo.
   final String? desafio;
@@ -293,7 +297,8 @@ class Esquadrao {
 /// Regras do jogo, sem nada de tela: dá para testar e rodar sem Flutter.
 class Partida {
   Partida._(this.mundo, this.config, this._rng, this.estado)
-    : _relogioIA = List.filled(config.adversarios + 1, 0.0),
+    : producaoVivo = config.producao,
+      _relogioIA = List.filled(config.adversarios + 1, 0.0),
       _relogioDiplo = List.filled(config.adversarios + 1, 0.0),
       _tipos = [
         for (final t in mundo.territorios)
@@ -323,7 +328,34 @@ class Partida {
   final List<double> _relogioDiplo;
   final List<TipoTerritorio> _tipos;
 
+  /// Velocidade com que os aviões novos surgem, para todos (0,25× a 2,5×); o jogador muda no jogo.
+  double producaoVivo;
+
   bool get realista => config.modo == Modo.realista;
+
+  /// Neblina de guerra ligada (só vale no modo realista).
+  bool get neblina => realista && config.neblina;
+
+  /// Alcance da visão com neblina, em unidades de mapa (o mapa tem ~1781 de largura).
+  static const double kAlcanceVisao = 330;
+
+  /// O número de aviões do território [i] aparece para o jogador? Sempre, sem neblina e nos países
+  /// dele e de aliados; com neblina, nos outros só se algum país do jogador ou de aliado está ao
+  /// alcance da visão.
+  bool numeroVisivel(int i) {
+    if (!neblina) return true;
+    final d = estado[i].dono;
+    if (d != kNeutro && aliados(kJogador, d)) return true;
+    final a = mundo.territorios[i].ancora;
+    for (final j in mundo.jogaveis) {
+      final dj = estado[j].dono;
+      if (dj == kNeutro || !aliados(kJogador, dj)) continue;
+      if ((mundo.territorios[j].ancora - a).distance <= kAlcanceVisao) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// Tipo do território [i]: no modo clássico todos são planície (nada muda).
   TipoTerritorio tipo(int i) => realista ? _tipos[i] : TipoTerritorio.comum;
@@ -484,7 +516,12 @@ class Partida {
 
   /// Manda todas as tropas de cada origem de [dono] para [destino] (como no State.io).
   /// Devolve quantos esquadrões saíram.
-  int enviar(Iterable<int> origens, int destino, int dono) {
+  int enviar(
+    Iterable<int> origens,
+    int destino,
+    int dono, {
+    double fracao = 1,
+  }) {
     if (!iniciada || acabou) return 0;
     if (destino < 0 ||
         destino >= estado.length ||
@@ -496,7 +533,9 @@ class Partida {
       if (o == destino) continue;
       final e = estado[o];
       if (e.dono != dono || e.inteiras < 1) continue;
-      final q = e.inteiras;
+      final q = fracao >= 1
+          ? e.inteiras
+          : math.max(1, (e.inteiras * fracao).floor());
       e.tropas -= q;
       esquadroes.add(
         Esquadrao(
@@ -519,6 +558,10 @@ class Partida {
   void avancar(double dt) {
     if (!iniciada || acabou) return;
     tempo += dt;
+    while (tempo >= _proxAmostra) {
+      historico.add(List.of(contagem));
+      _proxAmostra += kIntervaloHistorico;
+    }
     for (final i in mundo.jogaveis) {
       final e = estado[i];
       final teto = tetoDe(i);
@@ -579,6 +622,35 @@ class Partida {
       e.tropas = (defesa - s.quantidade) / m;
     }
   }
+
+  /// Ataques a caminho de territórios de [dono] por aviões que não são dele nem de aliados,
+  /// somados por território atacado (o mais urgente primeiro): aviões e segundos até chegar.
+  List<({int destino, int quantidade, double restante})> ataquesA(int dono) {
+    final por = <int, ({int quantidade, double restante})>{};
+    for (final e in esquadroes) {
+      if (estado[e.destino].dono != dono || aliados(dono, e.dono)) continue;
+      final falta = e.duracao - e.decorrido;
+      final a = por[e.destino];
+      por[e.destino] = (
+        quantidade: (a?.quantidade ?? 0) + e.quantidade,
+        restante: a == null ? falta : math.min(a.restante, falta),
+      );
+    }
+    return [
+      for (final k in por.entries)
+        (
+          destino: k.key,
+          quantidade: k.value.quantidade,
+          restante: k.value.restante,
+        ),
+    ]..sort((a, b) => a.restante.compareTo(b.restante));
+  }
+
+  /// Amostras do mundo de cada facção (número de territórios) a cada [kIntervaloHistorico] s de
+  /// jogo; a tela do fim da partida desenha o gráfico com elas.
+  final List<List<int>> historico = [];
+  double _proxAmostra = 0;
+  static const double kIntervaloHistorico = 5;
 
   bool viva(int f) => contagem[f] > 0 || esquadroes.any((s) => s.dono == f);
 
@@ -924,7 +996,7 @@ class Partida {
   double _producaoDe(int dono) {
     if (dono == kNeutro) return 0;
     return kProducaoPorSeg *
-        config.producao *
+        producaoVivo *
         (dono == kJogador ? 1.0 : nivel(dono).producao);
   }
 
@@ -1167,7 +1239,8 @@ class Partida {
     'dif': config.dificuldade.name,
     'sem': config.semente,
     'bon': config.bonusAvioes,
-    'prod': config.producao,
+    'prod': producaoVivo,
+    if (config.neblina) 'neb': true,
     'modo': config.modo.name,
     'lim': config.limite,
     if (config.desafio != null) 'des': config.desafio,
@@ -1185,6 +1258,8 @@ class Partida {
     'pedido': pedido == null ? null : [pedido!.de, pedido!.expira],
     'relIA': _relogioIA,
     'relDiplo': _relogioDiplo,
+    'hist': historico,
+    'proxH': _proxAmostra,
   };
 
   /// Reconstrói uma partida salva por [toJson]; devolve nulo se o arquivo não serve (outro mapa,
@@ -1202,6 +1277,7 @@ class Partida {
         modo: j['modo'] == 'realista' ? Modo.realista : Modo.classico,
         limite: ((j['lim'] as num?) ?? 0).toDouble(),
         desafio: j['des'] as String?,
+        neblina: j['neb'] == true,
       );
       final p = Partida.nova(mundo, config);
       final est = j['estado'] as List;
@@ -1244,6 +1320,10 @@ class Partida {
         p._relogioIA[f] = (ria[f] as num).toDouble();
         p._relogioDiplo[f] = (rd[f] as num).toDouble();
       }
+      for (final h in (j['hist'] as List?) ?? const []) {
+        p.historico.add([for (final n in h as List) n as int]);
+      }
+      p._proxAmostra = ((j['proxH'] as num?) ?? p.tempo).toDouble();
       p.iniciada = true;
       p._recontar();
       return p;

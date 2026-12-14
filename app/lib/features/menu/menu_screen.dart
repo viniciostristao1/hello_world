@@ -28,10 +28,12 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Passo do NOVO JOGO: 0 = início (Retomar / Novo jogo), 1 a 3 = as escolhas, duas por vez.
   int _passo = 0;
 
-  /// Cor e emblema do jogador (0 a 14) e velocidade com que os aviões novos surgem.
+  /// Cor e emblema do jogador (0 a 14).
   int _cor = 0;
-  double _producao = 1.0;
   Modo _modo = Modo.classico;
+
+  /// Neblina de guerra (só no Realista).
+  bool _neblina = false;
 
   /// Duração da partida em segundos de jogo (0 = sem limite; 300 = Relâmpago).
   double _limite = 0;
@@ -124,7 +126,7 @@ class _MenuScreenState extends State<MenuScreen> {
               adversarios: _jogadores - 1,
               dificuldade: _dificuldade,
               bonusAvioes: _bonus,
-              producao: _producao,
+              neblina: _neblina && _modo == Modo.realista,
               cor: _cor,
               semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
             ),
@@ -261,8 +263,8 @@ class _MenuScreenState extends State<MenuScreen> {
                           aoMudarPasso: (p) => setState(() => _passo = p),
                           cor: _cor,
                           aoMudarCor: (c) => setState(() => _cor = c),
-                          producao: _producao,
-                          aoMudarProducao: (v) => setState(() => _producao = v),
+                          neblina: _neblina,
+                          aoMudarNeblina: (v) => setState(() => _neblina = v),
                           aoMudarBonus: (b) => setState(() => _bonus = b),
                           nomesNivel: _nomesNivel,
                           aoMudarJogadores: (n) =>
@@ -377,8 +379,8 @@ class _Painel extends StatelessWidget {
     required this.aoMudarPasso,
     required this.cor,
     required this.aoMudarCor,
-    required this.producao,
-    required this.aoMudarProducao,
+    required this.neblina,
+    required this.aoMudarNeblina,
     required this.mundo,
     required this.aoJogar,
     required this.salvo,
@@ -402,8 +404,8 @@ class _Painel extends StatelessWidget {
   final ValueChanged<int> aoMudarPasso;
   final int cor;
   final ValueChanged<int> aoMudarCor;
-  final double producao;
-  final ValueChanged<double> aoMudarProducao;
+  final bool neblina;
+  final ValueChanged<bool> aoMudarNeblina;
   final Mundo? mundo;
   final ValueChanged<Mundo> aoJogar;
   final Map<String, dynamic>? salvo;
@@ -621,37 +623,8 @@ class _Painel extends StatelessWidget {
     ),
   ];
 
-  static const _producoes = [
-    (0.25, '0,25x'),
-    (0.5, '0,5x'),
-    (1.0, '1x'),
-    (1.5, '1,5x'),
-    (2.5, '2,5x'),
-  ];
-
   List<Widget> _passo3() => [
     _topo(3),
-    const _Rotulo('VELOCIDADE DOS AVIÕES NOVOS'),
-    const SizedBox(height: 4),
-    const Text(
-      'Quão rápido cada território produz aviões (1x = 1 por segundo).',
-      style: TextStyle(color: Colors.white60, fontSize: 12),
-    ),
-    const SizedBox(height: 10),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (final (v, nome) in _producoes)
-          _Opcao(
-            key: Key('producao_$v'),
-            texto: nome,
-            marcada: producao == v,
-            aoTocar: () => aoMudarProducao(v),
-            largura: 56,
-          ),
-      ],
-    ),
-    const SizedBox(height: 16),
     const _Rotulo('MODO DE JOGO'),
     const SizedBox(height: 8),
     Row(
@@ -683,6 +656,37 @@ class _Painel extends StatelessWidget {
       key: const Key('descricao_modo'),
       style: const TextStyle(color: Colors.white60, fontSize: 12),
     ),
+    if (modo == Modo.realista) ...[
+      const SizedBox(height: 14),
+      const _Rotulo('NEBLINA DE GUERRA'),
+      const SizedBox(height: 4),
+      const Text(
+        'Com neblina, o número de aviões dos países longe de você e de seus aliados aparece como "?".',
+        style: TextStyle(color: Colors.white60, fontSize: 12),
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          Expanded(
+            child: _Opcao(
+              key: const Key('neblina_nao'),
+              texto: 'Sem neblina',
+              marcada: !neblina,
+              aoTocar: () => aoMudarNeblina(false),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _Opcao(
+              key: const Key('neblina_sim'),
+              texto: 'Com neblina',
+              marcada: neblina,
+              aoTocar: () => aoMudarNeblina(true),
+            ),
+          ),
+        ],
+      ),
+    ],
     const SizedBox(height: 18),
     _grande(
       const Key('proximo'),

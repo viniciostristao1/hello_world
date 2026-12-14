@@ -25,3 +25,6 @@ Fonte da verdade: `AGENTS.md` §2, `app/lib/game/pontuacao.dart`, `app/lib/servi
 
 ## 5. Testes que travam
 `test/realista_test.dart` (grupo "tempo limite e pontuação"), `test/recordes_test.dart`, e em `jogo_screen_test.dart` o do relógio e da pontuação no fim; `menu_test.dart` (passo 4, Desafio do dia, Recordes).
+
+## Resumo no fim da partida (v0.15.0)
+- `Partida.historico` guarda os territórios de cada facção a cada 5 s de jogo (`kIntervaloHistorico`; vai no jogo salvo, chaves `hist` e `proxH`). A tela do fim (`_FimDeJogo`) desenha o gráfico de linhas (`GraficoHistorico`, a linha do jogador mais grossa) e mostra duração e maior domínio do jogador. Teste: `jogo_screen_test.dart` ("resumo do fim da partida").

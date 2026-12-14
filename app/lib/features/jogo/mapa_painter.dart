@@ -100,6 +100,7 @@ class MapaPainter extends CustomPainter {
     required this.selecao,
     required this.efeitos,
     required this.convidante,
+    this.ameacados = _nenhum,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
@@ -115,6 +116,11 @@ class MapaPainter extends CustomPainter {
   /// Facção que está convidando o jogador para uma aliança (seus territórios pulsam).
   final int? Function() convidante;
 
+  /// Países do jogador com ataque a caminho (o contorno pisca em vermelho).
+  final Set<int> Function() ameacados;
+
+  static Set<int> _nenhum() => const {};
+
   Mundo get mundo => partida.mundo;
 
   static final Map<int, TextPainter> _numeros = {};
@@ -124,7 +130,7 @@ class MapaPainter extends CustomPainter {
       _numeros.putIfAbsent(n * 100 + fonte.round(), () {
         return TextPainter(
           text: TextSpan(
-            text: '$n',
+            text: n < 0 ? '?' : '$n',
             style: TextStyle(
               color: Cores.texto,
               fontSize: fonte.roundToDouble(),
@@ -205,7 +211,9 @@ class MapaPainter extends CustomPainter {
         _sinalAliado(canvas, pos, r);
       }
       final tp = _numero(
-        efeitos.numero(partida, i, defesa: _defesaVista(i)),
+        partida.numeroVisivel(i)
+            ? efeitos.numero(partida, i, defesa: _defesaVista(i))
+            : -1,
         (r * 1.3).clamp(8.0, 18.0),
       );
       tp.paint(canvas, pos + Offset(-tp.width / 2, r));
@@ -281,6 +289,13 @@ class MapaPainter extends CustomPainter {
   void _selecionados(Canvas canvas) {
     for (final i in selecao()) {
       _contorno(canvas, i, Colors.white);
+    }
+    final ameaca = ameacados();
+    if (ameaca.isNotEmpty) {
+      final pulso = 0.45 + 0.55 * math.sin(efeitos.agora * 7).abs();
+      for (final i in ameaca) {
+        _contorno(canvas, i, const Color(0xFFE53935), forca: pulso);
+      }
     }
     final conv = convidante();
     if (conv != null) {

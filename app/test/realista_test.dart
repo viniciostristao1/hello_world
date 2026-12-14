@@ -231,51 +231,76 @@ void main() {
       },
     );
 
-    test('sem aviões não compra; o custo é dividido por igual entre todos os países seus', () {
-      final p = comMelhorias();
-      for (final i in mundo.jogaveis) {
-        if (p.estado[i].dono == kJogador) p.estado[i].tropas = 5;
-      }
-      p.estado[bra].tropas = 20;
-      expect(p.melhorar(bra, Melhoria.porto, kJogador), RespostaMelhoria.semAvioes);
-      expect(p.estado[bra].melhorias, 0);
-      final livres = mundo.jogaveis.where((i) => p.estado[i].dono == kNeutro).take(2).toList();
-      for (final i in livres) {
-        p.estado[i]
-          ..dono = kJogador
-          ..tropas = 40;
-      }
-      p.estado[bra].tropas = 40;
-      // 3 países com 40: cada um paga 10 dos 30
-      expect(p.melhorar(bra, Melhoria.porto, kJogador), RespostaMelhoria.comprou);
-      for (final i in [bra, ...livres]) {
-        expect(p.estado[i].tropas, closeTo(30, 0.01));
-      }
-      // 60 em 3 países: 20 cada
-      expect(p.melhorar(bra, Melhoria.fortaleza, kJogador), RespostaMelhoria.comprou);
-      for (final i in [bra, ...livres]) {
-        expect(p.estado[i].tropas, closeTo(10, 0.01));
-      }
-    });
+    test(
+      'sem aviões não compra; o custo é dividido por igual entre todos os países seus',
+      () {
+        final p = comMelhorias();
+        for (final i in mundo.jogaveis) {
+          if (p.estado[i].dono == kJogador) p.estado[i].tropas = 5;
+        }
+        p.estado[bra].tropas = 20;
+        expect(
+          p.melhorar(bra, Melhoria.porto, kJogador),
+          RespostaMelhoria.semAvioes,
+        );
+        expect(p.estado[bra].melhorias, 0);
+        final livres = mundo.jogaveis
+            .where((i) => p.estado[i].dono == kNeutro)
+            .take(2)
+            .toList();
+        for (final i in livres) {
+          p.estado[i]
+            ..dono = kJogador
+            ..tropas = 40;
+        }
+        p.estado[bra].tropas = 40;
+        // 3 países com 40: cada um paga 10 dos 30
+        expect(
+          p.melhorar(bra, Melhoria.porto, kJogador),
+          RespostaMelhoria.comprou,
+        );
+        for (final i in [bra, ...livres]) {
+          expect(p.estado[i].tropas, closeTo(30, 0.01));
+        }
+        // 60 em 3 países: 20 cada
+        expect(
+          p.melhorar(bra, Melhoria.fortaleza, kJogador),
+          RespostaMelhoria.comprou,
+        );
+        for (final i in [bra, ...livres]) {
+          expect(p.estado[i].tropas, closeTo(10, 0.01));
+        }
+      },
+    );
 
-    test('quem não tem a parte paga o que tem e os outros cobrem; a sobra do arredondamento vai a quem tem mais', () {
-      final p = comMelhorias();
-      for (final i in mundo.jogaveis) {
-        if (p.estado[i].dono == kJogador) p.estado[i].tropas = 0;
-      }
-      final livres = mundo.jogaveis.where((i) => p.estado[i].dono == kNeutro).take(2).toList();
-      for (final i in livres) {
-        p.estado[i].dono = kJogador;
-      }
-      p.estado[bra].tropas = 3; // paga só 3 dos 10 da parte
-      p.estado[livres[0]].tropas = 50;
-      p.estado[livres[1]].tropas = 40;
-      expect(p.melhorar(bra, Melhoria.porto, kJogador), RespostaMelhoria.comprou);
-      expect(p.estado[bra].tropas, closeTo(0, 0.01));
-      final a = 50 - p.estado[livres[0]].tropas, b = 40 - p.estado[livres[1]].tropas;
-      expect(a + b, closeTo(27, 0.01), reason: '30 − 3');
-      expect(a, greaterThanOrEqualTo(b));
-    });
+    test(
+      'quem não tem a parte paga o que tem e os outros cobrem; a sobra do arredondamento vai a quem tem mais',
+      () {
+        final p = comMelhorias();
+        for (final i in mundo.jogaveis) {
+          if (p.estado[i].dono == kJogador) p.estado[i].tropas = 0;
+        }
+        final livres = mundo.jogaveis
+            .where((i) => p.estado[i].dono == kNeutro)
+            .take(2)
+            .toList();
+        for (final i in livres) {
+          p.estado[i].dono = kJogador;
+        }
+        p.estado[bra].tropas = 3; // paga só 3 dos 10 da parte
+        p.estado[livres[0]].tropas = 50;
+        p.estado[livres[1]].tropas = 40;
+        expect(
+          p.melhorar(bra, Melhoria.porto, kJogador),
+          RespostaMelhoria.comprou,
+        );
+        expect(p.estado[bra].tropas, closeTo(0, 0.01));
+        final a = 50 - p.estado[livres[0]].tropas,
+            b = 40 - p.estado[livres[1]].tropas;
+        expect(a + b, closeTo(27, 0.01), reason: '30 − 3');
+        expect(a, greaterThanOrEqualTo(b));
+      },
+    );
 
     test('só no modo realista e só em país seu', () {
       final s = nova(modo: Modo.classico, adversarios: 1);
@@ -395,6 +420,109 @@ void main() {
           s.jogadaIA(1);
         }
         expect(mundo.jogaveis.every((i) => s.estado[i].melhorias == 0), isTrue);
+      },
+    );
+  });
+
+  group('neblina, envio parcial, alerta e histórico', () {
+    Partida comNeblina({bool neblina = true, Modo modo = Modo.realista}) {
+      final p = Partida.nova(
+        mundo,
+        Config(adversarios: 3, semente: 7, modo: modo, neblina: neblina),
+      );
+      p.iaAtiva = false;
+      p.diplomaciaAtiva = false;
+      p.iniciar(bra);
+      return p;
+    }
+
+    test(
+      'neblina: números só perto dos seus países e dos de aliados; sem neblina ou no simples, tudo à vista',
+      () {
+        final p = comNeblina();
+        expect(p.numeroVisivel(bra), isTrue);
+        final longe = mundo.jogaveis.firstWhere(
+          (i) =>
+              (mundo.territorios[i].ancora - mundo.territorios[bra].ancora)
+                  .distance >
+              Partida.kAlcanceVisao * 1.5,
+        );
+        expect(p.numeroVisivel(longe), isFalse);
+        p.estado[longe].dono = kJogador; // virou seu
+        expect(p.numeroVisivel(longe), isTrue);
+        for (final i in mundo.jogaveis) {
+          expect(comNeblina(neblina: false).numeroVisivel(i), isTrue);
+          expect(comNeblina(modo: Modo.classico).numeroVisivel(i), isTrue);
+        }
+      },
+    );
+
+    test(
+      'o jogo salvo guarda a neblina, a produção escolhida no jogo e o histórico',
+      () {
+        final p = comNeblina()..producaoVivo = 2.5;
+        p.avancar(12);
+        final q = Partida.deJson(mundo, p.toJson())!;
+        expect(q.config.neblina, isTrue);
+        expect(q.producaoVivo, 2.5);
+        expect(q.historico.length, p.historico.length);
+        expect(q.historico.length, greaterThanOrEqualTo(2));
+      },
+    );
+
+    test(
+      'a produção do jogo vale para todos: dobrar a produção dobra o ganho',
+      () {
+        final a = nova(adversarios: 1)..producaoVivo = 1;
+        final b = nova(adversarios: 1)..producaoVivo = 2;
+        a.estado[bra].tropas = 10;
+        b.estado[bra].tropas = 10;
+        a.avancar(5);
+        b.avancar(5);
+        expect(
+          b.estado[bra].tropas - 10,
+          closeTo((a.estado[bra].tropas - 10) * 2, 0.05),
+        );
+      },
+    );
+
+    test(
+      'enviar metade manda metade dos aviões (no mínimo 1) e o resto fica',
+      () {
+        final p = nova(adversarios: 1);
+        final alvo = mundo.jogaveis.firstWhere(
+          (i) => p.estado[i].dono == kNeutro,
+        );
+        p.estado[bra].tropas = 41;
+        p.enviar([bra], alvo, kJogador, fracao: 0.5);
+        expect(p.esquadroes.single.quantidade, 20);
+        expect(p.estado[bra].tropas, closeTo(21, 0.01));
+        p.esquadroes.clear();
+        p.estado[bra].tropas = 1;
+        p.enviar([bra], alvo, kJogador, fracao: 0.5);
+        expect(p.esquadroes.single.quantidade, 1);
+      },
+    );
+
+    test(
+      'ataquesA lista só aviões hostis a caminho de países do jogador, o mais urgente primeiro',
+      () {
+        final p = nova(adversarios: 2)..exigeAvioesForcado = 0;
+        final ia = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+        p.estado[ia].tropas = 50;
+        expect(p.ataquesA(kJogador), isEmpty);
+        p.enviar([ia], bra, 1);
+        final a = p.ataquesA(kJogador);
+        expect(a.single.destino, bra);
+        expect(a.single.quantidade, 50);
+        expect(a.single.restante, greaterThan(0));
+        // aliado do jogador atacando não conta; ataque ao aliado também não
+        p.esquadroes.clear();
+        p.estado[bra].tropas = 99;
+        expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+        p.estado[ia].tropas = 50;
+        p.enviar([ia], bra, 1);
+        expect(p.ataquesA(kJogador), isEmpty);
       },
     );
   });

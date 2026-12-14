@@ -366,7 +366,9 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
             style: const TextStyle(fontSize: 12.5, color: Colors.black87),
           ),
           Text(
-            '${p.forca(f).round()} aviões',
+            p.neblina && !p.aliados(kJogador, f)
+                ? '? aviões'
+                : '${p.forca(f).round()} aviões',
             style: const TextStyle(fontSize: 12.5, color: Colors.black87),
           ),
         ],

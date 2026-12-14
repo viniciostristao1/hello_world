@@ -2,6 +2,13 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.15.0 — 2026-12-14
+- **Enviar metade:** segure o dedo num país seu e escolha **100%** ou **50%** dos aviões; depois toque no destino. Arrastar continua mandando tudo, rápido.
+- **Alerta de ataque:** faixa vermelha "Sob ataque!" com o país, os aviões e os segundos até chegar; o contorno do país pisca em vermelho.
+- **Resumo no fim da partida:** gráfico com o mundo de cada jogador ao longo do tempo, mais duração e seu maior domínio.
+- **Neblina de guerra** (Realista, escolhida no passo 3 do NOVO JOGO): o número de aviões de países longe dos seus e dos aliados aparece como "?".
+- **Velocidade dos aviões novos** saiu do menu: agora é um botão ao lado da velocidade, no topo do jogo, e dá para mudar durante a partida.
+
 ## v0.14.1 — 2026-12-14
 - **Melhorias: o custo é dividido por igual entre todos os seus países** (como um império): 30 aviões com 3 países = 10 de cada. Quem não tem a parte paga o que tem e os outros cobrem. Assim dá para melhorar um país de fronteira sem esvaziá-lo. O menu avisa isso.
 

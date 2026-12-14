@@ -552,6 +552,80 @@ void main() {
     },
   );
 
+  testWidgets(
+    'segurar o dedo num país seu escolhe 100% ou 50%; o toque no destino manda a metade',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 40;
+      final alvo = s.partida.mundo.jogaveis.firstWhere(
+        (i) => s.partida.estado[i].dono == kNeutro,
+      );
+      await tester.longPressAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('fracao_50')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('fracao_50')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(s.selecao, {bra});
+      expect(find.textContaining('toque no destino'), findsWidgets);
+      await tester.tapAt(s.telaDe(alvo));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.single.quantidade, 20);
+      expect(s.selecao, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'alerta de ataque: aparece com aviões inimigos a caminho e some depois',
+    (tester) async {
+      final s = await comPartida(tester);
+      expect(find.byKey(const Key('alerta_ataque')), findsNothing);
+      final ia = s.partida.mundo.jogaveis.firstWhere(
+        (i) => s.partida.estado[i].dono == 1,
+      );
+      s.partida.estado[ia].tropas = 30;
+      s.partida.enviar([ia], bra, 1);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('alerta_ataque')), findsOneWidget);
+      expect(find.textContaining('Sob ataque'), findsOneWidget);
+      s.partida.esquadroes.clear();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('alerta_ataque')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a velocidade dos aviões novos muda pelo botão do topo, no jogo',
+    (tester) async {
+      final s = await comPartida(tester);
+      expect(s.partida.producaoVivo, 1);
+      await tester.tap(find.byKey(const Key('producao')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Aviões novos: 2,5×').last);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(s.partida.producaoVivo, 2.5);
+    },
+  );
+
+  testWidgets('o resumo do fim da partida tem o gráfico e a duração', (
+    tester,
+  ) async {
+    final s = await comPartida(tester);
+    for (final i in s.partida.mundo.jogaveis) {
+      if (s.partida.estado[i].dono != kJogador) {
+        s.partida.estado[i].dono = kNeutro;
+      }
+    }
+    s.partida.avancar(12);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.acabou, isTrue);
+    expect(find.byKey(const Key('grafico_resumo')), findsOneWidget);
+    expect(find.byKey(const Key('resumo_texto')), findsOneWidget);
+  });
+
   testWidgets('modo simples: nada de Paz nem de legenda de tipos', (
     tester,
   ) async {

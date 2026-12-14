@@ -80,14 +80,14 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
-      // passo 3: velocidade dos aviões novos e modo de jogo
-      for (final v in [0.25, 0.5, 1.0, 1.5, 2.5]) {
-        expect(find.byKey(Key('producao_$v')), findsOneWidget);
-      }
-      await tester.tap(find.byKey(const Key('producao_2.5')));
+      // passo 3: modo de jogo (a velocidade dos aviões novos agora fica no topo do jogo)
+      expect(find.byKey(const Key('producao_2.5')), findsNothing);
+      expect(find.byKey(const Key('neblina_sim')), findsNothing);
       await tester.tap(find.byKey(const Key('modo_realista')));
       await tester.pump();
       expect(find.textContaining('3 tipos'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('neblina_sim')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
       // passo 4: duração
@@ -107,7 +107,8 @@ void main() {
         reason: '15 jogadores = você + 14 rivais',
       );
       expect(jogo.config.bonusAvioes, 30);
-      expect(jogo.config.producao, 2.5);
+      expect(jogo.config.neblina, isTrue);
+      expect(jogo.config.producao, 1.0);
       expect(jogo.config.cor, 7);
       expect(jogo.config.modo, Modo.realista);
       expect(jogo.config.limite, 300);

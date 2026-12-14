@@ -37,10 +37,16 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - IA (`_melhorarIA`, `MelhoriaPorNivel`): na jogada, antes de atacar, chance fácil 25%, normal 50%, difícil 90%; Fortaleza no país ameaçado, senão Depósito/Porto/Fortaleza no país mais cheio (≥ 40 aviões), sempre sobrando 30 aviões. Só no realista.
 - Testes: `realista_test.dart` (grupo "melhorias") e `jogo_screen_test.dart` (botão e compra).
 
+## 1c. Neblina de guerra (v0.15.0, escolhida antes de começar, só no Realista)
+- Passo 3 do NOVO JOGO: aparece "Sem neblina / Com neblina" quando o modo é Realista (`Config.neblina`; no Simples é ignorada).
+- Regra (`Partida.numeroVisivel`, alcance `kAlcanceVisao` = 330 unidades de mapa): o número de aviões de um país que não é seu nem de aliado só aparece se algum país seu ou de aliado está ao alcance; senão mostra "?". A cor do dono continua visível; esquadrões em voo continuam visíveis. No painel Jogadores, os aviões de rivais viram "? aviões".
+- Decisão minha: o alcance (330) e o que fica escondido (só o número). A IA não é afetada pela neblina.
+- A velocidade dos aviões novos (produção) saiu do menu e virou botão no topo do jogo (`producao`, `Partida.producaoVivo`, muda a qualquer hora e vai no jogo salvo).
+
 ## 2. Diplomacia no realista
 - **Não há tratado de paz nem punição por traição** (o dono tirou, 14/12/2026, para não complicar). Relações: aliado, neutro, inimigo; guerra declarada faz a IA atacar esse inimigo de preferência (`diplomacia-aliancas`).
 - Declarar guerra a um aliado só tira você da aliança; pode se aliar a outro na hora.
 - Única regra extra do realista: a IA mais forte às vezes declara guerra a um aliado bem mais fraco (`_traicaoDaIA`, `chanceTraicao` 1/2,5/5% por rodada, só realista).
 
 ## 4. Testes que travam o modo
-`test/realista_test.dart` (tipos, lista, defesa, produção, guerra a aliado, reforço, salvo) e `efeitos_test.dart` (número com defesa) e os de painel em `jogo_screen_test.dart`. Mudou número da tabela: ajuste a tabela daqui, a legenda e o teste no mesmo commit.
+`test/realista_test.dart` (tipos, lista, defesa, produção, guerra a aliado, reforço, salvo) e `efeitos_test.dart` (número com defesa), neblina em `realista_test.dart` e os de painel em `jogo_screen_test.dart`. Mudou número da tabela: ajuste a tabela daqui, a legenda e o teste no mesmo commit.
