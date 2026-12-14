@@ -101,7 +101,7 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
 ## 7. Estado atual (2026-12-14)
-- A versão `0.7.0+9` está no GitHub (`viniciostristao1/hello_world`, público); a v0.6.0 foi a última publicada e conferida antes dela. Publicação da 0.7.0: ver o fim deste §7.
+- A versão `0.7.0+9` está **publicada** (2026-12-14, release `v0.7.0`, APK baixado e aberto como zip com mapa e arte do menu, 3 ABIs) em `viniciostristao1/hello_world` (público).
 - **Testes:** 92 verdes (`mundo`, `partida`, `jogo_screen`, `menu`, `jogo_salvo`, `versao`), `analyze` limpo. Guarda de docs: "ok".
 - **Jogável (conferido por teste e prévia em PNG, não em aparelho):** começar com confirmação, arrastar e tocar para mandar aviões (ataque, reforço a aliado, remanejar para país seu), zoom e arrasto do mapa, Continentes, Retomar com pausa automática, 2 a 12 jogadores em 3 níveis com IA diferente em cada, aviões bônus, diplomacia (aliar-se, guerra, convites de IA e de dupla), velocidade 0,25× a 3×, tela de vitória e derrota.
 - **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho, tamanho dos toques), o salvamento quando o Android mata o app, e a dificuldade contra um humano (os níveis foram medidos só IA × IA).
