@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../models/mundo.dart';
+import 'campanha.dart';
 import 'tipos.dart';
 
 export 'tipos.dart';
@@ -210,6 +211,7 @@ class Config {
     this.limite = 0,
     this.desafio,
     this.neblina = false,
+    this.missao,
   });
 
   /// De 1 a 14 facções controladas pela IA.
@@ -237,6 +239,9 @@ class Config {
 
   /// Data (AAAA-MM-DD) se for o desafio do dia: mesma semente e regras para todo mundo.
   final String? desafio;
+
+  /// Índice em `kMissoes` se a partida é uma missão da campanha.
+  final int? missao;
 
   /// O desafio do dia de [d]: 6 jogadores, normal, 10 minutos, semente da data.
   factory Config.doDia(DateTime d) => Config(
@@ -452,6 +457,32 @@ class Partida {
   /// Territórios de cada facção (índice = facção). Atualizado a cada `avancar`.
   late List<int> contagem = List.filled(config.adversarios + 1, 0);
 
+  /// Missão da campanha em curso (nulo no jogo livre).
+  Missao? get missao => config.missao == null ? null : kMissoes[config.missao!];
+
+  /// Territórios que a missão manda conquistar (os do mundo todo se a lista é vazia).
+  late final List<int> alvos = () {
+    final m = missao;
+    if (m == null) return const <int>[];
+    if (m.paises.isEmpty) return mundo.jogaveis.toList();
+    return [for (final id in m.paises) ?mundo.indiceDe(id)];
+  }();
+
+  /// Quantos alvos da missão são do jogador.
+  int get alvosMeus => alvos.where((i) => estado[i].dono == kJogador).length;
+
+  bool get missaoCompleta =>
+      missao != null &&
+      alvos.isNotEmpty &&
+      alvos.every((i) => estado[i].dono == kJogador);
+
+  /// O jogador e os aliados já têm todos os alvos, mas a missão só vale com tudo dele: falta declarar guerra a um aliado.
+  bool get missaoPedeGuerra =>
+      missao != null &&
+      !acabou &&
+      !missaoCompleta &&
+      alvos.every((i) => aliados(kJogador, estado[i].dono));
+
   /// Parte do mapa (em área) que a facção [f] domina, de 0 a 1. É o "percentual do mundo".
   double dominio(int f) {
     var total = 0.0, meu = 0.0;
@@ -665,6 +696,18 @@ class Partida {
     for (final g in aliancas.toList()) {
       g.removeWhere((m) => m != kJogador && !viva(m));
       if (g.length < 2) aliancas.remove(g);
+    }
+    if (missao != null) {
+      // missão: vence quem tem sozinho todos os alvos; sem território ou sem tempo é derrota
+      if (missaoCompleta) {
+        resultado = Resultado.vitoria;
+      } else if (contagem[kJogador] == 0) {
+        resultado = Resultado.derrota;
+      } else if (config.limite > 0 && tempo >= config.limite) {
+        tempoEsgotado = true;
+        resultado = Resultado.derrota;
+      }
+      return;
     }
     // Fim do jogo: vitória quando não resta inimigo vivo (ver abaixo); derrota quando o jogador fica sem território (aviões
     // em voo não contam). A vitória vem primeiro: se os aliados têm tudo, vale, mesmo sem território seu.
@@ -1241,6 +1284,7 @@ class Partida {
     'bon': config.bonusAvioes,
     'prod': producaoVivo,
     if (config.neblina) 'neb': true,
+    if (config.missao != null) 'mis': config.missao,
     'modo': config.modo.name,
     'lim': config.limite,
     if (config.desafio != null) 'des': config.desafio,
@@ -1278,6 +1322,7 @@ class Partida {
         limite: ((j['lim'] as num?) ?? 0).toDouble(),
         desafio: j['des'] as String?,
         neblina: j['neb'] == true,
+        missao: j['mis'] as int?,
       );
       final p = Partida.nova(mundo, config);
       final est = j['estado'] as List;

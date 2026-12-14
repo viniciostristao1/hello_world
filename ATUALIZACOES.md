@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.16.0 — 2026-12-14
+- **Campanha:** botão **CAMPANHA** no início, com 7 missões: América do Sul, América do Norte, Europa, África, Ásia, Duas Américas e O mundo em 15 minutos (Realista). Você escolhe o país inicial, dentro da região, e precisa ter **sozinho** todos os países da missão antes do tempo acabar.
+- **Estrelas:** 1 ao vencer, 2 em menos de 2/3 do tempo, 3 em menos de 1/3. A missão seguinte abre ao vencer a anterior; as estrelas ficam salvas no aparelho.
+- **Aliados não contam:** quando você e seus aliados já têm tudo, o botão **Jogadores** pisca e uma faixa avisa para declarar guerra a um aliado e tomar os últimos países.
+
 ## v0.15.1 — 2026-12-14
 - **Alerta de ataque mais discreto:** sem faixa. O país atacado só pisca em vermelho, e os segundos até chegar aparecem como números bem pequenos no canto de baixo do mapa.
 - **Enviar metade:** é preciso segurar o dedo 0,9 s (antes 0,5 s) para abrir 100% / 50%, para não confundir com o começo de um arrasto.

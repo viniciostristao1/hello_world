@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../game/campanha.dart';
 import '../../game/partida.dart';
 import '../../models/mundo.dart';
 import '../../services/jogo_salvo.dart';
+import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
 import '../../theme/cores.dart';
 import '../../util/versao.dart';
@@ -138,6 +140,59 @@ class _MenuScreenState extends State<MenuScreen> {
   Future<void> _desafioDoDia(Mundo mundo) =>
       _jogar(mundo, config: Config.doDia(DateTime.now()));
 
+  /// Lista das missões da campanha: a primeira sempre aberta, as outras depois de vencer a anterior.
+  Future<void> _campanha(Mundo mundo) async {
+    final estrelas = await ProgressoCampanha.carregar();
+    if (!mounted) return;
+    final i = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Campanha'),
+        content: SizedBox(
+          width: 420,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (var k = 0; k < kMissoes.length; k++)
+                ListTile(
+                  key: Key('missao_$k'),
+                  dense: true,
+                  enabled: ProgressoCampanha.aberta(estrelas, k),
+                  leading: Icon(
+                    ProgressoCampanha.aberta(estrelas, k)
+                        ? Icons.flag
+                        : Icons.lock,
+                  ),
+                  title: Text(
+                    '${k + 1}. ${kMissoes[k].nome}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(kMissoes[k].resumo),
+                  trailing: Text(
+                    '${'★' * estrelas[k]}${'☆' * (3 - estrelas[k])}',
+                    key: Key('estrelas_$k'),
+                    style: const TextStyle(
+                      color: Color(0xFFE0A800),
+                      fontSize: 18,
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(ctx, k),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fechar'),
+          ),
+        ],
+      ),
+    );
+    if (i == null || !mounted) return;
+    await _jogar(mundo, config: configDaMissao(i));
+  }
+
   Future<void> _mostrarRecordes() async {
     final lista = await Recordes.carregar();
     if (!mounted) return;
@@ -258,6 +313,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           limite: _limite,
                           aoMudarLimite: (v) => setState(() => _limite = v),
                           aoDesafio: _desafioDoDia,
+                          aoCampanha: _campanha,
                           aoRecordes: _mostrarRecordes,
                           passo: _passo,
                           aoMudarPasso: (p) => setState(() => _passo = p),
@@ -374,6 +430,7 @@ class _Painel extends StatelessWidget {
     required this.limite,
     required this.aoMudarLimite,
     required this.aoDesafio,
+    required this.aoCampanha,
     required this.aoRecordes,
     required this.passo,
     required this.aoMudarPasso,
@@ -399,6 +456,7 @@ class _Painel extends StatelessWidget {
   final double limite;
   final ValueChanged<double> aoMudarLimite;
   final ValueChanged<Mundo> aoDesafio;
+  final ValueChanged<Mundo> aoCampanha;
   final VoidCallback aoRecordes;
   final int passo;
   final ValueChanged<int> aoMudarPasso;
@@ -506,6 +564,15 @@ class _Painel extends StatelessWidget {
     const SizedBox(height: 10),
     Row(
       children: [
+        Expanded(
+          child: _Pequeno(
+            key: const Key('campanha'),
+            texto: 'CAMPANHA',
+            icone: Icons.flag,
+            aoTocar: mundo == null ? null : () => aoCampanha(mundo!),
+          ),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: _Pequeno(
             key: const Key('desafio_dia'),

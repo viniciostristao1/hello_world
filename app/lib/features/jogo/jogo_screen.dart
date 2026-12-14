@@ -5,11 +5,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../game/campanha.dart';
 import '../../game/partida.dart';
 import '../../models/continente.dart';
 import '../../models/mundo.dart';
 import '../../game/pontuacao.dart';
 import '../../services/jogo_salvo.dart';
+import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
@@ -120,6 +122,9 @@ class JogoScreenState extends State<JogoScreen>
   int _pontos = 0;
   int? _posicao;
 
+  /// Estrelas ganhas na missão que acabou (0 = não venceu).
+  int _estrelas = 0;
+
   /// Segundos de jogo de verdade (sem contar pausa nem painel aberto nem a velocidade escolhida).
   late double jogado = widget.jogadoInicial;
   double _desdeSalvar = 0;
@@ -206,8 +211,17 @@ class JogoScreenState extends State<JogoScreen>
       _avisouFim = true;
       JogoSalvo.apagar();
       _pontos = calcularPontos(partida);
+      if (partida.missao != null) {
+        _estrelas = partida.resultado == Resultado.vitoria
+            ? estrelasDaVitoria(partida.missao!, partida.tempo)
+            : 0;
+        if (_estrelas > 0) {
+          ProgressoCampanha.registrar(partida.config.missao!, _estrelas);
+        }
+      } else {
+        _registrarRecorde();
+      }
       setState(() {});
-      _registrarRecorde();
     }
   }
 
@@ -245,7 +259,10 @@ class JogoScreenState extends State<JogoScreen>
   void _toque(Offset pos) {
     final i = _ondeToca(pos);
     if (!partida.iniciada) {
-      // o toque só marca o país; quem começa o jogo é o botão Começar
+      // o toque só marca o país; quem começa o jogo é o botão Começar. Na missão, só vale país dela.
+      if (i != null && partida.missao != null && !partida.alvos.contains(i)) {
+        return;
+      }
       setState(() => _candidato = i);
       return;
     }
@@ -440,6 +457,7 @@ class JogoScreenState extends State<JogoScreen>
   void _reiniciar() => setState(() {
     _pontos = 0;
     _posicao = null;
+    _estrelas = 0;
     partida = Partida.nova(widget.mundo, widget.config);
     _gesto = null;
     _pausado = false;
@@ -561,15 +579,23 @@ class JogoScreenState extends State<JogoScreen>
                           tooltip: 'Continentes',
                         ),
                         const SizedBox(width: 8),
-                        IconButton.filled(
-                          key: const Key('jogadores'),
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white70,
-                            foregroundColor: Cores.texto,
+                        ListenableBuilder(
+                          listenable: _quadro,
+                          builder: (_, filho) => _Pulsar(
+                            key: const Key('jogadores_pulsa'),
+                            ativo: partida.missaoPedeGuerra,
+                            child: filho!,
                           ),
-                          onPressed: partida.iniciada ? abrirJogadores : null,
-                          icon: const Icon(Icons.groups),
-                          tooltip: 'Jogadores',
+                          child: IconButton.filled(
+                            key: const Key('jogadores'),
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.white70,
+                              foregroundColor: Cores.texto,
+                            ),
+                            onPressed: partida.iniciada ? abrirJogadores : null,
+                            icon: const Icon(Icons.groups),
+                            tooltip: 'Jogadores',
+                          ),
                         ),
                         const SizedBox(width: 8),
                         if (partida.iniciada && partida.restante != null) ...[
@@ -726,7 +752,11 @@ class JogoScreenState extends State<JogoScreen>
                           24 + (barraContinentes ? ContinentesBar.altura : 0),
                     ),
                     child: _candidato == null
-                        ? const _Faixa('Toque no país onde você quer começar')
+                        ? _Faixa(
+                            partida.missao == null
+                                ? 'Toque no país onde você quer começar'
+                                : 'Missão ${partida.missao!.nome}: toque no país dela onde quer começar',
+                          )
                         : _ConfirmaInicio(
                             nome: widget.mundo.territorios[_candidato!].nome,
                             aoComecar: _comecar,
@@ -750,6 +780,8 @@ class JogoScreenState extends State<JogoScreen>
                     ),
                   ),
                 ),
+              if (partida.missao != null)
+                _MissaoAvisos(partida: partida, repaint: _quadro),
               if (barraContinentes)
                 Align(
                   alignment: Alignment.bottomCenter,
@@ -769,6 +801,8 @@ class JogoScreenState extends State<JogoScreen>
                   pontos: _pontos,
                   posicao: _posicao,
                   aoJogar: _reiniciar,
+                  missao: partida.missao?.nome,
+                  estrelas: _estrelas,
                   historico: [...partida.historico, partida.contagem],
                   faccoes: partida.faccoes,
                   duracao: partida.tempo,
@@ -816,6 +850,8 @@ class _FimDeJogo extends StatelessWidget {
     required this.pontos,
     required this.posicao,
     required this.aoJogar,
+    this.missao,
+    this.estrelas = 0,
     required this.historico,
     required this.faccoes,
     required this.duracao,
@@ -837,10 +873,20 @@ class _FimDeJogo extends StatelessWidget {
   final int? posicao;
   final VoidCallback aoJogar;
 
+  /// Nome da missão da campanha, se a partida era uma (o título e as estrelas mudam).
+  final String? missao;
+  final int estrelas;
+
   @override
   Widget build(BuildContext context) {
     final titulo = Text(
-      tempoEsgotado
+      missao != null
+          ? (venceu
+                ? 'Missão cumprida: $missao!'
+                : tempoEsgotado
+                ? 'Tempo esgotado: a missão $missao não foi cumprida'
+                : 'Missão $missao fracassou')
+          : tempoEsgotado
           ? (venceu
                 ? 'Tempo esgotado: você é o maior do mundo!'
                 : 'Tempo esgotado: alguém dominou mais que você')
@@ -861,15 +907,22 @@ class _FimDeJogo extends StatelessWidget {
     final dados = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'Pontuação: $pontos',
-          key: const Key('pontuacao'),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
+        if (missao != null)
+          Text(
+            '${'★' * estrelas}${'☆' * (3 - estrelas)}',
+            key: const Key('estrelas_missao'),
+            style: const TextStyle(color: Color(0xFFFFD84D), fontSize: 30),
+          )
+        else
+          Text(
+            'Pontuação: $pontos',
+            key: const Key('pontuacao'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
         if (posicao != null)
           Text(
             posicao == 1 ? 'Novo recorde!' : '$posicaoº nos recordes',
@@ -1306,5 +1359,120 @@ class _AlertaAtaque extends StatelessWidget {
         );
       },
     ),
+  );
+}
+
+/// Faz o [child] pulsar (cresce e encolhe, com um halo amarelo) enquanto [ativo]: chama a atenção
+/// para o botão Jogadores quando a missão só espera uma declaração de guerra a um aliado.
+class _Pulsar extends StatefulWidget {
+  const _Pulsar({super.key, required this.ativo, required this.child});
+
+  final bool ativo;
+  final Widget child;
+
+  @override
+  State<_Pulsar> createState() => _PulsarState();
+}
+
+class _PulsarState extends State<_Pulsar> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.ativo) _c.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(_Pulsar velho) {
+    super.didUpdateWidget(velho);
+    if (widget.ativo && !_c.isAnimating) {
+      _c.repeat(reverse: true);
+    } else if (!widget.ativo && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    child: widget.child,
+    builder: (_, filho) => Transform.scale(
+      scale: 1 + 0.25 * _c.value,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: widget.ativo
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFFFFD84D).withValues(alpha: _c.value),
+                    blurRadius: 14,
+                    spreadRadius: 4 * _c.value,
+                  ),
+                ]
+              : const [],
+        ),
+        child: filho,
+      ),
+    ),
+  );
+}
+
+/// Da missão: o progresso (quantos alvos já são seus) no canto de baixo e, quando só falta tirar o
+/// que é dos aliados, a faixa que manda abrir Jogadores e declarar guerra.
+class _MissaoAvisos extends StatelessWidget {
+  const _MissaoAvisos({required this.partida, required this.repaint});
+
+  final Partida partida;
+  final Listenable repaint;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: repaint,
+    builder: (_, _) {
+      if (!partida.iniciada || partida.acabou) return const SizedBox.shrink();
+      return Stack(
+        children: [
+          Align(
+            alignment: Alignment.bottomLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10, bottom: 6),
+              child: IgnorePointer(
+                child: Text(
+                  '${partida.missao!.nome}: ${partida.alvosMeus}/${partida.alvos.length}',
+                  key: const Key('missao_progresso'),
+                  style: const TextStyle(
+                    color: Color(0xFFFFD84D),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    shadows: [Shadow(blurRadius: 3)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (partida.missaoPedeGuerra)
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: 130),
+                child: _Faixa(
+                  'Só falta tirar dos aliados: toque em Jogadores e declare guerra',
+                ),
+              ),
+            ),
+        ],
+      );
+    },
   );
 }

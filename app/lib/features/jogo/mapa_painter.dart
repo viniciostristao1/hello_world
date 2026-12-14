@@ -290,6 +290,14 @@ class MapaPainter extends CustomPainter {
     for (final i in selecao()) {
       _contorno(canvas, i, Colors.white);
     }
+    if (partida.missao != null) {
+      // os países da missão que ainda não são seus ficam com contorno amarelo suave
+      for (final i in partida.alvos) {
+        if (partida.estado[i].dono != kJogador) {
+          _contorno(canvas, i, const Color(0xFFFFD84D), forca: 0.4);
+        }
+      }
+    }
     final ameaca = ameacados();
     if (ameaca.isNotEmpty) {
       final pulso = 0.45 + 0.55 * math.sin(efeitos.agora * 7).abs();
