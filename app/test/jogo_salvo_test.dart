@@ -15,16 +15,27 @@ void main() {
   });
 
   test('um salvo corrompido vira "sem jogo salvo", sem estourar', () async {
-    SharedPreferences.setMockInitialValues({JogoSalvo.chave: 'isto não é json'});
+    SharedPreferences.setMockInitialValues({
+      JogoSalvo.chave: 'isto não é json',
+    });
     expect(await JogoSalvo.carregar(), isNull);
     SharedPreferences.setMockInitialValues({JogoSalvo.chave: '[1,2]'});
     expect(await JogoSalvo.carregar(), isNull);
   });
 
   test('o resumo do cartão Retomar: minutos jogados e percentual do mundo', () {
-    expect(JogoSalvo.resumo({'jogado': 12 * 60 + 40.0, 'dom': 0.344}), '12 min jogados · 34% do mundo');
-    expect(JogoSalvo.resumo({'jogado': 30.0, 'dom': 0.004}), 'menos de 1 min jogados · <1% do mundo');
-    expect(JogoSalvo.resumo({'jogado': 3600.0, 'dom': 1.0}), '60 min jogados · 100% do mundo');
+    expect(
+      JogoSalvo.resumo({'jogado': 12 * 60 + 40.0, 'dom': 0.344}),
+      '12 min jogados · 34% do mundo',
+    );
+    expect(
+      JogoSalvo.resumo({'jogado': 30.0, 'dom': 0.004}),
+      'menos de 1 min jogados · <1% do mundo',
+    );
+    expect(
+      JogoSalvo.resumo({'jogado': 3600.0, 'dom': 1.0}),
+      '60 min jogados · 100% do mundo',
+    );
     expect(JogoSalvo.resumo({}), 'menos de 1 min jogados · 0% do mundo');
   });
 }

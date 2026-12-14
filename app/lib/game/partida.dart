@@ -28,7 +28,8 @@ const int kMaxAlianca = 3;
 /// Combate (ver a skill `niveis-ia`):
 /// - fácil: devagar (decide a cada ~9 s), produz 60%, hesita (40% das jogadas não fazem nada),
 ///   escolhe alvo quase ao acaso e ataca só com a maior base e sem folga (margem 0);
-/// - normal: decide a cada ~2,2 s, ataca o alvo mais barato e perto juntando origens, folga de 3;
+/// - normal: decide a cada ~5 s, hesita em 20%, produz 80%, ataca o alvo mais barato e perto juntando
+///   origens, folga de 3 (era mais rápido até a v0.7.0; o dono achou duro demais);
 /// - difícil: decide a cada ~1,3 s, escolhe o alvo quase sem ruído, folga de 2 e **defende**: reforça o
 ///   território que vai ser atacado antes de o ataque chegar, não esvazia um território ameaçado para
 ///   atacar e prefere como alvo quem a está atacando (é o que o faz vencer o normal).
@@ -44,6 +45,7 @@ enum Dificuldade {
     passividade: 0.4,
     multiOrigem: false,
     defende: false,
+    reforcoAliado: 0.5,
     pedidoDesde: 8,
     diploMin: 12,
     diploMax: 25,
@@ -51,13 +53,14 @@ enum Dificuldade {
     exigeAvioes: 0.4,
   ),
   normal(
-    intervaloIA: 2.2,
-    producao: 1.0,
+    intervaloIA: 5,
+    producao: 0.8,
     margem: 3,
-    ruido: 3,
-    passividade: 0,
+    ruido: 6,
+    passividade: 0.2,
     multiOrigem: true,
     defende: false,
+    reforcoAliado: 0.4,
     pedidoDesde: 25,
     diploMin: 25,
     diploMax: 50,
@@ -72,6 +75,7 @@ enum Dificuldade {
     passividade: 0,
     multiOrigem: true,
     defende: true,
+    reforcoAliado: 0.3,
     pedidoDesde: 60,
     diploMin: 40,
     diploMax: 80,
@@ -87,6 +91,7 @@ enum Dificuldade {
     required this.passividade,
     required this.multiOrigem,
     required this.defende,
+    required this.reforcoAliado,
     required this.pedidoDesde,
     required this.diploMin,
     required this.diploMax,
@@ -116,6 +121,9 @@ enum Dificuldade {
   /// um território ameaçado e prefere como alvo quem a está atacando.
   final bool defende;
 
+  /// Fração dos aviões parados que esta IA manda quando um aliado pede reforços (o fácil é generoso).
+  final double reforcoAliado;
+
   /// Segundos de jogo antes de uma IA poder convidar o jogador para uma aliança.
   final double pedidoDesde;
 
@@ -139,6 +147,9 @@ enum Relacao { neutra, aliada, guerra }
 enum RespostaAlianca { aceitou, recusou, cheia, jaAliados, eliminado, aguarde }
 
 enum TipoAviso { alianca, guerra }
+
+/// O que aconteceu quando o jogador pediu reforços aos aliados.
+enum RespostaReforco { enviou, aguarde, semAvioes, semDestino, semAliados }
 
 /// Fato diplomático para a tela mostrar ("Azuis + Verdes: aliança formada").
 class Aviso {
@@ -572,6 +583,122 @@ class Partida {
     } else if (forcaGrupo(f) > forca(g) && _rng.nextDouble() < 0.5) {
       propor(f, g);
     }
+  }
+
+  // ---- reforços de aliados ----
+
+  /// Segundos de jogo entre dois pedidos de reforço ao mesmo aliado.
+  static const double kEsperaReforco = 30;
+  final Map<int, double> _reforcoAte = {};
+
+  /// Segundos que faltam para o aliado [a] atender outro pedido de reforço (0 = já pode).
+  double esperaReforcoDe(int a) => math.max(0, (_reforcoAte[a] ?? 0) - tempo);
+
+  /// Território de [de] que mais precisa de reforço: o que tem ataque hostil a caminho maior que a
+  /// defesa (o de maior falta); sem ameaça, o de menos aviões.
+  int? destinoDeReforco(int de) {
+    int? pior;
+    var falta = 0.0;
+    int? fraco;
+    for (final i in mundo.jogaveis) {
+      if (estado[i].dono != de) continue;
+      if (fraco == null || estado[i].tropas < estado[fraco].tropas) fraco = i;
+      final f = _hostilIndo(de, i) - estado[i].tropas - _jaIndo(de, i);
+      if (f > falta) {
+        falta = f;
+        pior = i;
+      }
+    }
+    return pior ?? fraco;
+  }
+
+  /// Territórios do aliado [a] que mandariam aviões: os mais cheios e sem ataque a caminho, até somar
+  /// a fração `reforcoAliado` do nível sobre todos os aviões parados dele. Vazio se sobra pouco (<8).
+  List<int> _fontesDeReforco(int a) {
+    var total = 0;
+    for (final i in mundo.jogaveis) {
+      if (estado[i].dono == a) total += estado[i].inteiras;
+    }
+    final alvo = (total * nivel(a).reforcoAliado).floor();
+    if (alvo < 8) return [];
+    final livres = [
+      for (final i in mundo.jogaveis)
+        if (estado[i].dono == a &&
+            estado[i].inteiras >= 6 &&
+            _hostilIndo(a, i) == 0)
+          i,
+    ]..sort((x, y) => estado[y].tropas.compareTo(estado[x].tropas));
+    final usar = <int>[];
+    var soma = 0;
+    for (final i in livres) {
+      usar.add(i);
+      soma += estado[i].inteiras;
+      if (soma >= alvo) break;
+    }
+    return soma >= 8 ? usar : [];
+  }
+
+  /// O jogador [de] pede reforços a todos os aliados: cada um manda parte dos aviões parados para o
+  /// território dele que mais precisa e só atende de novo depois de [kEsperaReforco] s. Devolve o que
+  /// aconteceu, quantos aviões saíram, quais aliados ajudaram e para onde foram.
+  ({
+    RespostaReforco resposta,
+    int avioes,
+    List<int> quem,
+    int? destino,
+    double espera,
+  })
+  pedirReforcos(int de) {
+    final aliadosDe = [
+      for (final m in membrosAlianca(de))
+        if (m != de && viva(m)) m,
+    ];
+    if (aliadosDe.isEmpty) {
+      return (
+        resposta: RespostaReforco.semAliados,
+        avioes: 0,
+        quem: <int>[],
+        destino: null,
+        espera: 0,
+      );
+    }
+    final destino = destinoDeReforco(de);
+    if (destino == null) {
+      return (
+        resposta: RespostaReforco.semDestino,
+        avioes: 0,
+        quem: <int>[],
+        destino: null,
+        espera: 0,
+      );
+    }
+    var avioes = 0;
+    var espera = 0.0;
+    final quem = <int>[];
+    for (final a in aliadosDe) {
+      final w = esperaReforcoDe(a);
+      if (w > 0) {
+        espera = math.max(espera, w);
+        continue;
+      }
+      final fontes = _fontesDeReforco(a);
+      if (fontes.isEmpty) continue;
+      final qtd = fontes.fold<int>(0, (s, i) => s + estado[i].inteiras);
+      enviar(fontes, destino, a);
+      _reforcoAte[a] = tempo + kEsperaReforco;
+      avioes += qtd;
+      quem.add(a);
+    }
+    final resposta = quem.isNotEmpty
+        ? RespostaReforco.enviou
+        : (espera > 0 ? RespostaReforco.aguarde : RespostaReforco.semAvioes);
+    return (
+      resposta: resposta,
+      avioes: avioes,
+      quem: quem,
+      destino: destino,
+      espera: espera,
+    );
   }
 
   /// Aliado de alguém com quem [f] está em guerra.

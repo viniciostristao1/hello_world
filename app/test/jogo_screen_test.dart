@@ -16,7 +16,11 @@ void main() {
   final bra = idx(mundo, 'BRA'), arg = idx(mundo, 'ARG');
 
   /// Começa a partida como o jogador faz: toca no país e confirma em Começar.
-  Future<void> comecarEm(WidgetTester tester, JogoScreenState s, int territorio) async {
+  Future<void> comecarEm(
+    WidgetTester tester,
+    JogoScreenState s,
+    int territorio,
+  ) async {
     await tester.tapAt(s.telaDe(territorio));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.byKey(const Key('comecar')));
@@ -27,17 +31,27 @@ void main() {
     tester.view.physicalSize = const Size(1600, 800);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: JogoScreen(mundo: mundo, config: const Config(semente: 3))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JogoScreen(mundo: mundo, config: const Config(semente: 3)),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 100));
     return tester.state<JogoScreenState>(find.byType(JogoScreen));
   }
 
-  testWidgets('tocar num país antes de começar escolhe o ponto de partida', (tester) async {
+  testWidgets('tocar num país antes de começar escolhe o ponto de partida', (
+    tester,
+  ) async {
     final s = await abrir(tester);
     expect(s.partida.iniciada, isFalse);
     await tester.tapAt(s.telaDe(bra));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(s.partida.iniciada, isFalse, reason: 'o toque só marca o país: falta confirmar');
+    expect(
+      s.partida.iniciada,
+      isFalse,
+      reason: 'o toque só marca o país: falta confirmar',
+    );
     expect(s.candidatoInicio, bra);
     expect(find.byKey(const Key('confirma_inicio')), findsOneWidget);
     await tester.tap(find.byKey(const Key('comecar')));
@@ -46,7 +60,9 @@ void main() {
     expect(s.partida.estado[bra].dono, kJogador);
   });
 
-  testWidgets('arrastar de um país seu até outro manda os aviões', (tester) async {
+  testWidgets('arrastar de um país seu até outro manda os aviões', (
+    tester,
+  ) async {
     final s = await abrir(tester);
     s.partida.iniciar(bra);
     await tester.pump(const Duration(milliseconds: 100));
@@ -73,15 +89,22 @@ void main() {
     await g.up();
     await tester.pump(const Duration(milliseconds: 50));
     expect(s.partida.esquadroes, isEmpty);
-    expect(s.partida.estado[bra].inteiras, greaterThanOrEqualTo(kTropasIniciais));
+    expect(
+      s.partida.estado[bra].inteiras,
+      greaterThanOrEqualTo(kTropasIniciais),
+    );
   });
 
-  testWidgets('arrastar a partir do vazio move o mapa, sem mandar tropa', (tester) async {
+  testWidgets('arrastar a partir do vazio move o mapa, sem mandar tropa', (
+    tester,
+  ) async {
     final s = await abrir(tester);
     s.partida.iniciar(bra);
     await tester.pump(const Duration(milliseconds: 100));
     final antes = s.camera.desloc;
-    final g = await tester.startGesture(const Offset(30, 250)); // oceano, longe dos botões do topo
+    final g = await tester.startGesture(
+      const Offset(30, 250),
+    ); // oceano, longe dos botões do topo
     await g.moveTo(const Offset(90, 290));
     await g.moveTo(const Offset(130, 310));
     await g.up();
@@ -90,63 +113,84 @@ void main() {
     expect(s.partida.esquadroes, isEmpty);
   });
 
-  testWidgets('depois de escolher o país o mapa continua ocupando a tela inteira e dá para arrastar', (tester) async {
-    final s = await abrir(tester);
-    final mapa = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is MapaPainter);
-    expect(tester.getSize(mapa), const Size(800, 400));
-    await comecarEm(tester, s, bra); // o caminho real: o aviso "toque no país" some e o layout muda
-    expect(tester.getSize(mapa), const Size(800, 400), reason: 'o mapa encolheu para a faixa do topo');
-    final de = s.telaDe(bra), para = s.telaDe(arg);
-    final g = await tester.startGesture(de);
-    await g.moveTo(Offset.lerp(de, para, 0.5)!);
-    await g.moveTo(para);
-    await g.up();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes.length, 1);
-  });
+  testWidgets(
+    'depois de escolher o país o mapa continua ocupando a tela inteira e dá para arrastar',
+    (tester) async {
+      final s = await abrir(tester);
+      final mapa = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is MapaPainter,
+      );
+      expect(tester.getSize(mapa), const Size(800, 400));
+      await comecarEm(
+        tester,
+        s,
+        bra,
+      ); // o caminho real: o aviso "toque no país" some e o layout muda
+      expect(
+        tester.getSize(mapa),
+        const Size(800, 400),
+        reason: 'o mapa encolheu para a faixa do topo',
+      );
+      final de = s.telaDe(bra), para = s.telaDe(arg);
+      final g = await tester.startGesture(de);
+      await g.moveTo(Offset.lerp(de, para, 0.5)!);
+      await g.moveTo(para);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.length, 1);
+    },
+  );
 
-  testWidgets('o menu de velocidade oferece 0,25× 0,5× 1× 1,5× 2× 3× e a escolha muda o ritmo da produção', (tester) async {
-    final s = await abrir(tester);
-    await comecarEm(tester, s, bra);
-    expect(s.velocidade, 1);
+  testWidgets(
+    'o menu de velocidade oferece 0,25× 0,5× 1× 1,5× 2× 3× e a escolha muda o ritmo da produção',
+    (tester) async {
+      final s = await abrir(tester);
+      await comecarEm(tester, s, bra);
+      expect(s.velocidade, 1);
 
-    Future<double> ganhoEm1s() async {
-      final antes = s.partida.estado[bra].tropas;
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
+      Future<double> ganhoEm1s() async {
+        final antes = s.partida.estado[bra].tropas;
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        return s.partida.estado[bra].tropas - antes;
       }
-      return s.partida.estado[bra].tropas - antes;
-    }
 
-    Future<void> escolher(String rotulo) async {
+      Future<void> escolher(String rotulo) async {
+        await tester.tap(find.byKey(const Key('velocidade')));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text(rotulo).last);
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      final normal = await ganhoEm1s();
       await tester.tap(find.byKey(const Key('velocidade')));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text(rotulo).last);
+      for (final r in ['0,25×', '0,5×', '1×', '1,5×', '2×', '3×']) {
+        expect(find.text(r), findsWidgets, reason: r);
+      }
+      await tester.tap(find.text('3×').last);
       await tester.pump(const Duration(milliseconds: 300));
-    }
+      expect(s.velocidade, 3);
+      expect(await ganhoEm1s(), closeTo(normal * 3, 0.3));
 
-    final normal = await ganhoEm1s();
-    await tester.tap(find.byKey(const Key('velocidade')));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-    for (final r in ['0,25×', '0,5×', '1×', '1,5×', '2×', '3×']) {
-      expect(find.text(r), findsWidgets, reason: r);
-    }
-    await tester.tap(find.text('3×').last);
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(s.velocidade, 3);
-    expect(await ganhoEm1s(), closeTo(normal * 3, 0.3));
+      await escolher('0,25×');
+      expect(s.velocidade, 0.25);
+      expect(await ganhoEm1s(), closeTo(normal * 0.25, 0.1));
+    },
+  );
 
-    await escolher('0,25×');
-    expect(s.velocidade, 0.25);
-    expect(await ganhoEm1s(), closeTo(normal * 0.25, 0.1));
-  });
-
-  testWidgets('a barra do topo fica no topo, sem cobrir o meio do mapa', (tester) async {
+  testWidgets('a barra do topo fica no topo, sem cobrir o meio do mapa', (
+    tester,
+  ) async {
     final s = await abrir(tester);
     await comecarEm(tester, s, bra);
-    expect(tester.getTopLeft(find.byKey(const Key('velocidade'))).dy, lessThan(80));
+    expect(
+      tester.getTopLeft(find.byKey(const Key('velocidade'))).dy,
+      lessThan(80),
+    );
   });
 
   Future<JogoScreenState> comPartida(WidgetTester tester) async {
@@ -160,66 +204,231 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  testWidgets('o botão Jogadores só vale depois de começar, lista os rivais e pausa o jogo', (tester) async {
-    final s = await abrir(tester);
-    expect(tester.widget<IconButton>(find.byKey(const Key('jogadores'))).onPressed, isNull);
-    await comecarEm(tester, s, bra);
+  Future<void> abrirPainel(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('jogadores')));
     await bomba(tester);
-    for (var f = 1; f <= 3; f++) {
-      expect(find.byKey(Key('jogador_$f')), findsOneWidget);
-    }
-    expect(find.byKey(const Key('jogador_4')), findsNothing);
-    final t0 = s.partida.tempo;
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(s.partida.tempo, t0, reason: 'o jogo fica parado com o painel aberto');
-    await tester.tap(find.byIcon(Icons.close));
-    await bomba(tester);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(s.partida.tempo, greaterThan(t0));
-  });
+  }
 
-  testWidgets('tocar num jogador oferece Aliar-se e Declarar guerra; a guerra vira inimiga', (tester) async {
-    final s = await comPartida(tester);
-    await tester.tap(find.byKey(const Key('jogadores')));
-    await bomba(tester);
-    await tester.tap(find.byKey(const Key('jogador_1')));
-    await bomba(tester);
-    expect(find.text('Aliar-se'), findsOneWidget);
-    expect(find.text('Declarar guerra'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('guerra')));
-    await bomba(tester);
-    expect(s.partida.emGuerra(kJogador, 1), isTrue);
-    expect(find.textContaining('Guerra declarada'), findsOneWidget);
-    expect(find.text('Em guerra'), findsOneWidget);
-  });
+  testWidgets(
+    'o botão Jogadores só vale depois de começar; abrir o painel pausa o jogo e ele continua pausado ao fechar',
+    (tester) async {
+      final s = await abrir(tester);
+      expect(
+        tester.widget<IconButton>(find.byKey(const Key('jogadores'))).onPressed,
+        isNull,
+      );
+      await comecarEm(tester, s, bra);
+      expect(s.pausado, isFalse);
+      await abrirPainel(tester);
+      expect(s.pausado, isTrue, reason: 'abrir o painel pausa');
+      for (var f = 1; f <= 3; f++) {
+        expect(find.byKey(Key('jogador_$f')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('jogador_4')), findsNothing);
+      final t0 = s.partida.tempo;
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        s.partida.tempo,
+        t0,
+        reason: 'o jogo fica parado com o painel aberto',
+      );
+      await tester.tap(find.byIcon(Icons.close));
+      await bomba(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        s.pausado,
+        isTrue,
+        reason: 'fechar o painel não volta o relógio sozinho',
+      );
+      expect(s.partida.tempo, t0);
+      expect(find.textContaining('Jogo pausado'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('pausar')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(s.partida.tempo, greaterThan(t0));
+    },
+  );
 
-  testWidgets('Aliar-se: aceita quando você tem mais aviões e recusa quando tem menos', (tester) async {
-    final s = await comPartida(tester);
-    s.partida.estado[bra].tropas = 90;
-    await tester.tap(find.byKey(const Key('jogadores')));
-    await bomba(tester);
-    await tester.tap(find.byKey(const Key('jogador_1')));
-    await bomba(tester);
-    await tester.tap(find.byKey(const Key('aliar')));
-    await bomba(tester);
-    expect(s.partida.aliados(kJogador, 1), isTrue);
-    expect(find.textContaining('aceitou'), findsOneWidget);
+  testWidgets(
+    'cada rival sozinho é "Neutro" e tem os botões Aliar-se e Guerra na própria linha (sem diálogo)',
+    (tester) async {
+      final s = await comPartida(tester);
+      await abrirPainel(tester);
+      for (var f = 1; f <= 3; f++) {
+        expect(find.byKey(Key('estado_$f')), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.byKey(Key('estado_$f'))).data,
+          'Neutro',
+        );
+        expect(find.byKey(Key('aliar_$f')), findsOneWidget);
+        expect(find.byKey(Key('guerra_$f')), findsOneWidget);
+      }
+      expect(
+        find.byKey(const Key('reforcos')),
+        findsNothing,
+        reason: 'sem aliados, sem pedir reforços',
+      );
+      await tester.tap(find.byKey(const Key('guerra_1')));
+      await bomba(tester);
+      expect(s.partida.emGuerra(kJogador, 1), isTrue);
+      expect(find.textContaining('Guerra declarada a Azuis'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
+        'Em guerra',
+      );
+      expect(
+        find.byKey(const Key('guerra_1')),
+        findsNothing,
+        reason: 'já em guerra: o botão Guerra some',
+      );
+      expect(
+        find.byKey(const Key('aliar_1')),
+        findsOneWidget,
+        reason: 'dá para propor aliança a quem está em guerra',
+      );
+    },
+  );
 
-    s.partida.estado[bra].tropas = 1;
-    s.partida.exigeAvioesForcado = 1; // sem o sorteio do nível: a IA exige mais aviões
-    for (final i in s.partida.mundo.jogaveis) {
-      if (s.partida.estado[i].dono == 2) s.partida.estado[i].tropas = 90;
-    }
-    await tester.tap(find.byKey(const Key('jogador_2')));
-    await bomba(tester);
-    await tester.tap(find.byKey(const Key('aliar')));
-    await bomba(tester);
-    expect(s.partida.aliados(kJogador, 2), isFalse);
-    expect(find.textContaining('recusou'), findsOneWidget);
-  });
+  testWidgets(
+    'Aliar-se: aceita quando você tem mais aviões e recusa quando tem menos',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 90;
+      await abrirPainel(tester);
+      await tester.tap(find.byKey(const Key('aliar_1')));
+      await bomba(tester);
+      expect(s.partida.aliados(kJogador, 1), isTrue);
+      expect(find.textContaining('Aliança fechada com Azuis'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
+        'Aliado',
+      );
+      expect(find.byKey(const Key('reforcos')), findsOneWidget);
 
-  testWidgets('pedido de aliança de uma IA aparece com Aceitar e Recusar', (tester) async {
+      s.partida.estado[bra].tropas = 1;
+      s.partida.exigeAvioesForcado =
+          1; // sem o sorteio do nível: a IA exige mais aviões
+      for (final i in s.partida.mundo.jogaveis) {
+        if (s.partida.estado[i].dono == 2) s.partida.estado[i].tropas = 90;
+      }
+      await tester.tap(find.byKey(const Key('aliar_2')));
+      await bomba(tester);
+      expect(s.partida.aliados(kJogador, 2), isFalse);
+      expect(find.textContaining('pedido recusado'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'os aliados aparecem lado a lado, em colunas na mesma linha, com um só "Aliado" e um só botão Reforços',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 99;
+      s.partida.exigeAvioesForcado = 0;
+      expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
+      expect(s.partida.propor(kJogador, 2), RespostaAlianca.aceitou);
+      await abrirPainel(tester);
+      final a = tester.getTopLeft(find.byKey(const Key('jogador_1')));
+      final b = tester.getTopLeft(find.byKey(const Key('jogador_2')));
+      expect(a.dy, closeTo(b.dy, 1), reason: 'na mesma linha');
+      expect(
+        b.dx,
+        greaterThan(a.dx + 60),
+        reason: 'uma coluna depois da outra',
+      );
+      expect(find.text('Aliado'), findsOneWidget);
+      expect(find.byKey(const Key('reforcos')), findsOneWidget);
+      expect(find.byKey(const Key('aliar_1')), findsNothing);
+      expect(
+        find.byKey(const Key('guerra_1')),
+        findsOneWidget,
+        reason:
+            'aliado também tem Guerra: é como se rompe a aliança (para vencer é preciso eliminar todos)',
+      );
+      // o terceiro rival continua sozinho na linha dele
+      expect(find.byKey(const Key('aliar_3')), findsOneWidget);
+      expect(
+        find.textContaining('Sua aliança: Você, Azuis, Marrons'),
+        findsOneWidget,
+      );
+      // Guerra num aliado rompe a aliança com os dois (a linha toda)
+      await tester.tap(find.byKey(const Key('guerra_1')));
+      await bomba(tester);
+      expect(s.partida.aliados(kJogador, 1), isFalse);
+      expect(s.partida.aliados(kJogador, 2), isFalse);
+      expect(
+        s.partida.emGuerra(kJogador, 1) && s.partida.emGuerra(kJogador, 2),
+        isTrue,
+      );
+      expect(find.textContaining('Aliança rompida'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'uma aliança de rivais aparece junta, em colunas, como "Inimigo", com Aliar-se e Guerra para os dois de uma vez',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.exigeAvioesForcado = 0;
+      for (final i in s.partida.mundo.jogaveis) {
+        if (s.partida.estado[i].dono == 2) s.partida.estado[i].tropas = 90;
+      }
+      expect(s.partida.propor(2, 3), RespostaAlianca.aceitou);
+      await abrirPainel(tester);
+      final a = tester.getTopLeft(find.byKey(const Key('jogador_2')));
+      final b = tester.getTopLeft(find.byKey(const Key('jogador_3')));
+      expect(a.dy, closeTo(b.dy, 1));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('estado_2'))).data,
+        'Inimigo',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
+        'Neutro',
+      );
+      await tester.tap(find.byKey(const Key('guerra_2')));
+      await bomba(tester);
+      expect(s.partida.emGuerra(kJogador, 2), isTrue);
+      expect(
+        s.partida.emGuerra(kJogador, 3),
+        isTrue,
+        reason: 'a guerra vale para a aliança toda',
+      );
+      expect(
+        find.textContaining('Guerra declarada a Marrons e Verdes'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Reforços: os aliados mandam aviões para o seu território mais fraco, e só atendem de novo depois de 30 s',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 99;
+      s.partida.exigeAvioesForcado = 0;
+      s.partida.propor(kJogador, 1);
+      s.partida.estado[bra].tropas = 3;
+      for (final i in s.partida.mundo.jogaveis) {
+        if (s.partida.estado[i].dono == 1) s.partida.estado[i].tropas = 60;
+      }
+      await abrirPainel(tester);
+      await tester.tap(find.byKey(const Key('reforcos')));
+      await bomba(tester);
+      expect(find.textContaining('Azuis mandaram'), findsOneWidget);
+      final voando = s.partida.esquadroes.where((e) => e.dono == 1).toList();
+      expect(voando, isNotEmpty);
+      expect(
+        voando.every((e) => e.destino == bra),
+        isTrue,
+        reason: 'o território mais fraco do jogador',
+      );
+      await tester.tap(find.byKey(const Key('reforcos')));
+      await bomba(tester);
+      expect(find.textContaining('já ajudaram há pouco'), findsOneWidget);
+    },
+  );
+
+  testWidgets('pedido de aliança de uma IA aparece com Aceitar e Recusar', (
+    tester,
+  ) async {
     final s = await comPartida(tester);
     s.partida.pedido = PedidoAlianca(2, s.partida.tempo + 25);
     await tester.pump(const Duration(milliseconds: 100));
@@ -237,13 +446,16 @@ void main() {
     expect(find.textContaining('aliança formada'), findsOneWidget);
   });
 
-  test('há cor, emblema e nome para os 12 jogadores, todas as cores diferentes', () {
-    expect(Cores.faccoes.length, 12);
-    expect(Cores.emblemas.length, 12);
-    expect(Cores.nomesFaccoes.length, 12);
-    expect(Cores.faccoes.toSet().length, 12);
-    expect(Cores.nomesFaccoes.toSet().length, 12);
-  });
+  test(
+    'há cor, emblema e nome para os 12 jogadores, todas as cores diferentes',
+    () {
+      expect(Cores.faccoes.length, 12);
+      expect(Cores.emblemas.length, 12);
+      expect(Cores.nomesFaccoes.length, 12);
+      expect(Cores.faccoes.toSet().length, 12);
+      expect(Cores.nomesFaccoes.toSet().length, 12);
+    },
+  );
 
   /// Território do rival [f] que dê para tocar: fora dos botões do topo e longe do Brasil (>120 px,
   /// para o arrasto passar do limite de movimento). Nulo se aquele rival não tem nenhum assim.
@@ -264,176 +476,222 @@ void main() {
 
   int rival(JogoScreenState s, int f) => rivalOuNulo(s, f)!;
 
-  testWidgets('ataque por toque: tocar no meu país e depois no inimigo manda os aviões', (tester) async {
-    final s = await comPartida(tester);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.selecao, {bra});
-    expect(find.textContaining('Agora toque no destino'), findsOneWidget);
-    expect(s.partida.esquadroes, isEmpty, reason: 'só marcou; ainda não atacou');
-    await tester.tapAt(s.telaDe(arg));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes.length, 1);
-    expect(s.partida.esquadroes.single.origem, bra);
-    expect(s.partida.esquadroes.single.destino, arg);
-    expect(s.partida.estado[bra].inteiras, 0);
-    expect(s.selecao, isEmpty);
-    expect(find.textContaining('Agora toque no destino'), findsNothing);
-  });
-
-  testWidgets('tocar no meu país de novo desmarca; tocar no oceano limpa a seleção; sem seleção o toque no inimigo não faz nada', (tester) async {
-    final s = await comPartida(tester);
-    await tester.tapAt(s.telaDe(arg)); // sem seleção
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes, isEmpty);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.selecao, isEmpty);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.tapAt(const Offset(40, 300)); // Pacífico
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.selecao, isEmpty);
-    expect(s.partida.esquadroes, isEmpty);
-  });
-
-  testWidgets('remanejar por toque: tocar no meu país e depois em outro país meu manda os aviões para lá', (tester) async {
-    final s = await comPartida(tester);
-    final mex = idx(mundo, 'MEX');
-    s.partida.estado[mex]
-      ..dono = kJogador
-      ..tropas = 12;
-    await tester.tapAt(s.telaDe(bra));
-    await tester.tapAt(s.telaDe(mex));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes.single.origem, bra);
-    expect(s.partida.esquadroes.single.destino, mex);
-    expect(s.partida.estado[bra].inteiras, 0);
-    expect(s.partida.estado[mex].inteiras, 12, reason: 'o destino não perde as tropas dele');
-    expect(s.selecao, isEmpty);
-    // quando chegam, somam no país de destino
-    s.partida.iaAtiva = false;
-    for (var i = 0; i < 4000 && s.partida.esquadroes.isNotEmpty; i++) {
-      s.partida.avancar(0.05);
-    }
-    expect(s.partida.estado[mex].dono, kJogador);
-    expect(s.partida.estado[mex].tropas, greaterThan(12 + kTropasIniciais));
-  });
-
-  testWidgets('remanejar por arrasto: arrastar de um país meu e soltar em outro país meu manda as tropas, com seta verde', (tester) async {
-    final s = await comPartida(tester);
-    final mex = idx(mundo, 'MEX');
-    s.partida.estado[mex]
-      ..dono = kJogador
-      ..tropas = 12;
-    final de = s.telaDe(bra), para = s.telaDe(mex);
-    final g = await tester.startGesture(de);
-    await g.moveTo(Offset.lerp(de, para, 0.5)!);
-    await g.moveTo(para);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.gestoAtual!.alvo, mex);
-    expect(s.gestoAtual!.reforco, isTrue, reason: 'país meu como destino: seta verde de reforço');
-    expect(s.gestoAtual!.origens, [bra]);
-    await g.up();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes.single.origem, bra);
-    expect(s.partida.esquadroes.single.destino, mex);
-    expect(s.partida.estado[mex].inteiras, 12);
-  });
-
-  testWidgets('arrastar por vários países meus e soltar num de fora ataca com todos os que o dedo atravessou', (tester) async {
-    final s = await comPartida(tester);
-    final mex = idx(mundo, 'MEX'), col = idx(mundo, 'COL');
-    s.partida.estado[mex]
-      ..dono = kJogador
-      ..tropas = 12;
-    final pontos = [s.telaDe(bra), s.telaDe(mex), s.telaDe(arg)];
-    final g = await tester.startGesture(pontos[0]);
-    await g.moveTo(Offset.lerp(pontos[0], pontos[1], 0.5)!);
-    await g.moveTo(pontos[1]);
-    await tester.pump(const Duration(milliseconds: 50));
-    await g.moveTo(Offset.lerp(pontos[1], pontos[2], 0.5)!);
-    await g.moveTo(pontos[2]);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.gestoAtual!.alvo, arg);
-    expect(s.gestoAtual!.reforco, isFalse);
-    expect(s.gestoAtual!.origens.toSet(), {bra, mex}, reason: 'col=$col fora do caminho');
-    await g.up();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes.map((e) => e.origem).toSet(), {bra, mex});
-    expect(s.partida.esquadroes.every((e) => e.destino == arg), isTrue);
-  });
-
-  testWidgets('o jogo pausa sozinho quando o app sai de cena, e continua pausado ao voltar até tocar em continuar', (tester) async {
-    final s = await comPartida(tester);
-    expect(s.pausado, isFalse);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(s.pausado, isTrue);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(s.pausado, isTrue, reason: 'ao voltar, o jogo continua parado');
-    expect(find.textContaining('Jogo pausado'), findsOneWidget);
-    final t0 = s.partida.tempo;
-    for (var i = 0; i < 10; i++) {
+  testWidgets(
+    'ataque por toque: tocar no meu país e depois no inimigo manda os aviões',
+    (tester) async {
+      final s = await comPartida(tester);
+      await tester.tapAt(s.telaDe(bra));
       await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(s.partida.tempo, t0, reason: 'ninguém ataca nem produz');
-    await tester.tap(find.byKey(const Key('pausar')));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(s.pausado, isFalse);
-    expect(find.textContaining('Jogo pausado'), findsNothing);
-    for (var i = 0; i < 10; i++) {
+      expect(s.selecao, {bra});
+      expect(find.textContaining('Agora toque no destino'), findsOneWidget);
+      expect(
+        s.partida.esquadroes,
+        isEmpty,
+        reason: 'só marcou; ainda não atacou',
+      );
+      await tester.tapAt(s.telaDe(arg));
       await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(s.partida.tempo, greaterThan(t0));
-  });
+      expect(s.partida.esquadroes.length, 1);
+      expect(s.partida.esquadroes.single.origem, bra);
+      expect(s.partida.esquadroes.single.destino, arg);
+      expect(s.partida.estado[bra].inteiras, 0);
+      expect(s.selecao, isEmpty);
+      expect(find.textContaining('Agora toque no destino'), findsNothing);
+    },
+  );
 
-  testWidgets('aliado: tocar no meu país e depois no do aliado manda os aviões, que reforçam', (tester) async {
-    final s = await comPartida(tester);
-    s.partida.estado[bra].tropas = 90;
-    expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
-    final dele = rival(s, 1);
-    final antes = s.partida.estado[dele].tropas;
-    await tester.tapAt(s.telaDe(bra));
-    await tester.tapAt(s.telaDe(dele));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes.single.destino, dele);
-    s.partida.iaAtiva = false;
-    for (var i = 0; i < 4000 && s.partida.esquadroes.isNotEmpty; i++) {
-      s.partida.avancar(0.05);
-    }
-    expect(s.partida.estado[dele].dono, 1, reason: 'aliado não é conquistado');
-    expect(s.partida.estado[dele].tropas, greaterThan(antes + 80));
-  });
+  testWidgets(
+    'tocar no meu país de novo desmarca; tocar no oceano limpa a seleção; sem seleção o toque no inimigo não faz nada',
+    (tester) async {
+      final s = await comPartida(tester);
+      await tester.tapAt(s.telaDe(arg)); // sem seleção
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes, isEmpty);
+      await tester.tapAt(s.telaDe(bra));
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.selecao, isEmpty);
+      await tester.tapAt(s.telaDe(bra));
+      await tester.tapAt(const Offset(40, 300)); // Pacífico
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.selecao, isEmpty);
+      expect(s.partida.esquadroes, isEmpty);
+    },
+  );
 
-  testWidgets('aliado: arrastar do meu país até o do aliado também manda, e a seta fica verde (reforço)', (tester) async {
-    final s = await comPartida(tester);
-    s.partida.estado[bra].tropas = 90;
-    s.partida.propor(kJogador, 1);
-    final dele = rival(s, 1);
-    final de = s.telaDe(bra), para = s.telaDe(dele);
-    final g = await tester.startGesture(de);
-    await g.moveTo(Offset.lerp(de, para, 0.5)!);
-    await g.moveTo(para);
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.gestoAtual!.alvo, dele);
-    expect(s.gestoAtual!.reforco, isTrue);
-    await g.up();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.partida.esquadroes.single.destino, dele);
+  testWidgets(
+    'remanejar por toque: tocar no meu país e depois em outro país meu manda os aviões para lá',
+    (tester) async {
+      final s = await comPartida(tester);
+      final mex = idx(mundo, 'MEX');
+      s.partida.estado[mex]
+        ..dono = kJogador
+        ..tropas = 12;
+      await tester.tapAt(s.telaDe(bra));
+      await tester.tapAt(s.telaDe(mex));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.single.origem, bra);
+      expect(s.partida.esquadroes.single.destino, mex);
+      expect(s.partida.estado[bra].inteiras, 0);
+      expect(
+        s.partida.estado[mex].inteiras,
+        12,
+        reason: 'o destino não perde as tropas dele',
+      );
+      expect(s.selecao, isEmpty);
+      // quando chegam, somam no país de destino
+      s.partida.iaAtiva = false;
+      for (var i = 0; i < 4000 && s.partida.esquadroes.isNotEmpty; i++) {
+        s.partida.avancar(0.05);
+      }
+      expect(s.partida.estado[mex].dono, kJogador);
+      expect(s.partida.estado[mex].tropas, greaterThan(12 + kTropasIniciais));
+    },
+  );
 
-    // contra um rival que não é aliado a seta é de ataque
-    final s2 = s;
-    final inimigo = [2, 3].map((f) => rivalOuNulo(s2, f)).whereType<int>().first;
-    s2.partida.estado[bra].tropas = 30;
-    final g2 = await tester.startGesture(de);
-    await g2.moveTo(Offset.lerp(de, s2.telaDe(inimigo), 0.5)!);
-    await g2.moveTo(s2.telaDe(inimigo));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s2.gestoAtual!.reforco, isFalse);
-    await g2.up();
-  });
+  testWidgets(
+    'remanejar por arrasto: arrastar de um país meu e soltar em outro país meu manda as tropas, com seta verde',
+    (tester) async {
+      final s = await comPartida(tester);
+      final mex = idx(mundo, 'MEX');
+      s.partida.estado[mex]
+        ..dono = kJogador
+        ..tropas = 12;
+      final de = s.telaDe(bra), para = s.telaDe(mex);
+      final g = await tester.startGesture(de);
+      await g.moveTo(Offset.lerp(de, para, 0.5)!);
+      await g.moveTo(para);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.gestoAtual!.alvo, mex);
+      expect(
+        s.gestoAtual!.reforco,
+        isTrue,
+        reason: 'país meu como destino: seta verde de reforço',
+      );
+      expect(s.gestoAtual!.origens, [bra]);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.single.origem, bra);
+      expect(s.partida.esquadroes.single.destino, mex);
+      expect(s.partida.estado[mex].inteiras, 12);
+    },
+  );
+
+  testWidgets(
+    'arrastar por vários países meus e soltar num de fora ataca com todos os que o dedo atravessou',
+    (tester) async {
+      final s = await comPartida(tester);
+      final mex = idx(mundo, 'MEX'), col = idx(mundo, 'COL');
+      s.partida.estado[mex]
+        ..dono = kJogador
+        ..tropas = 12;
+      final pontos = [s.telaDe(bra), s.telaDe(mex), s.telaDe(arg)];
+      final g = await tester.startGesture(pontos[0]);
+      await g.moveTo(Offset.lerp(pontos[0], pontos[1], 0.5)!);
+      await g.moveTo(pontos[1]);
+      await tester.pump(const Duration(milliseconds: 50));
+      await g.moveTo(Offset.lerp(pontos[1], pontos[2], 0.5)!);
+      await g.moveTo(pontos[2]);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.gestoAtual!.alvo, arg);
+      expect(s.gestoAtual!.reforco, isFalse);
+      expect(s.gestoAtual!.origens.toSet(), {
+        bra,
+        mex,
+      }, reason: 'col=$col fora do caminho');
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.map((e) => e.origem).toSet(), {bra, mex});
+      expect(s.partida.esquadroes.every((e) => e.destino == arg), isTrue);
+    },
+  );
+
+  testWidgets(
+    'o jogo pausa sozinho quando o app sai de cena, e continua pausado ao voltar até tocar em continuar',
+    (tester) async {
+      final s = await comPartida(tester);
+      expect(s.pausado, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.pausado, isTrue);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.pausado, isTrue, reason: 'ao voltar, o jogo continua parado');
+      expect(find.textContaining('Jogo pausado'), findsOneWidget);
+      final t0 = s.partida.tempo;
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.partida.tempo, t0, reason: 'ninguém ataca nem produz');
+      await tester.tap(find.byKey(const Key('pausar')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.pausado, isFalse);
+      expect(find.textContaining('Jogo pausado'), findsNothing);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.partida.tempo, greaterThan(t0));
+    },
+  );
+
+  testWidgets(
+    'aliado: tocar no meu país e depois no do aliado manda os aviões, que reforçam',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 90;
+      expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
+      final dele = rival(s, 1);
+      final antes = s.partida.estado[dele].tropas;
+      await tester.tapAt(s.telaDe(bra));
+      await tester.tapAt(s.telaDe(dele));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.single.destino, dele);
+      s.partida.iaAtiva = false;
+      for (var i = 0; i < 4000 && s.partida.esquadroes.isNotEmpty; i++) {
+        s.partida.avancar(0.05);
+      }
+      expect(
+        s.partida.estado[dele].dono,
+        1,
+        reason: 'aliado não é conquistado',
+      );
+      expect(s.partida.estado[dele].tropas, greaterThan(antes + 80));
+    },
+  );
+
+  testWidgets(
+    'aliado: arrastar do meu país até o do aliado também manda, e a seta fica verde (reforço)',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 90;
+      s.partida.propor(kJogador, 1);
+      final dele = rival(s, 1);
+      final de = s.telaDe(bra), para = s.telaDe(dele);
+      final g = await tester.startGesture(de);
+      await g.moveTo(Offset.lerp(de, para, 0.5)!);
+      await g.moveTo(para);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.gestoAtual!.alvo, dele);
+      expect(s.gestoAtual!.reforco, isTrue);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.single.destino, dele);
+
+      // contra um rival que não é aliado a seta é de ataque
+      final s2 = s;
+      final inimigo = [
+        2,
+        3,
+      ].map((f) => rivalOuNulo(s2, f)).whereType<int>().first;
+      s2.partida.estado[bra].tropas = 30;
+      final g2 = await tester.startGesture(de);
+      await g2.moveTo(Offset.lerp(de, s2.telaDe(inimigo), 0.5)!);
+      await g2.moveTo(s2.telaDe(inimigo));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s2.gestoAtual!.reforco, isFalse);
+      await g2.up();
+    },
+  );
 
   testWidgets('um arrasto descarta a seleção por toque', (tester) async {
     final s = await comPartida(tester);
@@ -448,101 +706,152 @@ void main() {
     expect(s.selecao, isEmpty);
   });
 
-  testWidgets('o jogo se salva sozinho a cada 5 s de jogo, com o tempo jogado e o percentual do mundo', (tester) async {
-    final s = await comPartida(tester);
-    expect(await tester.runAsync(JogoSalvo.carregar), isNull, reason: 'ainda não deu 5 s');
-    for (var i = 0; i < 110; i++) {
+  testWidgets(
+    'o jogo se salva sozinho a cada 5 s de jogo, com o tempo jogado e o percentual do mundo',
+    (tester) async {
+      final s = await comPartida(tester);
+      expect(
+        await tester.runAsync(JogoSalvo.carregar),
+        isNull,
+        reason: 'ainda não deu 5 s',
+      );
+      for (var i = 0; i < 110; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final m = (await tester.runAsync(JogoSalvo.carregar))!;
+      expect(m['jogado'] as double, closeTo(5, 0.4));
+      expect(m['dom'] as double, closeTo(s.partida.dominio(kJogador), 0.05));
+      expect(JogoSalvo.resumo(m), startsWith('menos de 1 min jogados'));
+    },
+  );
+
+  testWidgets(
+    'o tempo jogado não conta com o jogo pausado nem com o painel aberto, e não depende da velocidade',
+    (tester) async {
+      final s = await comPartida(tester);
+      final j0 = s.jogado;
+      await tester.tap(find.byIcon(Icons.pause));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.jogado, j0, reason: 'pausado');
+      await tester.tap(find.byIcon(Icons.play_arrow));
       await tester.pump(const Duration(milliseconds: 50));
-    }
-    final m = (await tester.runAsync(JogoSalvo.carregar))!;
-    expect(m['jogado'] as double, closeTo(5, 0.4));
-    expect(m['dom'] as double, closeTo(s.partida.dominio(kJogador), 0.05));
-    expect(JogoSalvo.resumo(m), startsWith('menos de 1 min jogados'));
-  });
+      s.velocidade = 3;
+      final j1 = s.jogado;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        s.jogado - j1,
+        closeTo(1, 0.15),
+        reason: '1 s de relógio, mesmo a 3×',
+      );
+    },
+  );
 
-  testWidgets('o tempo jogado não conta com o jogo pausado nem com o painel aberto, e não depende da velocidade', (tester) async {
-    final s = await comPartida(tester);
-    final j0 = s.jogado;
-    await tester.tap(find.byIcon(Icons.pause));
-    for (var i = 0; i < 20; i++) {
+  testWidgets(
+    'sair da tela do jogo salva na hora; jogo acabado apaga o salvo',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.estado[bra].tropas = 66;
+      await tester.pumpWidget(const SizedBox()); // sai da tela: dispose salva
+      final m = (await tester.runAsync(JogoSalvo.carregar))!;
+      expect((m['estado'] as List)[bra][1] as num, closeTo(66, 1.5));
+
+      final s2 = await comPartida(tester);
+      await tester.runAsync(() => JogoSalvo.salvar({'qualquer': 1}));
+      for (final i in s2.partida.mundo.jogaveis) {
+        if (s2.partida.estado[i].dono > kJogador) {
+          s2.partida.estado[i].dono = kNeutro;
+        }
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s2.partida.resultado, Resultado.vitoria);
+      expect(await tester.runAsync(JogoSalvo.carregar), isNull);
+    },
+  );
+
+  testWidgets(
+    'o botão Continentes abre a barra com os 6 continentes; tocar num dá zoom animado nele',
+    (tester) async {
+      final s = await abrir(tester);
+      for (final c in Continente.values) {
+        expect(
+          find.byKey(Key('continente_${c.chave}')),
+          findsNothing,
+          reason: 'barra fechada',
+        );
+      }
+      await tester.tap(find.byKey(const Key('continentes')));
+      await tester.pump(const Duration(milliseconds: 100));
+      for (final c in Continente.values) {
+        expect(
+          find.byKey(Key('continente_${c.chave}')),
+          findsOneWidget,
+          reason: c.nome,
+        );
+        expect(find.text(c.nome), findsOneWidget);
+      }
+      final e0 = s.camera.escala;
+      await tester.tap(find.byKey(const Key('continente_africa')));
       await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(s.jogado, j0, reason: 'pausado');
-    await tester.tap(find.byIcon(Icons.play_arrow));
-    await tester.pump(const Duration(milliseconds: 50));
-    s.velocidade = 3;
-    final j1 = s.jogado;
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(s.jogado - j1, closeTo(1, 0.15), reason: '1 s de relógio, mesmo a 3×');
-  });
+      expect(
+        find.byKey(const Key('continente_africa')),
+        findsNothing,
+        reason: 'a barra se fecha para o zoom usar a tela toda',
+      );
+      expect(
+        s.camera.escala,
+        lessThan(e0 * 1.5),
+        reason: 'o zoom é animado, não pula',
+      );
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.camera.escala, greaterThan(e0 * 1.7));
+      final vista = mundo.vistas[Continente.africa]!;
+      final centro = s.camera.paraTela(vista.center);
+      expect(centro.dx, closeTo(400, 3));
+      expect(
+        centro.dy,
+        closeTo((60 + 400 - 8) / 2, 3),
+        reason: 'centrado na área abaixo dos botões do topo',
+      );
+      final nigeria = s.telaDe(idx(mundo, 'NGA'));
+      expect(
+        Rect.fromLTRB(0, 60, 800, 392).contains(nigeria),
+        isTrue,
+        reason: 'a Nigéria aparece na tela',
+      );
 
-  testWidgets('sair da tela do jogo salva na hora; jogo acabado apaga o salvo', (tester) async {
-    final s = await comPartida(tester);
-    s.partida.estado[bra].tropas = 66;
-    await tester.pumpWidget(const SizedBox()); // sai da tela: dispose salva
-    final m = (await tester.runAsync(JogoSalvo.carregar))!;
-    expect((m['estado'] as List)[bra][1] as num, closeTo(66, 1.5));
+      // outro continente: reabre a barra e a câmera vai para lá
+      await tester.tap(find.byKey(const Key('continentes')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('continente_oceania')));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(
+        s.camera.paraTela(mundo.vistas[Continente.oceania]!.center).dx,
+        closeTo(400, 3),
+      );
+      expect(s.telaDe(idx(mundo, 'AUS')).dx, inInclusiveRange(100, 700));
 
-    final s2 = await comPartida(tester);
-    await tester.runAsync(() => JogoSalvo.salvar({'qualquer': 1}));
-    for (final i in s2.partida.mundo.jogaveis) {
-      if (s2.partida.estado[i].dono > kJogador) s2.partida.estado[i].dono = kNeutro;
-    }
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(s2.partida.resultado, Resultado.vitoria);
-    expect(await tester.runAsync(JogoSalvo.carregar), isNull);
-  });
+      // o botão também fecha a barra sem escolher nada
+      await tester.tap(find.byKey(const Key('continentes')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('continente_africa')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('continentes')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('continente_africa')), findsNothing);
+    },
+  );
 
-  testWidgets('o botão Continentes abre a barra com os 6 continentes; tocar num dá zoom animado nele', (tester) async {
-    final s = await abrir(tester);
-    for (final c in Continente.values) {
-      expect(find.byKey(Key('continente_${c.chave}')), findsNothing, reason: 'barra fechada');
-    }
-    await tester.tap(find.byKey(const Key('continentes')));
-    await tester.pump(const Duration(milliseconds: 100));
-    for (final c in Continente.values) {
-      expect(find.byKey(Key('continente_${c.chave}')), findsOneWidget, reason: c.nome);
-      expect(find.text(c.nome), findsOneWidget);
-    }
-    final e0 = s.camera.escala;
-    await tester.tap(find.byKey(const Key('continente_africa')));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byKey(const Key('continente_africa')), findsNothing, reason: 'a barra se fecha para o zoom usar a tela toda');
-    expect(s.camera.escala, lessThan(e0 * 1.5), reason: 'o zoom é animado, não pula');
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(s.camera.escala, greaterThan(e0 * 1.7));
-    final vista = mundo.vistas[Continente.africa]!;
-    final centro = s.camera.paraTela(vista.center);
-    expect(centro.dx, closeTo(400, 3));
-    expect(centro.dy, closeTo((60 + 400 - 8) / 2, 3), reason: 'centrado na área abaixo dos botões do topo');
-    final nigeria = s.telaDe(idx(mundo, 'NGA'));
-    expect(Rect.fromLTRB(0, 60, 800, 392).contains(nigeria), isTrue, reason: 'a Nigéria aparece na tela');
-
-    // outro continente: reabre a barra e a câmera vai para lá
-    await tester.tap(find.byKey(const Key('continentes')));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.byKey(const Key('continente_oceania')));
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(s.camera.paraTela(mundo.vistas[Continente.oceania]!.center).dx, closeTo(400, 3));
-    expect(s.telaDe(idx(mundo, 'AUS')).dx, inInclusiveRange(100, 700));
-
-    // o botão também fecha a barra sem escolher nada
-    await tester.tap(find.byKey(const Key('continentes')));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byKey(const Key('continente_africa')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('continentes')));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byKey(const Key('continente_africa')), findsNothing);
-  });
-
-  testWidgets('um arrasto no mapa cancela o zoom automático em andamento', (tester) async {
+  testWidgets('um arrasto no mapa cancela o zoom automático em andamento', (
+    tester,
+  ) async {
     final s = await abrir(tester);
     await tester.tap(find.byKey(const Key('continentes')));
     await tester.pump(const Duration(milliseconds: 100));
@@ -556,84 +865,109 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(s.camera.escala, parada, reason: 'o zoom automático parou quando o dedo assumiu');
+    expect(
+      s.camera.escala,
+      parada,
+      reason: 'o zoom automático parou quando o dedo assumiu',
+    );
     await g.up();
   });
 
-  testWidgets('o convite de uma dupla de IAs diz quem convida; o de uma IA sozinha, também', (tester) async {
-    final s = await comPartida(tester);
-    s.partida.pedido = PedidoAlianca(1, s.partida.tempo + 25);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Azuis convidam você para uma aliança'), findsOneWidget);
+  testWidgets(
+    'o convite de uma dupla de IAs diz quem convida; o de uma IA sozinha, também',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.pedido = PedidoAlianca(1, s.partida.tempo + 25);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Azuis convidam você para uma aliança'), findsOneWidget);
 
-    s.partida.pedido = null;
-    s.partida.exigeAvioesForcado = 0; // aceitam: o teste é do texto, não do sorteio
-    expect(s.partida.propor(1, 2), RespostaAlianca.aceitou);
-    s.partida.pedido = PedidoAlianca(1, s.partida.tempo + 25);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Azuis e Marrons convidam você para a aliança deles'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('aceitar')));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(s.partida.membrosAlianca(kJogador), {0, 1, 2});
-  });
+      s.partida.pedido = null;
+      s.partida.exigeAvioesForcado =
+          0; // aceitam: o teste é do texto, não do sorteio
+      expect(s.partida.propor(1, 2), RespostaAlianca.aceitou);
+      s.partida.pedido = PedidoAlianca(1, s.partida.tempo + 25);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.text('Azuis e Marrons convidam você para a aliança deles'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('aceitar')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.partida.membrosAlianca(kJogador), {0, 1, 2});
+    },
+  );
 
-  testWidgets('o painel diz a chance de a IA exigir mais aviões (60% no normal) e a espera depois de recusar', (tester) async {
-    final s = await comPartida(tester);
-    s.partida.exigeAvioesForcado = 1;
-    s.partida.estado[bra].tropas = 1;
-    await tester.tap(find.byKey(const Key('jogadores')));
-    await bomba(tester);
-    await tester.tap(find.byKey(const Key('jogador_1')));
-    await bomba(tester);
-    expect(find.textContaining('60% das vezes'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('aliar')));
-    await bomba(tester);
-    expect(find.textContaining('recusou'), findsOneWidget);
-    expect(find.textContaining('Tente de novo em 20 s'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('jogador_1')));
-    await bomba(tester);
-    await tester.tap(find.byKey(const Key('aliar')));
-    await bomba(tester);
-    expect(find.textContaining('recusou há pouco'), findsOneWidget);
-  });
+  testWidgets(
+    'o painel diz a chance de a IA exigir mais aviões (60% no normal) e a espera depois de recusar',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida.exigeAvioesForcado = 1;
+      s.partida.estado[bra].tropas = 1;
+      await abrirPainel(tester);
+      expect(find.textContaining('60% das vezes'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('aliar_1')));
+      await bomba(tester);
+      expect(find.textContaining('pedido recusado'), findsOneWidget);
+      expect(find.textContaining('Tente de novo em 20 s'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('aliar_1')));
+      await bomba(tester);
+      expect(find.textContaining('recusado há pouco'), findsOneWidget);
+    },
+  );
 
-  testWidgets('toques soltos no mapa antes de começar não iniciam o jogo (o bug de escolher continente e o jogo começar sozinho)', (tester) async {
-    final s = await abrir(tester);
-    // o jogador mexe nas opções e toca no mapa sem querer, várias vezes
-    await tester.tap(find.byKey(const Key('continentes')));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.byKey(const Key('continente_americaNorte')));
-    for (var i = 0; i < 20; i++) {
+  testWidgets(
+    'toques soltos no mapa antes de começar não iniciam o jogo (o bug de escolher continente e o jogo começar sozinho)',
+    (tester) async {
+      final s = await abrir(tester);
+      // o jogador mexe nas opções e toca no mapa sem querer, várias vezes
+      await tester.tap(find.byKey(const Key('continentes')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('continente_americaNorte')));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final onde = s.telaDe(idx(mundo, 'USA'));
+      for (var k = 0; k < 4; k++) {
+        await tester.tapAt(
+          onde + Offset(k * 3.0, 0),
+        ); // onde estavam os botões da barra, agora é mapa
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(
+        s.partida.iniciada,
+        isFalse,
+        reason: 'só o botão Começar inicia o jogo',
+      );
+      expect(s.partida.contagem.every((c) => c == 0), isTrue);
+      expect(s.partida.esquadroes, isEmpty);
+      expect(find.byKey(const Key('comecar')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Cancelar e tocar no mar descartam o país marcado; tocar em outro país troca o marcado',
+    (tester) async {
+      final s = await abrir(tester);
+      await tester.tapAt(s.telaDe(bra));
       await tester.pump(const Duration(milliseconds: 50));
-    }
-    final onde = s.telaDe(idx(mundo, 'USA'));
-    for (var k = 0; k < 4; k++) {
-      await tester.tapAt(onde + Offset(k * 3.0, 0)); // onde estavam os botões da barra, agora é mapa
-      await tester.pump(const Duration(milliseconds: 60));
-    }
-    expect(s.partida.iniciada, isFalse, reason: 'só o botão Começar inicia o jogo');
-    expect(s.partida.contagem.every((c) => c == 0), isTrue);
-    expect(s.partida.esquadroes, isEmpty);
-    expect(find.byKey(const Key('comecar')), findsOneWidget);
-  });
-
-  testWidgets('Cancelar e tocar no mar descartam o país marcado; tocar em outro país troca o marcado', (tester) async {
-    final s = await abrir(tester);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.candidatoInicio, bra);
-    await tester.tap(find.byKey(const Key('cancelar_inicio')));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.candidatoInicio, isNull);
-    expect(s.partida.iniciada, isFalse);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.tapAt(s.telaDe(arg));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.candidatoInicio, arg, reason: 'tocar em outro país troca o marcado');
-    await tester.tapAt(const Offset(40, 300)); // Pacífico
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(s.candidatoInicio, isNull);
-    expect(find.text('Toque no país onde você quer começar'), findsOneWidget);
-  });
+      expect(s.candidatoInicio, bra);
+      await tester.tap(find.byKey(const Key('cancelar_inicio')));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.candidatoInicio, isNull);
+      expect(s.partida.iniciada, isFalse);
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(s.telaDe(arg));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        s.candidatoInicio,
+        arg,
+        reason: 'tocar em outro país troca o marcado',
+      );
+      await tester.tapAt(const Offset(40, 300)); // Pacífico
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.candidatoInicio, isNull);
+      expect(find.text('Toque no país onde você quer começar'), findsOneWidget);
+    },
+  );
 }

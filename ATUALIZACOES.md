@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.8.0 — 2026-12-14
+- **Nível normal mais leve:** decide mais devagar, hesita às vezes e produz menos aviões. O difícil continua o mesmo (e vence o normal).
+- **Painel de Jogadores novo:** aliados lado a lado, em colunas (ícone, nome, territórios e aviões); ao lado de "Aliado" o botão **Reforços** (seus aliados mandam aviões para o seu território mais ameaçado ou mais fraco; cada um só atende de novo depois de 30 s); ao lado de "Neutro" e "Inimigo" os botões **Aliar-se** e **Guerra** (Guerra vale para a aliança inteira da linha). A tela que abria ao tocar no jogador saiu.
+- **Abrir o painel pausa o jogo**, e ele continua pausado ao fechar até você tocar em continuar.
+
 ## v0.7.0 — 2026-12-14
 - **Começar o jogo com confirmação:** tocar num país só o marca, e o jogo começa no botão Começar. (Corrigido o bug em que um toque perdido no mapa começava o jogo sem você.)
 - **Mapa com menos territórios:** países menores que a Bolívia foram juntados ao vizinho (agora são 37 territórios para conquistar). O jogo salvo de antes dessa mudança não pode ser retomado.

@@ -88,7 +88,6 @@ class JogoScreenState extends State<JogoScreen>
 
   @visibleForTesting
   bool get pausado => _pausado;
-  bool _painelAberto = false;
 
   /// Velocidade do jogo (a produção de 1 tropa/s, o voo e a IA andam juntos). Uma das `kVelocidades`.
   double velocidade = 1;
@@ -151,7 +150,7 @@ class JogoScreenState extends State<JogoScreen>
   void _aCadaQuadro(Duration t) {
     final dt = ((t - _ultimo).inMicroseconds / 1e6).clamp(0.0, 0.05);
     _ultimo = t;
-    if (!_pausado && !_painelAberto) {
+    if (!_pausado) {
       partida.avancar(dt * velocidade);
       if (partida.iniciada && !partida.acabou) {
         jogado += dt;
@@ -305,14 +304,15 @@ class JogoScreenState extends State<JogoScreen>
     setState(() => barraContinentes = false);
   }
 
-  /// Abre o painel de jogadores; o jogo fica parado enquanto o jogador decide.
+  /// Abre o painel de jogadores e **pausa o jogo** (o botão de pausa vira ▶ e o aviso "Jogo pausado"
+  /// aparece). O jogo continua pausado ao fechar o painel, até o jogador tocar em continuar: ele
+  /// decidiu alianças e guerras com calma e volta sabendo que o relógio está parado.
   Future<void> abrirJogadores() async {
-    setState(() => _painelAberto = true);
+    setState(() => _pausado = true);
     await showDialog<void>(
       context: context,
       builder: (_) => JogadoresPanel(partida: partida),
     );
-    if (mounted) setState(() => _painelAberto = false);
   }
 
   void _reiniciar() => setState(() {

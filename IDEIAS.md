@@ -16,3 +16,5 @@ Fila de ideias; o que o dono aprovar sobe para o topo do §7 do `AGENTS.md`.
 - **Continentes com mais vida:** miniaturas coloridas pelos donos atuais, % do continente que você domina em cada botão, zoom também por toque duplo no continente.
 - **Diplomacia:** mostrar no painel a chance estimada de aceitar (com base nos aviões e no nível), e pedir ajuda ao aliado em guerra.
 - **Níveis:** modo "personalizado" com um nível por rival; IA normal que também defende a capital; medir contra um humano (telemetria opcional) para calibrar.
+- **Reforços:** pedir a um aliado só (não a todos), escolher o território que recebe, e as IAs pedindo reforços ao jogador.
+- **Painel:** mostrar no cartão de cada rival a chance de aceitar a aliança e a distância até ele.

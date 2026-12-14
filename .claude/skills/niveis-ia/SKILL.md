@@ -11,16 +11,17 @@ Fonte da verdade: `AGENTS.md` §2 (Lógica central → Níveis) e o enum `Dificu
 - Os números de cada nível e o que cada nível faz são decisão do dono. Mudar peso, ritmo ou comportamento pede o OK dele, com o valor atual e o novo. Ajustar para cumprir um pedido dele ("o fácil está médio") não pede de novo: faça, meça e reporte.
 - A VPS segue o `PROTOCOLO_VPS.md`: um `flutter` por vez, `--concurrency=1`. Os duelos de calibração são testes longos: rode um de cada vez.
 
-## 1. O que cada nível faz (v0.7.0)
+## 1. O que cada nível faz (v0.8.0)
 | Parâmetro | Fácil | Normal | Difícil |
 |---|---|---|---|
-| `intervaloIA` (s entre jogadas) | 9 | 2,2 | 1,3 |
-| `passividade` (chance de não fazer nada) | 40% | 0 | 0 |
-| `producao` (fração dos aviões/s) | 0,6 | 1,0 | 1,0 |
+| `intervaloIA` (s entre jogadas) | 9 | 5 | 1,3 |
+| `passividade` (chance de não fazer nada) | 40% | 20% | 0 |
+| `producao` (fração dos aviões/s) | 0,6 | 0,8 | 1,0 |
 | `margem` (aviões a mais que a defesa) | 0 | 3 | 2 |
-| `ruido` (embaralha a nota do alvo) | 14 | 3 | 0,8 |
+| `ruido` (embaralha a nota do alvo) | 14 | 6 | 0,8 |
 | `multiOrigem` (junta territórios no ataque) | não | sim | sim |
 | `defende` | não | não | sim |
+| `reforcoAliado` (parte dos aviões parados que manda quando o jogador pede reforços) | 50% | 40% | 30% |
 
 - **Alvo:** nota = aviões do alvo + distância/50 + sorteio(ruido), menor vence; nunca aliado; guerra declarada −20; aliado de inimigo −8; no difícil, quem está atacando a IA −12 (retaliação).
 - **Ataque (`planoDaIA`):** soma origens, das mais próximas do alvo, até passar de defesa + margem. O fácil só usa a maior base, então não vence alvos que ela sozinha não vence.
@@ -32,7 +33,7 @@ Critério do dono: "o fácil está no mínimo médio" → o fácil tem de ser cl
 
 1. **Duelo:** duas IAs de níveis diferentes, o jogador parado, `diplomaciaAtiva = false`, 24 sementes, posições trocadas nas sementes pares, 420 s, vencedor = maior `dominio`. Use `Partida.nivelPorFaccao[f]` para dar a cada IA o seu nível. O teste permanente `campeonato` em `partida_test.dart` faz isso em versão curta (8 jogos, 360 s, passo 0,1 s) e exige 7 vitórias.
 2. **Crescimento sozinho:** uma IA contra o jogador parado; território médio aos 120 s e 240 s, 12 sementes.
-3. Resultados de referência (v0.7.0, 24 sementes, 420 s): difícil × normal 23 a 1 (96% a 4% do mundo); normal × fácil 24 a 0; difícil × fácil 24 a 0. Crescimento sozinho aos 120 s: fácil ~7 territórios, normal ~26, difícil ~27.
+3. Resultados de referência. v0.7.0 (24 sementes, 420 s, normal antigo com intervalo 2,2 s e produção 1,0): difícil × normal 23 a 1; normal × fácil 24 a 0; difícil × fácil 24 a 0; crescimento sozinho aos 120 s: fácil ~7, normal ~26, difícil ~27. **v0.8.0**, depois de o dono achar o normal duro ("tão difícil quanto o difícil"): normal sozinho 14,3 aos 120 s e 32 aos 240 s; difícil × normal 15 a 1 (16 sementes) e normal × fácil 16 a 0. Candidatos medidos para o normal (intervalo, hesitação, produção, ruído → territórios aos 120 s): 3,6/0,15/0,85/5 → 19; 4,5/0,2/0,8/6 → 15,8; 5,5/0,25/0,75/6 → 12,9; 6,5/0,3/0,7/7 → 10,3 (perto demais do fácil, 7).
 4. Para tentar um recurso novo: crie o teste temporário `test/_camp_test.dart` (duelo e crescimento), ligue o recurso só no difícil e compare com e sem ele **na mesma bateria**, um recurso por vez. Dois recursos juntos escondem qual ajuda e qual atrapalha (foi assim que achei os dois que atrapalhavam).
 
 ## 3. Receitas

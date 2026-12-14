@@ -14,19 +14,21 @@ String textoDoAviso(Aviso a) => switch (a.tipo) {
   TipoAviso.guerra => '${nomeDe(a.a)} → guerra contra ${nomeDe(a.b)}',
 };
 
+/// Resposta a um pedido de aliança. [outro] é o nome (ou os nomes) de quem respondeu; as frases não
+/// conjugam verbo no sujeito, porque pode ser um grupo ("Azuis e Rosas").
 String textoDaResposta(
   RespostaAlianca r,
-  int outro, {
+  String outro, {
   double espera = 0,
 }) => switch (r) {
-  RespostaAlianca.aceitou => '${nomeDe(outro)} aceitou a aliança!',
+  RespostaAlianca.aceitou => 'Aliança fechada com $outro!',
   RespostaAlianca.recusou =>
-    '${nomeDe(outro)} recusou: queria um aliado com mais aviões. Tente de novo em ${espera.ceil()} s.',
+    '$outro: pedido recusado (querem um aliado com mais aviões). Tente de novo em ${espera.ceil()} s.',
   RespostaAlianca.aguarde =>
-    '${nomeDe(outro)} recusou há pouco. Tente de novo em ${espera.ceil()} s.',
+    '$outro: pedido recusado há pouco. Tente de novo em ${espera.ceil()} s.',
   RespostaAlianca.cheia => 'Uma aliança só pode ter $kMaxAlianca jogadores.',
   RespostaAlianca.jaAliados => 'Vocês já são aliados.',
-  RespostaAlianca.eliminado => '${nomeDe(outro)} já foi eliminado.',
+  RespostaAlianca.eliminado => '$outro: já eliminado.',
 };
 
 /// Bolinha na cor da facção com o emblema dela.
@@ -66,7 +68,21 @@ class _EmblemaIconePainter extends CustomPainter {
   bool shouldRepaint(_EmblemaIconePainter old) => old.f != f;
 }
 
-/// Painel "Jogadores": estado de cada facção e, ao tocar numa, as opções Aliar-se e Declarar guerra.
+/// Quem aparece numa linha do painel: os aliados do jogador juntos, cada aliança de rivais junta, e
+/// cada jogador sozinho. Aliados ficam lado a lado, em colunas.
+class _Grupo {
+  _Grupo(this.membros, {this.meu = false});
+
+  final List<int> membros;
+
+  /// A aliança do jogador (sem ele).
+  final bool meu;
+
+  int get representante => membros.first;
+}
+
+/// Painel "Jogadores": cada linha é um jogador (ou uma aliança, com os membros em colunas), com o
+/// estado dele em relação ao jogador e os botões: Reforços (aliados), Aliar-se e Guerra (os demais).
 class JogadoresPanel extends StatefulWidget {
   const JogadoresPanel({super.key, required this.partida});
 
@@ -81,75 +97,90 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
 
   Partida get p => widget.partida;
 
-  Future<void> _acoes(int f) async {
-    final escolha = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final rel = p.relacao(kJogador, f);
-        return AlertDialog(
-          icon: EmblemaIcone(f, tamanho: 44),
-          title: Text(nomeDe(f)),
-          content: Text(
-            'Aviões: ${p.forca(f).round()} (você: ${p.forca(kJogador).round()})\n'
-            'Territórios: ${p.contagem[f]}\n'
-            'Relação: ${_rotulo(rel)}\n\n'
-            'Aliar-se: ${(p.config.dificuldade.exigeAvioes * 100).round()}% das vezes ele só aceita '
-            'se a sua aliança tiver mais aviões que ele.',
-          ),
-          actions: [
-            TextButton(
-              key: const Key('aliar'),
-              onPressed: () => Navigator.pop(ctx, 'aliar'),
-              child: const Text('Aliar-se'),
-            ),
-            TextButton(
-              key: const Key('guerra'),
-              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-              onPressed: () => Navigator.pop(ctx, 'guerra'),
-              child: Text(
-                rel == Relacao.guerra ? 'Já em guerra' : 'Declarar guerra',
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Fechar'),
-            ),
-          ],
-        );
-      },
-    );
-    if (escolha == null) return;
-    setState(() {
-      if (escolha == 'aliar') {
-        final r = p.propor(kJogador, f);
-        _mensagem = textoDaResposta(r, f, espera: p.esperaPara(f));
-      } else {
-        p.declararGuerra(kJogador, f);
-        _mensagem = 'Guerra declarada a ${nomeDe(f)}.';
-      }
-    });
+  String _nomes(List<int> fs) => fs.map(nomeDe).join(' e ');
+
+  List<_Grupo> _grupos() {
+    final meusAliados = [
+      for (final m in p.membrosAlianca(kJogador))
+        if (m != kJogador && p.viva(m)) m,
+    ];
+    final feitos = <int>{kJogador, ...meusAliados};
+    final porTamanho = [for (var f = 1; f < p.faccoes; f++) f]
+      ..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
+    final grupos = <_Grupo>[
+      if (meusAliados.isNotEmpty) _Grupo(meusAliados, meu: true),
+    ];
+    for (final f in porTamanho) {
+      if (feitos.contains(f) || !p.viva(f)) continue;
+      final membros = [
+        for (final m in p.membrosAlianca(f))
+          if (p.viva(m) && !feitos.contains(m)) m,
+      ]..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
+      feitos.addAll(membros);
+      grupos.add(_Grupo(membros));
+    }
+    return grupos;
   }
 
-  static String _rotulo(Relacao r) => switch (r) {
-    Relacao.aliada => 'Aliado',
-    Relacao.guerra => 'Em guerra',
-    Relacao.neutra => 'Neutro',
-  };
+  /// Aliado (da aliança do jogador), em guerra, inimigo (numa aliança de outros) ou neutro.
+  String _estado(_Grupo g) {
+    if (g.meu) return 'Aliado';
+    if (g.membros.any((m) => p.emGuerra(kJogador, m))) return 'Em guerra';
+    return g.membros.length > 1 ? 'Inimigo' : 'Neutro';
+  }
+
+  void _aliar(_Grupo g) => setState(() {
+    final r = p.propor(kJogador, g.representante);
+    _mensagem = textoDaResposta(
+      r,
+      _nomes(g.membros),
+      espera: p.esperaPara(g.representante),
+    );
+  });
+
+  void _guerra(_Grupo g) => setState(() {
+    for (final m in g.membros) {
+      p.declararGuerra(kJogador, m);
+    }
+    _mensagem = g.meu
+        ? 'Aliança rompida. Guerra declarada a ${_nomes(g.membros)}.'
+        : 'Guerra declarada a ${_nomes(g.membros)}.';
+  });
+
+  void _reforcos() => setState(() {
+    final r = p.pedirReforcos(kJogador);
+    _mensagem = switch (r.resposta) {
+      RespostaReforco.enviou =>
+        '${_nomes(r.quem)} mandaram ${r.avioes} aviões para ${widget.partida.mundo.territorios[r.destino!].nome}.',
+      RespostaReforco.aguarde =>
+        'Seus aliados já ajudaram há pouco. Tente de novo em ${r.espera.ceil()} s.',
+      RespostaReforco.semAvioes =>
+        'Seus aliados não têm aviões sobrando agora.',
+      RespostaReforco.semDestino =>
+        'Você não tem território para receber reforços.',
+      RespostaReforco.semAliados => 'Você não tem aliados.',
+    };
+  });
 
   @override
   Widget build(BuildContext context) {
-    final rivais = [for (var f = 1; f < p.faccoes; f++) f]
-      ..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
     final minha = p.membrosAlianca(kJogador);
+    final mortos = [
+      for (var f = 1; f < p.faccoes; f++)
+        if (!p.viva(f)) f,
+    ];
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 340),
+        constraints: BoxConstraints(
+          maxWidth: 820,
+          maxHeight: MediaQuery.of(context).size.height - 24,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
               child: Row(
                 children: [
                   const Expanded(
@@ -175,7 +206,18 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                 child: Text(
                   minha.length > 1
                       ? 'Sua aliança: ${minha.map(nomeDe).join(', ')}'
-                      : 'Você não tem aliança (máximo $kMaxAlianca jogadores). Para vencer é preciso eliminar todos os rivais, aliados inclusive.',
+                      : 'Sem aliança (máximo $kMaxAlianca jogadores). Para vencer, elimine todos os rivais, aliados inclusive.',
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Aliar-se: em ${(p.config.dificuldade.exigeAvioes * 100).round()}% das vezes o rival só aceita se a sua aliança tiver mais aviões.',
+                  key: const Key('dica_alianca'),
                   style: const TextStyle(fontSize: 12, color: Colors.black54),
                 ),
               ),
@@ -192,46 +234,131 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
             Flexible(
               child: ListView(
                 shrinkWrap: true,
-                children: [for (final f in rivais) _linha(f)],
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                children: [
+                  for (final g in _grupos()) _linha(g),
+                  if (mortos.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                      child: Text(
+                        'Eliminados: ${mortos.map(nomeDe).join(', ')}',
+                        style: const TextStyle(color: Colors.black45),
+                      ),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
     );
   }
 
-  Widget _linha(int f) {
-    final viva = p.viva(f);
-    final rel = p.relacao(kJogador, f);
-    final cor = !viva
-        ? Colors.black38
-        : switch (rel) {
-            Relacao.aliada => Colors.green.shade700,
-            Relacao.guerra => Colors.red.shade700,
-            Relacao.neutra => Colors.black54,
-          };
-    return ListTile(
-      key: Key('jogador_$f'),
-      enabled: viva,
-      dense: true,
-      visualDensity: VisualDensity.compact,
-      leading: EmblemaIcone(f, tamanho: 30),
-      title: Text(
-        nomeDe(f),
-        style: const TextStyle(fontWeight: FontWeight.w800),
+  Widget _linha(_Grupo g) {
+    final estado = _estado(g);
+    final cor = switch (estado) {
+      'Aliado' => Colors.green.shade700,
+      'Em guerra' || 'Inimigo' => Colors.red.shade700,
+      _ => Colors.black54,
+    };
+    final emGuerraComTodos = g.membros.every((m) => p.emGuerra(kJogador, m));
+    return Padding(
+      key: Key('grupo_${g.representante}'),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 22,
+              runSpacing: 6,
+              children: [for (final m in g.membros) _coluna(m)],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                estado,
+                key: Key('estado_${g.representante}'),
+                style: TextStyle(fontWeight: FontWeight.w800, color: cor),
+              ),
+              const SizedBox(height: 2),
+              Wrap(
+                spacing: 6,
+                children: [
+                  if (g.meu) ...[
+                    OutlinedButton(
+                      key: const Key('reforcos'),
+                      style: _estiloBotao(Colors.green.shade700),
+                      onPressed: _reforcos,
+                      child: const Text('Reforços'),
+                    ),
+                    OutlinedButton(
+                      key: Key('guerra_${g.representante}'),
+                      style: _estiloBotao(Colors.red.shade700),
+                      onPressed: () => _guerra(g),
+                      child: const Text('Guerra'),
+                    ),
+                  ] else ...[
+                    OutlinedButton(
+                      key: Key('aliar_${g.representante}'),
+                      style: _estiloBotao(Colors.blue.shade700),
+                      onPressed: () => _aliar(g),
+                      child: const Text('Aliar-se'),
+                    ),
+                    if (!emGuerraComTodos)
+                      OutlinedButton(
+                        key: Key('guerra_${g.representante}'),
+                        style: _estiloBotao(Colors.red.shade700),
+                        onPressed: () => _guerra(g),
+                        child: const Text('Guerra'),
+                      ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
-      subtitle: Text(
-        viva
-            ? '${p.contagem[f]} territórios · ${p.forca(f).round()} aviões'
-            : 'Eliminado',
-      ),
-      trailing: Text(
-        viva ? _rotulo(rel) : '—',
-        style: TextStyle(fontWeight: FontWeight.w800, color: cor),
-      ),
-      onTap: viva ? () => _acoes(f) : null,
     );
   }
+
+  static ButtonStyle _estiloBotao(Color cor) => OutlinedButton.styleFrom(
+    foregroundColor: cor,
+    side: BorderSide(color: cor),
+    visualDensity: VisualDensity.compact,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    minimumSize: const Size(0, 34),
+  );
+
+  /// Uma coluna de jogador: ícone ao lado de nome, territórios e aviões.
+  Widget _coluna(int f) => Row(
+    key: Key('jogador_$f'),
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      EmblemaIcone(f, tamanho: 34),
+      const SizedBox(width: 8),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            nomeDe(f),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          Text(
+            '${p.contagem[f]} territórios',
+            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          ),
+          Text(
+            '${p.forca(f).round()} aviões',
+            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          ),
+        ],
+      ),
+    ],
+  );
 }

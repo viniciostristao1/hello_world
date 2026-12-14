@@ -15,7 +15,8 @@ Fonte da verdade: `AGENTS.md` §2 (Lógica central → Diplomacia) e `ARQUITETUR
 ## 1. As regras vigentes e de onde vieram
 Pedido literal do dono (13/12/2026), marcado **[dono]**; o que foi decisão minha vem marcado **[minha]** e deve ser confirmado se virar discussão.
 
-1. **[dono]** O painel Jogadores lista os rivais; tocar num abre **Aliar-se** e **Declarar guerra**.
+1. **[dono]** O painel Jogadores lista os jogadores; cada linha tem os botões na própria linha (sem diálogo): **Reforços** ao lado de "Aliado", **Guerra** ao lado de "Neutro" e "Inimigo" (inimigo = jogador numa aliança de outros) e, **[minha]**, também **Aliar-se** nessas linhas e **Guerra** nos aliados (rompe a aliança). Aliados e blocos aparecem lado a lado, em colunas. Abrir o painel pausa o jogo e ele continua pausado ao fechar.
+1a. **[dono]** **Reforços:** o aliado manda aviões parados ao território do jogador que mais precisa (ver `Partida.pedirReforcos`; 50/40/30% por nível, espera de 30 s por aliado, **[minha]**).
 2. **[dono]** Uma aliança tem **no máximo 3 jogadores** (`kMaxAlianca`).
 3. **[dono]** Aliar-se: a IA decide pelos **aviões**. No **difícil**, em 80% das vezes ela só aceita se o proponente tiver mais aviões que ela; nos outros níveis a exigência é menor (**[minha]**: fácil 40%, normal 60%).
 4. **[dono]** Declarar guerra faz a IA **priorizar** o jogador como alvo; não aumenta a frequência dos ataques.
@@ -46,7 +47,7 @@ A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais
   - ação: `propor(de, para)` → `RespostaAlianca`, `declararGuerra(de, contra)`, `responderPedido(aceitar)`;
   - IA: `_diplomaciaIA(f)` (convida o jogador ou propõe a outra IA), `alvoDaIA(f)` (escolha de alvo, testável), `_proximaDiplomacia()`;
   - interruptores de teste: `iaAtiva` (combate), `diplomaciaAtiva`, `exigeAvioesForcado` (1 = sempre exige, 0 = nunca).
-- Telas: `app/lib/features/jogo/jogadores_panel.dart` (painel, diálogo de ações, textos das respostas) e `jogo_screen.dart` (cartão do convite `_PedidoEAvisos` e `_textoDoConvite`).
+- Telas: `app/lib/features/jogo/jogadores_panel.dart` (painel em linhas: uma por jogador ou por aliança, membros em colunas; botões Reforços e Guerra nos aliados, Aliar-se e Guerra nos demais; textos das respostas) e `jogo_screen.dart` (cartão do convite `_PedidoEAvisos` e `_textoDoConvite`).
 - Testes: `app/test/partida_test.dart` (grupos `diplomacia`, `diplomacia por nível`) e `app/test/jogo_screen_test.dart` (painel, convite, espera).
 
 ## 3. Receitas
