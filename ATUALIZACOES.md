@@ -2,6 +2,14 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.7.0 — 2026-12-14
+- **Começar o jogo com confirmação:** tocar num país só o marca, e o jogo começa no botão Começar. (Corrigido o bug em que um toque perdido no mapa começava o jogo sem você.)
+- **Mapa com menos territórios:** países menores que a Bolívia foram juntados ao vizinho (agora são 37 territórios para conquistar). O jogo salvo de antes dessa mudança não pode ser retomado.
+- **Remanejar tropas:** dá para mandar aviões para um país seu, arrastando ou tocando (a seta fica verde). Arrastar por vários países seus e soltar num de fora ataca com todos.
+- **Pausa automática:** o jogo retomado abre pausado, e o jogo pausa quando você sai do app.
+- **Níveis de verdade:** o fácil ficou bem mais fraco (lento, hesitante, produz menos), o normal é o de antes e o difícil defende e retalia, vencendo o normal.
+- O botão JOGAR do menu virou **NOVO JOGO**.
+
 ## v0.6.0 — 2026-12-13 (reúne Retomar, Continentes e as novidades abaixo)
 - **Aviões bônus:** no menu, escolha +10, +20, +30 ou +50 aviões a mais no seu país inicial.
 - **Convites de aliança mais espertos:** uma dupla de aliados pode convidar você para a aliança deles ("Azuis e Verdes convidam você..."). No nível fácil os convites chegam mais cedo e mais vezes; no difícil, tarde e raramente.

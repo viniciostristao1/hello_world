@@ -33,14 +33,27 @@ class _MenuScreenState extends State<MenuScreen> {
   void initState() {
     super.initState();
     Mundo.carregar().then((m) {
-      if (mounted) setState(() => _mundo = m);
+      if (!mounted) return;
+      setState(() => _mundo = m);
+      _validarSalvo();
     });
     _recarregarSalvo();
   }
 
+  /// Um jogo salvo de outro mapa (índices que mudaram) não pode ser retomado: some do menu em vez de
+  /// mostrar um cartão que não funciona.
+  Future<void> _validarSalvo() async {
+    final m = _mundo, s = _salvo;
+    if (m == null || s == null || Partida.deJson(m, s) != null) return;
+    await JogoSalvo.apagar();
+    if (mounted) setState(() => _salvo = null);
+  }
+
   Future<void> _recarregarSalvo() async {
     final s = await JogoSalvo.carregar();
-    if (mounted) setState(() => _salvo = s);
+    if (!mounted) return;
+    setState(() => _salvo = s);
+    await _validarSalvo();
   }
 
   static const _nomesNivel = {
@@ -57,7 +70,7 @@ class _MenuScreenState extends State<MenuScreen> {
     await _recarregarSalvo();
   }
 
-  /// JOGAR começa um jogo novo; se há um salvo, pergunta antes, porque ele será apagado.
+  /// NOVO JOGO começa um jogo novo; se há um salvo, pergunta antes, porque ele será apagado.
   Future<void> _jogar(Mundo mundo) async {
     if (_salvo != null) {
       final ok = await showDialog<bool>(
@@ -350,7 +363,7 @@ class _Painel extends StatelessWidget {
           SizedBox(
             height: 60,
             child: FilledButton.icon(
-              key: const Key('jogar'),
+              key: const Key('novo_jogo'),
               style: FilledButton.styleFrom(
                 backgroundColor: _verde,
                 disabledBackgroundColor: Colors.white24,
@@ -369,7 +382,7 @@ class _Painel extends StatelessWidget {
                 mundo != null ? Icons.play_arrow_rounded : Icons.hourglass_top,
                 size: 34,
               ),
-              label: Text(mundo != null ? 'JOGAR' : 'CARREGANDO'),
+              label: Text(mundo != null ? 'NOVO JOGO' : 'CARREGANDO'),
             ),
           ),
         ],

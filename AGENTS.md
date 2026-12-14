@@ -23,6 +23,7 @@ Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa
 | Skill | Por que existe | Quando usar | Como operar | Fonte da verdade |
 |---|---|---|---|---|
 | [`publicar-conquista`](.claude/skills/publicar-conquista/SKILL.md) | Publicar tem ordem fixa (versão, CI, release) | terminou uma mudança do app e vai entregar o APK | verificar → versão → push → CI verde → `release.sh` → conferir o APK → link | §4 e `PROTOCOLO_VPS.md` |
+| [`niveis-ia`](.claude/skills/niveis-ia/SKILL.md) | Mudar um nível de IA sem medir já deixou o fácil igual ao normal e o difícil perdendo do normal | dono acha um nível fácil ou difícil demais; comportamento novo de IA; número do enum `Dificuldade` | ler `IMPOSSIVEL.md` → duelo antes → mudar um recurso por vez → duelo depois → docs | §2 (Níveis), `IMPOSSIVEL.md` e `Dificuldade` |
 | [`diplomacia-aliancas`](.claude/skills/diplomacia-aliancas/SKILL.md) | A diplomacia mistura pedidos do dono, números por nível e decisões minhas; mexer sem mapa quebra testes estatísticos | pedido de regra, número ou texto de aliança, guerra ou convite; bug nelas | ler as regras ([dono] × [minha]) → escrever o teste → mudar `Partida` → suíte inteira → docs | §2 (Diplomacia) e `ARQUITETURA.md` |
 
 ## 1. Regras de ouro
@@ -56,15 +57,19 @@ Jogo **Flutter** de guerra por territórios, **igual ao State.io, mas com o mapa
 - **Fim do arrasto:** `onScaleEnd` dispara também quando entra um segundo dedo; só se envia com `pointerCount == 0` (v0.1.0).
 
 **Lógica central:**
+- **Níveis das IAs** (skill `niveis-ia`; enum `Dificuldade`): fácil decide a cada ~9 s, hesita em 40% das jogadas, produz 60%, ataca só com a maior base e sem margem; normal decide a cada ~2,2 s, junta origens, margem 3; difícil decide a cada ~1,3 s, quase sem ruído, margem 2 e **defende** (reforça a tempo o território que vai ser atacado, não usa como origem território ameaçado e prefere como alvo quem a ataca). A produção do difícil é a do normal: a vantagem é inteligência. Medido por duelos entre níveis (difícil × normal 23 a 1; normal × fácil 24 a 0; 24 sementes, 420 s) e coberto por `inteligência por nível` em `partida_test.dart`. O que não funcionou (prever a produção do alvo, remanejar o interior, evacuar) está em `IMPOSSIVEL.md`.
+- **Começar a partida** (v0.7.0): tocar num país antes de começar só o marca (anel e "Começar em X?" com Começar e Cancelar); quem inicia é o botão Começar. Antes, qualquer toque no mapa iniciava o jogo, e toques perdidos depois de escolher um continente começavam o jogo sem o jogador.
+- **Pausa automática** (v0.7.0): o jogo retomado pelo botão Retomar abre pausado; ao sair do app (`AppLifecycleState` diferente de `resumed`) o jogo pausa e continua pausado ao voltar, até tocar em continuar.
+- **Remanejar tropas** (v0.7.0): o destino de um arrasto ou de um toque pode ser um país seu. Arrastar de A e soltar em B (seu) manda as tropas de A para B (seta verde); arrastar por A, B e soltar em C (de fora) ataca C com A e B. Por toque: tocar num país seu o marca e tocar em qualquer outro país (inclusive seu) manda os aviões; vários origens só pelo arrasto.
 - **Aviões bônus** (v0.6.0): o menu oferece +10, +20, +30 ou +50 (padrão +10) aviões a mais no país inicial do jogador (`Config.bonusAvioes`, somado em `Partida.iniciar`); as IAs começam com 25. Fica no jogo salvo (`bon`).
 - **Continentes** (v0.5.0): botão no topo abre a `ContinentesBar` (6 botões quadrados, cada um com o mapa recortado do continente). Tocar num continente fecha a barra e anima a câmera (0,7 s, `_AnimacaoCamera` no ticker) até enquadrar a janela dele na tela inteira abaixo dos botões do topo; um arrasto do dedo cancela a animação. As janelas (`Mundo.vistas`) vêm de `VISTAS` em `gerar_mapa.py` (caixas de lon/lat projetadas): janela, e não a caixa dos territórios, porque a Rússia é Europa no Natural Earth mas vai até o Pacífico. América do Norte inclui a Central e o Caribe. Mexer numa janela é mexer no script e regerar (os territórios saem idênticos, então os jogos salvos continuam valendo).
-- **Retomar** (v0.4.0, no estilo do Mateflow): o jogo em andamento vai para `shared_preferences` (`JogoSalvo`, chave `jogo_salvo_v1`) a cada 5 s de jogo, ao sair da tela e quando o app vai para segundo plano; jogo acabado apaga o salvo. O conteúdo é `Partida.toJson()` mais `jogado` (segundos de jogo de verdade: sem pausa, sem painel aberto e sem contar a velocidade escolhida), `dom` (fração do mundo em área, `Partida.dominio`) e `vel`. O menu mostra o cartão verde RETOMAR com "N min jogados · P% do mundo" quando há salvo; JOGAR com salvo pergunta antes, porque apaga. `Partida.deJson` devolve nulo se o mapa mudou (`assinaturaDe`), a versão é outra ou o dado está quebrado; nesse caso o menu descarta o salvo. O gerador aleatório não é salvo (a IA retomada segue outra sequência).
+- **Retomar** (v0.4.0, no estilo do Mateflow): o jogo em andamento vai para `shared_preferences` (`JogoSalvo`, chave `jogo_salvo_v1`) a cada 5 s de jogo, ao sair da tela e quando o app vai para segundo plano; jogo acabado apaga o salvo. O conteúdo é `Partida.toJson()` mais `jogado` (segundos de jogo de verdade: sem pausa, sem painel aberto e sem contar a velocidade escolhida), `dom` (fração do mundo em área, `Partida.dominio`) e `vel`. O menu mostra o cartão verde RETOMAR com "N min jogados · P% do mundo" quando há salvo; NOVO JOGO com salvo pergunta antes, porque apaga. `Partida.deJson` devolve nulo se o mapa mudou (`assinaturaDe`), a versão é outra ou o dado está quebrado; nesse caso o menu descarta o salvo. O gerador aleatório não é salvo (a IA retomada segue outra sequência).
 - **Dois jeitos de atacar** (`JogoScreenState`, v0.3.1): arrastar (seta) ou tocar. No toque, tocar em país seu o marca/desmarca (`selecao`, anel branco), tocar em qualquer outro país manda para lá todos os aviões dos marcados (`Partida.enviar`) e limpa a seleção, e tocar no oceano limpa. O destino pode ser inimigo, neutro ou aliado (aliado reforça). Começar um arrasto descarta a seleção. Território conquistado sai da seleção. Reforçar território *seu* é só pelo arrasto (tocar nele marca de novo).
 - **Diplomacia** (`Partida`; detalhes e receitas na skill `diplomacia-aliancas`): relações neutra, aliada ou em guerra. `aliancas` guarda conjuntos de 2 a 3 facções (`kMaxAlianca`); `declararGuerra` é simétrica e, entre aliados, tira só quem declarou. `propor(de, para)`: cada membro da aliança do alvo decide; se o proponente (força da aliança dele, `forcaGrupo`: aviões parados mais voando) é mais forte, aceita; se não é, recusa com a chance `exigeAvioes` do nível (fácil 40%, normal 60%, difícil 80%) e aceita nas demais. Recusado, o jogador espera 20 s para insistir com o mesmo. Aliança desfaz a guerra entre os novos aliados. A IA nunca ataca aliado (`alvoDaIA`), prioriza quem está em guerra com ela (−20) e, menos, aliados dos inimigos (−8); a guerra não aumenta a frequência. Tropas a território de aliado reforçam. As IAs se aliam entre si (o proponente precisa ter a aliança mais forte) e convidam o jogador (`pedido`, 25 s; ele decide sem a regra dos aviões); uma dupla pode convidar o terceiro (o cartão diz "Azuis e Verdes convidam você para a aliança deles"), e ninguém convida em nome de aliança com alguém em guerra com o jogador. O nível manda no convite: fácil convida a partir de 8 s, normal 25 s, difícil 60 s, com rodadas e chances decrescentes (`Dificuldade`). Vitória segue sendo eliminar todos os rivais, aliados inclusive.
 - `Partida.enviar` manda `floor(tropas)` de cada origem e deixa a fração; chegada em território alheio só conquista com mais aviões que a defesa.
 - A produção do `avancar` roda antes das chegadas do mesmo quadro: por isso, nos testes, os números no instante do pouso são exatos.
 - `Mundo.ondeToca`: o menor país que contém o ponto vence (Lesoto dentro da África do Sul); sem acerto, vale a âncora mais próxima dentro da tolerância (dedo em país pequeno).
-- **Países pequenos são juntados** em `gerar_mapa.py`: menor que o Paraguai (`PAIS_REFERENCIA`) vira parte do vizinho de maior fronteira comum, e as arestas comuns somem (`unir`) para não aparecer linha por dentro do território; enclave (Lesoto) é descartado. Ilhotas sem vizinho com maior anel abaixo de `MIN_AREA` (14 unidades²) ficam só no desenho (`jogavel: false`).
+- **Países pequenos são juntados** em `gerar_mapa.py`: menor que a **Bolívia** (`PAIS_REFERENCIA`; o dono trocou o Paraguai pela Bolívia em 2026-12-14, "países do tamanho da Bolívia pra mais") vira parte do vizinho de maior fronteira comum, e as arestas comuns somem (`unir`) para não aparecer linha por dentro do território; enclave (Lesoto) é descartado. Ilha sem vizinho só é jogável se o grupo tiver 1/4 da área da Bolívia e o maior anel passar de `MIN_AREA` (as Kerguelen ficam só no desenho). Resultado: 100 territórios, 37 jogáveis. Mudar a régua muda índices e a assinatura do mapa: o menu descarta o jogo salvo de outro mapa.
 - `Mundo.indiceDe(id)` aceita o id de qualquer país: devolve o território que o contém (nos testes, `LSO` e `ZAF` dão o mesmo índice).
 
 ## 3. Verificação local
@@ -95,38 +100,18 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 ## 6. Canal externo
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
-## 7. Estado atual (2026-12-13)
-- A versão `0.6.0+8` foi enviada ao GitHub e **publicada em 2026-12-13** a pedido do dono ("pode pushar tudo quando pronto"): release `v0.6.0`, APK baixado e aberto como zip (mapa e arte do menu dentro, 3 ABIs) (`viniciostristao1/hello_world`, público); **v0.3.1 publicada em 2026-12-13** (APK baixado e aberto como zip; a v0.1.0 tinha o mapa preso numa faixa do topo; APK universal de 42,6 MB, arm64-v8a + armeabi-v7a + x86_64, com o `mundo.json` dentro). Link fixo: `https://github.com/viniciostristao1/hello_world/releases/latest/download/hello-world.apk`. A 1ª CI precisou de `workflow_dispatch` (o push inicial não casou o filtro `app/**`).
-- **Testes:** 79 verdes (`mundo`, `partida`, `jogo_screen`, `menu`, `jogo_salvo`, `versao`), `analyze` limpo. Guarda de docs: "ok".
-- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** escolher o país inicial, arrastar de país próprio até outro (seta + aviões) ou tocar no país próprio e depois no destino (ataque por toque, vários países marcados juntam), reforço a aliado pelos dois jeitos (seta verde no arrasto), arrastar de vários países seus no mesmo ataque, mover e dar zoom no mapa, 1 a 6 rivais em 3 níveis, velocidade do jogo 0,25× a 3×, aviões a 1/8 da velocidade original, mar azul médio, menu com a arte do dono, até 12 jogadores, painel de jogadores com diplomacia (aliar-se, declarar guerra, pedidos de aliança das IAs, aliança de até 3), logo do dono como ícone, sem a barra superior, barra de domínio, pausa, tela de vitória e derrota.
-- **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho com 73 territórios jogáveis, tamanho dos toques); o APK foi baixado e aberto como zip, mas não instalado.
-- **Decisões minhas na v0.6.0, a confirmar com o dono:**
-  - o bônus de aviões vale só para o jogador, no país inicial, e o padrão é +10 (o menor dos quatro que ele listou; antes não havia bônus);
-  - fácil 40% e normal 60% de exigência de aviões (o dono só fixou o difícil em 80%); fácil convida a partir de 8 s e normal de 25 s;
-  - "mais aviões" conta a aliança inteira do proponente; espera de 20 s depois de uma recusa;
-  - recusa de uma IA a um proponente mais fraco é sorteada (no difícil, 20% das vezes ela aceita mesmo assim).
-- **Decisões minhas nos Continentes (v0.5.0), a confirmar com o dono:**
-  - a barra de baixo se fecha ao escolher o continente (com ela aberta sobrava pouca altura e o zoom ficava de 1,2×; fechada é ~1,8× sobre o mapa inteiro); para ir a outro continente, toca-se no botão de novo;
-  - a Rússia conta como Ásia no zoom; a Europa vai até o meridiano 45 e a latitude 72;
-  - as miniaturas são estáticas (terra cinza, sem donos).
-- **Decisões minhas no Retomar (v0.4.0), a confirmar com o dono:**
-  - "percentual do mundo" = fatia da **área** dos territórios jogáveis (não a contagem de territórios: com países juntados, a contagem seria enganosa); trocar é uma linha em `Partida.dominio`;
-  - "minutos jogados" = tempo de jogo de verdade, sem pausa nem painel aberto e sem multiplicar pela velocidade;
-  - o cartão só aparece com jogo em andamento: ao ganhar ou perder, o salvo some (não há "último jogo" arquivado);
-  - JOGAR com salvo pede confirmação e apaga o salvo.
-- **Decisões minhas na diplomacia (v0.3.0), a confirmar com o dono:**
-  - "mais aviões" = total de aviões (parados mais voando), não só os do território;
-  - a guerra só dá prioridade de alvo, não ataca mais vezes;
-  - o painel pausa o jogo enquanto está aberto;
-  - IA que pede aliança ao jogador não depende de aviões (a decisão é dele); IA com IA segue a regra dos aviões;
-  - para vencer ainda é preciso eliminar todos, aliados inclusive (declarar guerra antes).
-- **Decisões minhas anteriores que o dono ainda não viu** (mudar se não gostar):
-  - jogo deitado (paisagem) e em tela cheia;
-  - vitória = eliminar todos os rivais, como no State.io (não precisa tomar os neutros);
-  - dos 135 territórios do mapa, 73 são jogáveis; ilhotas (Maldivas, Tuvalu...) ficam só no desenho;
-  - emblemas das facções são formas simples (escudo, asas, coração, estrela...), não os leões e águias do State.io.
-- **Pendências (precisam do dono):** ícone do app (hoje é o padrão do Flutter) e jogar a primeira versão para dizer o que ajustar.
-- **Próximos passos prováveis** (em `IDEIAS.md`): ajustes de fidelidade ao State.io depois que o dono jogar a primeira versão.
+## 7. Estado atual (2026-12-14)
+- A versão `0.7.0+9` está no GitHub (`viniciostristao1/hello_world`, público); a v0.6.0 foi a última publicada e conferida antes dela. Publicação da 0.7.0: ver o fim deste §7.
+- **Testes:** 92 verdes (`mundo`, `partida`, `jogo_screen`, `menu`, `jogo_salvo`, `versao`), `analyze` limpo. Guarda de docs: "ok".
+- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** começar com confirmação, arrastar e tocar para mandar aviões (ataque, reforço a aliado, remanejar para país seu), zoom e arrasto do mapa, Continentes, Retomar com pausa automática, 2 a 12 jogadores em 3 níveis com IA diferente em cada, aviões bônus, diplomacia (aliar-se, guerra, convites de IA e de dupla), velocidade 0,25× a 3×, tela de vitória e derrota.
+- **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho, tamanho dos toques), o salvamento quando o Android mata o app, e a dificuldade contra um humano (os níveis foram medidos só IA × IA).
+- **Decisões minhas na v0.7.0, a confirmar com o dono:**
+  - o fácil ficou bem mais lento que o antigo (decide a cada ~9 s, hesita em 40%, produz 60%): sozinho chega a ~7 territórios em 2 min contra ~26 do normal; se achar fraco demais, é só `Dificuldade.facil`;
+  - o difícil não ganha aviões de graça, só inteligência (defesa e retaliação);
+  - tocar num país seu depois de marcar outro agora é o destino (remanejar); marcar vários países por toque deixou de existir (vários origens só pelo arrasto);
+  - o jogo salvo de antes da mudança do mapa (Bolívia) foi descartado, porque os índices dos territórios mudaram.
+- **Decisões minhas anteriores, ainda a confirmar:** diplomacia (fácil 40% e normal 60% de exigência de aviões, convites a partir de 8 s e 25 s, espera de 20 s depois de recusa, "mais aviões" = aliança inteira); Continentes (a barra se fecha ao escolher, a Rússia conta como Ásia no zoom, miniaturas estáticas); Retomar (percentual = área, minutos = tempo de jogo de verdade, só jogo em andamento, NOVO JOGO apaga o salvo); jogo deitado, vitória = eliminar todos (aliados inclusive), emblemas simples.
+- **Pendências do dono:** jogar a versão e dizer o que ajustar.
 
 ## 8. O jogo (referência)
 **O que é:** guerra por territórios no mapa-múndi. Cada país é um território que produz tropas; você arrasta de um país seu até outro e as tropas voam em aviõezinhos; passando da defesa, o país é seu. As regras estão no `ARQUITETURA.md`.

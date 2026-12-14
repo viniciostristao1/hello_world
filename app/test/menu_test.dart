@@ -20,16 +20,16 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: MenuScreen()));
     // o mapa carrega de forma assíncrona; espera até o botão deixar de dizer "CARREGANDO"
-    for (var i = 0; i < 20 && find.text('JOGAR').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 20 && find.text('NOVO JOGO').evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
       await tester.pump();
     }
-    expect(find.text('JOGAR'), findsOneWidget, reason: 'o mapa não terminou de carregar');
+    expect(find.text('NOVO JOGO'), findsOneWidget, reason: 'o mapa não terminou de carregar');
   }
 
   testWidgets('o menu mostra título, rivais, nível e Jogar sem estourar a tela, e as escolhas chegam na partida', (tester) async {
     await abrir(tester);
-    expect(find.text('JOGAR'), findsOneWidget);
+    expect(find.text('NOVO JOGO'), findsOneWidget);
     for (final n in [2, 3, 4, 6, 9, 12]) {
       expect(find.byKey(Key('jogadores_$n')), findsOneWidget);
     }
@@ -49,7 +49,7 @@ void main() {
     await tester.tap(find.byKey(const Key('jogadores_12')));
     await tester.tap(find.byKey(const Key('nivel_dificil')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('jogar')));
+    await tester.tap(find.byKey(const Key('novo_jogo')));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 600));
     final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
@@ -92,13 +92,20 @@ void main() {
     expect(tela.partida.estado[mundo.indiceDe('BRA')!].tropas, closeTo(77, 0.5));
     expect(tela.velocidade, 2);
     expect(tela.jogado, closeTo(740, 1));
+    expect(tela.pausado, isTrue, reason: 'o jogo retomado começa pausado');
+    final t0 = tela.partida.tempo;
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tela.partida.tempo, t0);
+    await tester.tap(find.byKey(const Key('pausar')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tela.partida.tempo, greaterThan(t0));
   });
 
-  testWidgets('JOGAR com jogo salvo pergunta antes; cancelar mantém o salvo e confirmar o apaga', (tester) async {
+  testWidgets('NOVO JOGO com jogo salvo pergunta antes; cancelar mantém o salvo e confirmar o apaga', (tester) async {
     final mundo = carregarMundoDeTeste();
     SharedPreferences.setMockInitialValues({JogoSalvo.chave: jsonEncode(jogoSalvo(mundo))});
     await abrir(tester);
-    await tester.tap(find.byKey(const Key('jogar')));
+    await tester.tap(find.byKey(const Key('novo_jogo')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Começar um jogo novo?'), findsOneWidget);
     await tester.tap(find.byKey(const Key('cancelar_novo')));
@@ -106,7 +113,7 @@ void main() {
     expect(find.byType(JogoScreen), findsNothing);
     expect(find.byKey(const Key('retomar')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('jogar')));
+    await tester.tap(find.byKey(const Key('novo_jogo')));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('confirmar_novo')));
     await tester.pump(const Duration(milliseconds: 100));
@@ -116,13 +123,13 @@ void main() {
     expect(salvo, isNull, reason: 'o jogo novo apagou o salvo');
   });
 
-  testWidgets('um salvo de outro mapa não retoma: some em vez de quebrar', (tester) async {
+  testWidgets('um salvo de outro mapa (índices que mudaram) nem aparece como Retomar: o menu o descarta', (tester) async {
     final mundo = carregarMundoDeTeste();
     SharedPreferences.setMockInitialValues({JogoSalvo.chave: jsonEncode({...jogoSalvo(mundo), 'sig': 'mapa-antigo'})});
     await abrir(tester);
-    await tester.tap(find.byKey(const Key('retomar')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(JogoScreen), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('retomar')), findsNothing);
+    expect(find.byType(JogoScreen), findsNothing);
+    expect(await tester.runAsync(JogoSalvo.carregar), isNull, reason: 'o salvo inválido foi apagado');
   });
 }

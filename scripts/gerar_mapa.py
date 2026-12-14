@@ -14,7 +14,7 @@ O que faz (só biblioteca padrão, para rodar na VPS sem instalar nada):
  5. marca como jogável (j=1) o país cujo maior anel passa de MIN_AREA; os pequenos demais
     continuam no desenho, mas sem dono (fundo).
 
-Países menores que o Paraguai são juntados (`unir`): primeiro ao vizinho com quem mais dividem fronteira;
+Países menores que a Bolívia são juntados (`unir`): primeiro ao vizinho com quem mais dividem fronteira;
 ilha sem fronteira, ao vizinho mais perto do mesmo continente (até DIST_MAX). O território leva o nome e o
 id do maior membro, e "m" lista todos os ids do grupo.
 
@@ -32,7 +32,7 @@ import sys
 ESCALA = 330.0       # unidades do mapa por unidade de projeção (largura total ~ 2000)
 TOL = 0.9            # tolerância do Douglas-Peucker, em unidades do mapa
 MIN_RING = 4.0       # anel com menos área que isto (unidades²) some, exceto o maior do país
-PAIS_REFERENCIA = 'PRY'  # país menor que o Paraguai é juntado a um vizinho (pedido do dono, 13/12/2026)
+PAIS_REFERENCIA = 'BOL'  # país menor que a Bolívia é juntado a um vizinho (dono, 13/12/2026: era o Paraguai; "tamanho da Bolívia pra mais")
 DIST_MAX = 450.0     # ilha sem fronteira só se junta a vizinho do mesmo continente a até isto (unidades)
 # Janela geográfica de cada continente (lon0, lon1, lat0, lat1) para o botão Continentes do jogo: o
 # zoom enquadra esta janela e o desenho em miniatura recorta o mapa nela. Janela, e não a caixa dos
@@ -264,7 +264,7 @@ def main():
         maior = aneis[0]
         aneis = [maior] + [r for r in aneis[1:] if area(r) >= MIN_RING]
         brutos.append({'id': cs[principal]['id'], 'n': cs[principal]['n'], 'c': cs[principal]['c'],
-                       'm': sorted(cs[k]['id'] for k in ids), 'ring': aneis, 'area': area(maior)})
+                       'm': sorted(cs[k]['id'] for k in ids), 'ring': aneis, 'area': area(maior), 'total': d['area']})
     xs = [x for c in brutos for r in c['ring'] for x, _ in r]
     ys = [y for c in brutos for r in c['ring'] for _, y in r]
     x0, y0 = min(xs), min(ys)
@@ -272,7 +272,7 @@ def main():
     for c in brutos:
         ax, ay = ancora(c['ring'][0])
         t.append({
-            'id': c['id'], 'n': c['n'], 'c': c['c'], 'j': 1 if c['area'] >= MIN_AREA else 0, 'm': c['m'],
+            'id': c['id'], 'n': c['n'], 'c': c['c'], 'j': 1 if c['area'] >= MIN_AREA and (len(c['m']) > 1 or c['total'] >= limite * 0.25) else 0, 'm': c['m'],
             'a': [round((ax - x0) * 10), round((ay - y0) * 10)],
             'p': [[round(v * 10) for x, y in r for v in (x - x0, y - y0)] for r in c['ring']],
         })

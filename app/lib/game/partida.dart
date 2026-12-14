@@ -23,12 +23,27 @@ const int kMaxAdversarios = 11;
 /// Máximo de jogadores numa mesma aliança.
 const int kMaxAlianca = 3;
 
-/// Nível do jogo. Além do ritmo da IA, o nível manda na diplomacia: no fácil as IAs convidam o
-/// jogador cedo e com frequência e aceitam quase tudo; no difícil convidam tarde e raramente, e
-/// quase sempre exigem que o proponente tenha mais aviões.
+/// Nível do jogo: define a inteligência e o ritmo das IAs e como elas negociam.
+///
+/// Combate (ver a skill `niveis-ia`):
+/// - fácil: devagar (decide a cada ~9 s), produz 60%, hesita (40% das jogadas não fazem nada),
+///   escolhe alvo quase ao acaso e ataca só com a maior base e sem folga (margem 0);
+/// - normal: decide a cada ~2,2 s, ataca o alvo mais barato e perto juntando origens, folga de 3;
+/// - difícil: decide a cada ~1,3 s, escolhe o alvo quase sem ruído, folga de 2 e **defende**: reforça o
+///   território que vai ser atacado antes de o ataque chegar, não esvazia um território ameaçado para
+///   atacar e prefere como alvo quem a está atacando (é o que o faz vencer o normal).
+///
+/// Diplomacia: no fácil as IAs convidam o jogador cedo e aceitam quase tudo; no difícil convidam
+/// tarde e raramente, e quase sempre exigem que o proponente tenha mais aviões.
 enum Dificuldade {
   facil(
-    intervaloIA: 3.6,
+    intervaloIA: 9,
+    producao: 0.6,
+    margem: 0,
+    ruido: 14,
+    passividade: 0.4,
+    multiOrigem: false,
+    defende: false,
     pedidoDesde: 8,
     diploMin: 12,
     diploMax: 25,
@@ -37,6 +52,12 @@ enum Dificuldade {
   ),
   normal(
     intervaloIA: 2.2,
+    producao: 1.0,
+    margem: 3,
+    ruido: 3,
+    passividade: 0,
+    multiOrigem: true,
+    defende: false,
     pedidoDesde: 25,
     diploMin: 25,
     diploMax: 50,
@@ -45,6 +66,12 @@ enum Dificuldade {
   ),
   dificil(
     intervaloIA: 1.3,
+    producao: 1.0,
+    margem: 2,
+    ruido: 0.8,
+    passividade: 0,
+    multiOrigem: true,
+    defende: true,
     pedidoDesde: 60,
     diploMin: 40,
     diploMax: 80,
@@ -54,6 +81,12 @@ enum Dificuldade {
 
   const Dificuldade({
     required this.intervaloIA,
+    required this.producao,
+    required this.margem,
+    required this.ruido,
+    required this.passividade,
+    required this.multiOrigem,
+    required this.defende,
     required this.pedidoDesde,
     required this.diploMin,
     required this.diploMax,
@@ -63,6 +96,25 @@ enum Dificuldade {
 
   /// Segundos médios entre duas jogadas de combate de cada IA.
   final double intervaloIA;
+
+  /// Fração da produção normal (1 aviões/s por território) que as IAs deste nível produzem.
+  final double producao;
+
+  /// Aviões a mais que a IA exige ter, além da defesa, para atacar (0 = ataca com 1 a mais).
+  final double margem;
+
+  /// Quanto a escolha de alvo é embaralhada ao acaso (pontos somados à nota de cada alvo).
+  final double ruido;
+
+  /// Chance de a IA não fazer nada numa jogada (hesitação).
+  final double passividade;
+
+  /// Junta vários territórios no mesmo ataque (senão só a maior base ataca).
+  final bool multiOrigem;
+
+  /// Defende: reforça o território que vai ser atacado antes de o ataque chegar, não usa como origem
+  /// um território ameaçado e prefere como alvo quem a está atacando.
+  final bool defende;
 
   /// Segundos de jogo antes de uma IA poder convidar o jogador para uma aliança.
   final double pedidoDesde;
@@ -201,6 +253,13 @@ class Partida {
   /// Desliga as jogadas das IAs (testes que precisam de um alvo que ninguém mais ataque).
   bool iaAtiva = true;
 
+  /// Nível de cada IA que não é o da partida (os testes põem IAs de níveis diferentes para se enfrentarem).
+  @visibleForTesting
+  final Map<int, Dificuldade> nivelPorFaccao = {};
+
+  /// Nível da facção [f] (o da partida, salvo `nivelPorFaccao`).
+  Dificuldade nivel(int f) => nivelPorFaccao[f] ?? config.dificuldade;
+
   /// Testes: força a chance de a IA exigir mais aviões (1 = sempre exige, 0 = nunca).
   @visibleForTesting
   double? exigeAvioesForcado;
@@ -251,7 +310,7 @@ class Partida {
       final i = candidatos[_rng.nextInt(math.min(5, candidatos.length))].$2;
       escolhidos.add(i);
       _tomar(i, f);
-      _relogioIA[f] = config.dificuldade.intervaloIA * (1 + _rng.nextDouble());
+      _relogioIA[f] = nivel(f).intervaloIA * (1 + _rng.nextDouble());
       _relogioDiplo[f] = _rng.nextDouble() * config.dificuldade.diploMax;
     }
     iniciada = true;
@@ -302,7 +361,7 @@ class Partida {
     for (final i in mundo.jogaveis) {
       final e = estado[i];
       if (e.dono != kNeutro && e.tropas < kTetoProducao) {
-        e.tropas = math.min(kTetoProducao, e.tropas + kProducaoPorSeg * dt);
+        e.tropas = math.min(kTetoProducao, e.tropas + _producaoDe(e.dono) * dt);
       }
     }
     for (final s in List.of(esquadroes)) {
@@ -315,8 +374,7 @@ class Partida {
     for (var f = 1; iaAtiva && f < faccoes; f++) {
       _relogioIA[f] -= dt;
       if (_relogioIA[f] <= 0) {
-        _relogioIA[f] +=
-            config.dificuldade.intervaloIA * (0.7 + 0.6 * _rng.nextDouble());
+        _relogioIA[f] += nivel(f).intervaloIA * (0.7 + 0.6 * _rng.nextDouble());
         _jogadaIA(f);
       }
     }
@@ -522,10 +580,56 @@ class Partida {
 
   // ---- IA de combate ----
 
+  /// Aviões produzidos por segundo num território de [dono] (as IAs seguem o `producao` do nível).
+  double _producaoDe(int dono) {
+    if (dono == kNeutro) return 0;
+    return kProducaoPorSeg * (dono == kJogador ? 1.0 : nivel(dono).producao);
+  }
+
+  /// Aviões de [f] e de aliados dele já a caminho do território [j].
+  double _jaIndo(int f, int j) {
+    var s = 0.0;
+    for (final e in esquadroes) {
+      if (e.destino == j && aliados(f, e.dono)) s += e.quantidade;
+    }
+    return s;
+  }
+
+  /// Aviões inimigos de [f] a caminho do território [i].
+  double _hostilIndo(int f, int i) {
+    var s = 0.0;
+    for (final e in esquadroes) {
+      if (e.destino == i && !aliados(f, e.dono)) s += e.quantidade;
+    }
+    return s;
+  }
+
+  /// Segundos até o primeiro esquadrão hostil a [i] chegar (nulo se nenhum vem).
+  double? _chegadaHostil(int f, int i) {
+    double? m;
+    for (final e in esquadroes) {
+      if (e.destino != i || aliados(f, e.dono)) continue;
+      final falta = e.duracao - e.decorrido;
+      if (m == null || falta < m) m = falta;
+    }
+    return m;
+  }
+
+  /// [a] tem aviões a caminho de um território de [f] (ou de aliado dele).
+  bool _agrideDe(int a, int f) {
+    if (aliados(a, f)) return false;
+    for (final e in esquadroes) {
+      if (e.dono == a && aliados(f, estado[e.destino].dono)) return true;
+    }
+    return false;
+  }
+
   /// Alvo escolhido pela IA [f]: o território mais barato e mais perto da sua maior base, nunca de
-  /// aliado; quem está em guerra com [f] (e, menos, os aliados dele) tem prioridade.
+  /// aliado; quem está em guerra com [f] (e, menos, os aliados dele) tem prioridade. O `ruido` do
+  /// nível embaralha a nota; o nível que defende prefere também quem a está atacando.
   @visibleForTesting
   int? alvoDaIA(int f) {
+    final n = nivel(f);
     final meus = [
       for (final i in mundo.jogaveis)
         if (estado[i].dono == f) i,
@@ -538,16 +642,15 @@ class Partida {
     for (final j in mundo.jogaveis) {
       final dono = estado[j].dono;
       if (aliados(f, dono)) continue;
-      var pts =
-          estado[j].tropas +
-          (mundo.territorios[j].ancora - base).distance / 50 +
-          _rng.nextDouble() * 3;
+      final dist = (mundo.territorios[j].ancora - base).distance;
+      var pts = estado[j].tropas + dist / 50 + _rng.nextDouble() * n.ruido;
       if (dono != kNeutro) {
         if (emGuerra(f, dono)) {
           pts -= 20;
         } else if (_aliadoDeInimigo(f, dono)) {
           pts -= 8;
         }
+        if (n.defende && _agrideDe(dono, f)) pts -= 12; // retalia quem a ataca
       }
       if (pts < melhor) {
         melhor = pts;
@@ -557,30 +660,42 @@ class Partida {
     return alvo;
   }
 
-  /// IA: ataca o [alvoDaIA] juntando as origens (das mais próximas do alvo) até somar mais tropas
-  /// que a defesa.
-  void _jogadaIA(int f) {
+  /// O ataque que a IA [f] faria agora: o [alvoDaIA] e as origens (das mais próximas do alvo) até
+  /// somarem mais aviões que a defesa mais a margem do nível. Nulo se não há ataque que valha.
+  @visibleForTesting
+  ({int alvo, List<int> fontes})? planoDaIA(int f) {
+    final n = nivel(f);
     final meus = [
       for (final i in mundo.jogaveis)
         if (estado[i].dono == f) i,
     ];
-    if (meus.isEmpty) return;
+    if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
-    if (estado[meus.first].inteiras < 6) return;
+    if (estado[meus.first].inteiras < 6) return null;
     final alvo = alvoDaIA(f);
-    if (alvo == null) return;
+    if (alvo == null) return null;
 
     final pAlvo = mundo.territorios[alvo].ancora;
-    final fontes =
+    var fontes =
         [
           for (final i in meus)
-            if (estado[i].inteiras >= 3) i,
+            if (estado[i].inteiras >= 3 &&
+                !(n.defende && _hostilIndo(f, i) > 0))
+              i,
         ]..sort(
           (a, b) => (mundo.territorios[a].ancora - pAlvo).distance.compareTo(
             (mundo.territorios[b].ancora - pAlvo).distance,
           ),
         );
-    final precisa = estado[alvo].tropas + 3;
+    if (!n.multiOrigem) {
+      fontes = [
+        for (final i in fontes)
+          if (i == meus.first) i,
+      ];
+    }
+    if (fontes.isEmpty) return null;
+
+    final precisa = estado[alvo].tropas + n.margem;
     final usar = <int>[];
     var soma = 0.0;
     for (final i in fontes) {
@@ -588,7 +703,72 @@ class Partida {
       soma += estado[i].inteiras;
       if (soma > precisa) break;
     }
-    if (soma > precisa) enviar(usar, alvo, f);
+    return soma > precisa ? (alvo: alvo, fontes: usar) : null;
+  }
+
+  @visibleForTesting
+  void jogadaIA(int f) => _jogadaIA(f);
+
+  /// Uma jogada da IA [f]: defender o que vai ser atacado (difícil) ou atacar. O fácil ainda pode
+  /// hesitar e não fazer nada.
+  void _jogadaIA(int f) {
+    final n = nivel(f);
+    if (n.passividade > 0 && _rng.nextDouble() < n.passividade) return;
+    if (n.defende && _defender(f)) return;
+    final plano = planoDaIA(f);
+    if (plano != null) enviar(plano.fontes, plano.alvo, f);
+  }
+
+  /// Reforça cada território de [f] que vai cair (vêm mais aviões do que ele terá quando chegarem) com
+  /// as bases mais próximas que ainda cheguem antes do ataque: defender mata atacantes um a um e
+  /// mantém o produtor. Devolve se mandou algum reforço.
+  bool _defender(int f) {
+    var agiu = false;
+    for (final i in mundo.jogaveis) {
+      if (estado[i].dono != f) continue;
+      final q = _hostilIndo(f, i);
+      final t = _chegadaHostil(f, i);
+      if (q <= 0 || t == null) continue;
+      final defesa =
+          math.min(kTetoProducao, estado[i].tropas + _producaoDe(f) * t) +
+          _jaIndo(f, i);
+      if (defesa > q + 1) continue; // aguenta sozinho
+      final falta = q + 2 - defesa;
+      final bases =
+          [
+            for (final j in mundo.jogaveis)
+              if (j != i &&
+                  estado[j].dono == f &&
+                  estado[j].inteiras >= 3 &&
+                  _hostilIndo(f, j) == 0 &&
+                  (mundo.territorios[j].ancora - mundo.territorios[i].ancora)
+                              .distance /
+                          kVelocidadeAviao <
+                      t - 0.3)
+                j,
+          ]..sort(
+            (a, b) =>
+                (mundo.territorios[a].ancora - mundo.territorios[i].ancora)
+                    .distance
+                    .compareTo(
+                      (mundo.territorios[b].ancora -
+                              mundo.territorios[i].ancora)
+                          .distance,
+                    ),
+          );
+      final usar = <int>[];
+      var soma = 0.0;
+      for (final j in bases) {
+        usar.add(j);
+        soma += estado[j].inteiras;
+        if (soma >= falta) break;
+      }
+      if (soma >= falta && usar.isNotEmpty) {
+        enviar(usar, i, f);
+        agiu = true;
+      }
+    }
+    return agiu;
   }
 
   // ---- jogo salvo ----

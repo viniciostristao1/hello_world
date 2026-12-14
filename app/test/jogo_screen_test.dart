@@ -15,6 +15,14 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   final bra = idx(mundo, 'BRA'), arg = idx(mundo, 'ARG');
 
+  /// Começa a partida como o jogador faz: toca no país e confirma em Começar.
+  Future<void> comecarEm(WidgetTester tester, JogoScreenState s, int territorio) async {
+    await tester.tapAt(s.telaDe(territorio));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('comecar')));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
   Future<JogoScreenState> abrir(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1600, 800);
     tester.view.devicePixelRatio = 2;
@@ -28,6 +36,11 @@ void main() {
     final s = await abrir(tester);
     expect(s.partida.iniciada, isFalse);
     await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.partida.iniciada, isFalse, reason: 'o toque só marca o país: falta confirmar');
+    expect(s.candidatoInicio, bra);
+    expect(find.byKey(const Key('confirma_inicio')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('comecar')));
     await tester.pump(const Duration(milliseconds: 100));
     expect(s.partida.iniciada, isTrue);
     expect(s.partida.estado[bra].dono, kJogador);
@@ -81,8 +94,7 @@ void main() {
     final s = await abrir(tester);
     final mapa = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is MapaPainter);
     expect(tester.getSize(mapa), const Size(800, 400));
-    await tester.tapAt(s.telaDe(bra)); // o caminho real: o aviso "toque no país" some e o layout muda
-    await tester.pump(const Duration(milliseconds: 100));
+    await comecarEm(tester, s, bra); // o caminho real: o aviso "toque no país" some e o layout muda
     expect(tester.getSize(mapa), const Size(800, 400), reason: 'o mapa encolheu para a faixa do topo');
     final de = s.telaDe(bra), para = s.telaDe(arg);
     final g = await tester.startGesture(de);
@@ -95,8 +107,7 @@ void main() {
 
   testWidgets('o menu de velocidade oferece 0,25× 0,5× 1× 1,5× 2× 3× e a escolha muda o ritmo da produção', (tester) async {
     final s = await abrir(tester);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 50));
+    await comecarEm(tester, s, bra);
     expect(s.velocidade, 1);
 
     Future<double> ganhoEm1s() async {
@@ -134,15 +145,13 @@ void main() {
 
   testWidgets('a barra do topo fica no topo, sem cobrir o meio do mapa', (tester) async {
     final s = await abrir(tester);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 100));
+    await comecarEm(tester, s, bra);
     expect(tester.getTopLeft(find.byKey(const Key('velocidade'))).dy, lessThan(80));
   });
 
   Future<JogoScreenState> comPartida(WidgetTester tester) async {
     final s = await abrir(tester);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 100));
+    await comecarEm(tester, s, bra);
     return s;
   }
 
@@ -154,8 +163,7 @@ void main() {
   testWidgets('o botão Jogadores só vale depois de começar, lista os rivais e pausa o jogo', (tester) async {
     final s = await abrir(tester);
     expect(tester.widget<IconButton>(find.byKey(const Key('jogadores'))).onPressed, isNull);
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 100));
+    await comecarEm(tester, s, bra);
     await tester.tap(find.byKey(const Key('jogadores')));
     await bomba(tester);
     for (var f = 1; f <= 3; f++) {
@@ -289,7 +297,7 @@ void main() {
     expect(s.partida.esquadroes, isEmpty);
   });
 
-  testWidgets('ataque por toque com vários países meus: todos mandam aviões para o mesmo alvo', (tester) async {
+  testWidgets('remanejar por toque: tocar no meu país e depois em outro país meu manda os aviões para lá', (tester) async {
     final s = await comPartida(tester);
     final mex = idx(mundo, 'MEX');
     s.partida.estado[mex]
@@ -298,11 +306,87 @@ void main() {
     await tester.tapAt(s.telaDe(bra));
     await tester.tapAt(s.telaDe(mex));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(s.selecao, {bra, mex});
-    await tester.tapAt(s.telaDe(arg));
+    expect(s.partida.esquadroes.single.origem, bra);
+    expect(s.partida.esquadroes.single.destino, mex);
+    expect(s.partida.estado[bra].inteiras, 0);
+    expect(s.partida.estado[mex].inteiras, 12, reason: 'o destino não perde as tropas dele');
+    expect(s.selecao, isEmpty);
+    // quando chegam, somam no país de destino
+    s.partida.iaAtiva = false;
+    for (var i = 0; i < 4000 && s.partida.esquadroes.isNotEmpty; i++) {
+      s.partida.avancar(0.05);
+    }
+    expect(s.partida.estado[mex].dono, kJogador);
+    expect(s.partida.estado[mex].tropas, greaterThan(12 + kTropasIniciais));
+  });
+
+  testWidgets('remanejar por arrasto: arrastar de um país meu e soltar em outro país meu manda as tropas, com seta verde', (tester) async {
+    final s = await comPartida(tester);
+    final mex = idx(mundo, 'MEX');
+    s.partida.estado[mex]
+      ..dono = kJogador
+      ..tropas = 12;
+    final de = s.telaDe(bra), para = s.telaDe(mex);
+    final g = await tester.startGesture(de);
+    await g.moveTo(Offset.lerp(de, para, 0.5)!);
+    await g.moveTo(para);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.gestoAtual!.alvo, mex);
+    expect(s.gestoAtual!.reforco, isTrue, reason: 'país meu como destino: seta verde de reforço');
+    expect(s.gestoAtual!.origens, [bra]);
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.partida.esquadroes.single.origem, bra);
+    expect(s.partida.esquadroes.single.destino, mex);
+    expect(s.partida.estado[mex].inteiras, 12);
+  });
+
+  testWidgets('arrastar por vários países meus e soltar num de fora ataca com todos os que o dedo atravessou', (tester) async {
+    final s = await comPartida(tester);
+    final mex = idx(mundo, 'MEX'), col = idx(mundo, 'COL');
+    s.partida.estado[mex]
+      ..dono = kJogador
+      ..tropas = 12;
+    final pontos = [s.telaDe(bra), s.telaDe(mex), s.telaDe(arg)];
+    final g = await tester.startGesture(pontos[0]);
+    await g.moveTo(Offset.lerp(pontos[0], pontos[1], 0.5)!);
+    await g.moveTo(pontos[1]);
+    await tester.pump(const Duration(milliseconds: 50));
+    await g.moveTo(Offset.lerp(pontos[1], pontos[2], 0.5)!);
+    await g.moveTo(pontos[2]);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.gestoAtual!.alvo, arg);
+    expect(s.gestoAtual!.reforco, isFalse);
+    expect(s.gestoAtual!.origens.toSet(), {bra, mex}, reason: 'col=$col fora do caminho');
+    await g.up();
     await tester.pump(const Duration(milliseconds: 50));
     expect(s.partida.esquadroes.map((e) => e.origem).toSet(), {bra, mex});
     expect(s.partida.esquadroes.every((e) => e.destino == arg), isTrue);
+  });
+
+  testWidgets('o jogo pausa sozinho quando o app sai de cena, e continua pausado ao voltar até tocar em continuar', (tester) async {
+    final s = await comPartida(tester);
+    expect(s.pausado, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isTrue, reason: 'ao voltar, o jogo continua parado');
+    expect(find.textContaining('Jogo pausado'), findsOneWidget);
+    final t0 = s.partida.tempo;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(s.partida.tempo, t0, reason: 'ninguém ataca nem produz');
+    await tester.tap(find.byKey(const Key('pausar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(s.pausado, isFalse);
+    expect(find.textContaining('Jogo pausado'), findsNothing);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(s.partida.tempo, greaterThan(t0));
   });
 
   testWidgets('aliado: tocar no meu país e depois no do aliado manda os aviões, que reforçam', (tester) async {
@@ -511,5 +595,45 @@ void main() {
     await tester.tap(find.byKey(const Key('aliar')));
     await bomba(tester);
     expect(find.textContaining('recusou há pouco'), findsOneWidget);
+  });
+
+  testWidgets('toques soltos no mapa antes de começar não iniciam o jogo (o bug de escolher continente e o jogo começar sozinho)', (tester) async {
+    final s = await abrir(tester);
+    // o jogador mexe nas opções e toca no mapa sem querer, várias vezes
+    await tester.tap(find.byKey(const Key('continentes')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('continente_americaNorte')));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final onde = s.telaDe(idx(mundo, 'USA'));
+    for (var k = 0; k < 4; k++) {
+      await tester.tapAt(onde + Offset(k * 3.0, 0)); // onde estavam os botões da barra, agora é mapa
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(s.partida.iniciada, isFalse, reason: 'só o botão Começar inicia o jogo');
+    expect(s.partida.contagem.every((c) => c == 0), isTrue);
+    expect(s.partida.esquadroes, isEmpty);
+    expect(find.byKey(const Key('comecar')), findsOneWidget);
+  });
+
+  testWidgets('Cancelar e tocar no mar descartam o país marcado; tocar em outro país troca o marcado', (tester) async {
+    final s = await abrir(tester);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.candidatoInicio, bra);
+    await tester.tap(find.byKey(const Key('cancelar_inicio')));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.candidatoInicio, isNull);
+    expect(s.partida.iniciada, isFalse);
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(s.telaDe(arg));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.candidatoInicio, arg, reason: 'tocar em outro país troca o marcado');
+    await tester.tapAt(const Offset(40, 300)); // Pacífico
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(s.candidatoInicio, isNull);
+    expect(find.text('Toque no país onde você quer começar'), findsOneWidget);
   });
 }

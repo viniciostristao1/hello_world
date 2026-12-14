@@ -537,4 +537,216 @@ void main() {
       expect(q.estado[bra].inteiras, kTropasIniciais + 30);
     });
   });
+
+  group('inteligência por nível', () {
+    const f = Dificuldade.facil, n = Dificuldade.normal, d = Dificuldade.dificil;
+
+    test('o fácil é lento, produz menos e hesita; o difícil decide mais rápido e defende', () {
+      expect(f.intervaloIA > n.intervaloIA && n.intervaloIA > d.intervaloIA, isTrue);
+      expect(f.producao, lessThan(n.producao));
+      expect(n.producao, 1);
+      expect(d.producao, 1, reason: 'a vantagem do difícil é inteligência, não aviões de graça');
+      expect(f.passividade, greaterThan(0.3));
+      expect(n.passividade, 0);
+      expect([f.multiOrigem, n.multiOrigem, d.multiOrigem], [false, true, true]);
+      expect([f.defende, n.defende, d.defende], [false, false, true]);
+      expect(f.ruido, greaterThan(n.ruido));
+      expect(n.ruido, greaterThan(d.ruido));
+      expect(f.margem, lessThan(d.margem));
+      expect(d.margem, lessThan(n.margem));
+    });
+
+    test('a produção das IAs segue o nível; a do jogador é sempre 1 por segundo', () {
+      final p = nova(adversarios: 2, semente: 5)
+        ..nivelPorFaccao[1] = f
+        ..nivelPorFaccao[2] = n;
+      final i1 = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      final i2 = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 2);
+      final antes = [p.estado[bra].tropas, p.estado[i1].tropas, p.estado[i2].tropas];
+      rodar(p, 10);
+      expect(p.estado[bra].tropas - antes[0], closeTo(10, 0.3));
+      expect(p.estado[i1].tropas - antes[1], closeTo(6, 0.3), reason: 'fácil: 60%');
+      expect(p.estado[i2].tropas - antes[2], closeTo(10, 0.3));
+    });
+
+    /// A IA 1 com três territórios de 30 aviões e um alvo neutro de 50; todo o resto é caro (99).
+    ({Partida p, int alvo}) cenarioDeSoma(Dificuldade nivel) {
+      final p = nova(adversarios: 1, semente: 3)..nivelPorFaccao[1] = nivel;
+      final base = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      final a = mundo.territorios[base].ancora;
+      final perto = [for (final i in mundo.jogaveis) if (i != base && p.estado[i].dono == kNeutro) i]
+        ..sort((x, y) => (mundo.territorios[x].ancora - a).distance.compareTo((mundo.territorios[y].ancora - a).distance));
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono != 1) p.estado[i].tropas = 99;
+      }
+      for (final i in perto.take(2)) {
+        p.estado[i]
+          ..dono = 1
+          ..tropas = 30;
+      }
+      p.estado[base].tropas = 30;
+      final alvo = perto[2];
+      p.estado[alvo].tropas = 50; // um território de 30 não basta; dois ou três, sim
+      return (p: p, alvo: alvo);
+    }
+
+    test('o fácil ataca só com a maior base (e então não vence um alvo de 50); o normal junta origens', () {
+      final facil = cenarioDeSoma(f);
+      expect(facil.p.planoDaIA(1), isNull, reason: 'um território de 30 não vence 50, e o fácil não junta origens');
+      final normal = cenarioDeSoma(n);
+      final plano = normal.p.planoDaIA(1);
+      expect(plano, isNotNull, reason: 'o normal soma 30 + 30 = 60 contra 50 + 3');
+      expect(plano!.alvo, normal.alvo);
+      expect(plano.fontes.length, greaterThanOrEqualTo(2));
+    });
+
+    test('o fácil também ataca com a margem 0: empata o que o normal não arrisca', () {
+      for (final nivel in [f, n]) {
+        final p = nova(adversarios: 1, semente: 3)..nivelPorFaccao[1] = nivel;
+        final base = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+        for (final i in mundo.jogaveis) {
+          if (p.estado[i].dono != 1) p.estado[i].tropas = 99;
+        }
+        final alvo = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro);
+        p.estado[alvo].tropas = 20;
+        p.estado[base].tropas = 22; // 22 contra 20: passa com margem 0, não com margem 3
+        final plano = p.planoDaIA(1);
+        expect(plano != null, nivel == f, reason: nivel.name);
+      }
+    });
+
+    /// A IA 1 (difícil ou normal) tem X (10 aviões) e Y (40), vizinhos; a facção 2 manda 30 contra X,
+    /// chegando em 8 s. Todo o resto do mapa é caro.
+    ({Partida p, int x, int y}) cenarioDeDefesa(Dificuldade nivel) {
+      final p = nova(adversarios: 2, semente: 3)..nivelPorFaccao[1] = nivel;
+      for (final i in mundo.jogaveis) {
+        p.estado[i]
+          ..dono = kNeutro
+          ..tropas = 99;
+      }
+      // o par de territórios mais próximo entre si (para o reforço chegar a tempo)
+      int bx = 0, by = 1;
+      var melhor = double.infinity;
+      for (final i in mundo.jogaveis) {
+        for (final j in mundo.jogaveis) {
+          if (i >= j) continue;
+          final dd = (mundo.territorios[i].ancora - mundo.territorios[j].ancora).distance;
+          if (dd < melhor) {
+            melhor = dd;
+            bx = i;
+            by = j;
+          }
+        }
+      }
+      final z = mundo.jogaveis.reduce((a, b) =>
+          (mundo.territorios[a].ancora - mundo.territorios[bx].ancora).distance >
+                  (mundo.territorios[b].ancora - mundo.territorios[bx].ancora).distance
+              ? a
+              : b);
+      p.estado[bx]
+        ..dono = 1
+        ..tropas = 10;
+      p.estado[by]
+        ..dono = 1
+        ..tropas = 40;
+      p.estado[z]
+        ..dono = 2
+        ..tropas = 5;
+      p.estado[bra]
+        ..dono = kJogador
+        ..tropas = 5;
+      final e = Esquadrao(
+        origem: z,
+        destino: bx,
+        dono: 2,
+        quantidade: 30,
+        de: mundo.territorios[z].ancora,
+        para: mundo.territorios[bx].ancora,
+      );
+      e.decorrido = e.duracao - 8;
+      p.esquadroes.add(e);
+      return (p: p, x: bx, y: by);
+    }
+
+    test('o difícil reforça o território que vai ser atacado, a tempo; o normal não', () {
+      final dificil = cenarioDeDefesa(d);
+      expect(dificil.p.esquadroes.length, 1);
+      dificil.p.jogadaIA(1);
+      final reforcos = dificil.p.esquadroes.where((e) => e.dono == 1).toList();
+      expect(reforcos, isNotEmpty, reason: 'mandou reforço');
+      expect(reforcos.every((e) => e.destino == dificil.x), isTrue);
+      expect(reforcos.map((e) => e.origem), contains(dificil.y));
+      // e o reforço chega antes do ataque (8 s)
+      expect(reforcos.every((e) => e.duracao < 8), isTrue);
+
+      final normal = cenarioDeDefesa(n);
+      normal.p.jogadaIA(1);
+      expect(normal.p.esquadroes.where((e) => e.dono == 1 && e.destino == normal.x), isEmpty,
+          reason: 'o normal não defende');
+    });
+
+    test('o difícil não usa como origem de ataque um território que está sendo atacado', () {
+      final c = cenarioDeDefesa(d);
+      c.p.estado[c.y].tropas = 5; // sem aviões para reforçar: sobra decidir a jogada de ataque
+      c.p.estado[c.x].tropas = 40;
+      final plano = c.p.planoDaIA(1);
+      if (plano != null) expect(plano.fontes, isNot(contains(c.x)));
+    });
+
+    test('o difícil prefere atacar quem o está atacando; sem agressor, escolhe o mais barato', () {
+      Partida montar() {
+        final p = nova(adversarios: 2, semente: 3)..nivelPorFaccao[1] = d;
+        for (final i in mundo.jogaveis) {
+          if (p.estado[i].dono == kNeutro) p.estado[i].tropas = 99;
+        }
+        return p;
+      }
+
+      final p = montar();
+      final base = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      final alvo2 = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 2);
+      final neutro = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro && i != bra);
+      double dist(int i) => (mundo.territorios[i].ancora - mundo.territorios[base].ancora).distance / 50;
+      p.estado[neutro].tropas = 20;
+      // sem agressão o neutro ganha por 8 pontos; com agressão (−12) o inimigo ganha por 4
+      p.estado[alvo2].tropas = p.estado[neutro].tropas + dist(neutro) - dist(alvo2) + 8;
+      if (p.estado[alvo2].tropas < 0) return; // geometria sem folga
+      p.estado[bra].tropas = 99;
+      expect(p.alvoDaIA(1), neutro, reason: 'ninguém atacou o difícil: o mais barato');
+      // a facção 2 manda aviões contra um território do difícil
+      final e = Esquadrao(
+        origem: alvo2,
+        destino: base,
+        dono: 2,
+        quantidade: 1,
+        de: mundo.territorios[alvo2].ancora,
+        para: mundo.territorios[base].ancora,
+      );
+      p.esquadroes.add(e);
+      expect(p.alvoDaIA(1), alvo2, reason: 'retaliação: quem ataca vira alvo');
+    });
+
+    /// Campeonato curto: [a] contra [b], posições trocadas a cada semente; devolve as vitórias de [a].
+    int vitorias(Dificuldade a, Dificuldade b, {int jogos = 8, double segundos = 360}) {
+      var va = 0;
+      for (var semente = 1; semente <= jogos; semente++) {
+        final troca = semente.isEven;
+        final p = Partida.nova(mundo, Config(adversarios: 2, semente: semente))
+          ..diplomaciaAtiva = false
+          ..nivelPorFaccao[1] = troca ? b : a
+          ..nivelPorFaccao[2] = troca ? a : b;
+        p.iniciar(bra);
+        for (var t = 0.0; t < segundos; t += 0.1) {
+          p.avancar(0.1);
+        }
+        if (p.dominio(troca ? 2 : 1) > p.dominio(troca ? 1 : 2)) va++;
+      }
+      return va;
+    }
+
+    test('campeonato: o difícil vence o normal e o normal vence o fácil, quase sempre', () {
+      expect(vitorias(d, n), greaterThanOrEqualTo(7), reason: 'difícil × normal');
+      expect(vitorias(n, f), greaterThanOrEqualTo(7), reason: 'normal × fácil');
+    });
+  });
 }

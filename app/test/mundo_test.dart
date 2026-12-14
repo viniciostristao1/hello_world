@@ -8,7 +8,7 @@ void main() {
   final mundo = carregarMundoDeTeste();
 
   test('o mapa tem o mundo todo, com países pequenos juntados: ids únicos, continentes', () {
-    expect(mundo.jogaveis.length, inInclusiveRange(55, 100));
+    expect(mundo.jogaveis.length, inInclusiveRange(25, 60));
     expect(mundo.territorios.map((t) => t.id).toSet().length, mundo.territorios.length);
     for (final id in ['BRA', 'USA', 'RUS', 'CHN', 'AUS', 'ZAF', 'EGY', 'IND']) {
       expect(mundo.indiceDe(id), isNotNull, reason: id);
@@ -33,15 +33,20 @@ void main() {
     expect(mundo.ondeToca(perto, tolerancia: 10), bra);
   });
 
-  test('países menores que o Paraguai foram juntados ao vizinho (os membros apontam para o grupo)', () {
-    final pry = mundo.territorios[idx(mundo, 'PRY')].area;
+  test('países menores que a Bolívia foram juntados ao vizinho (os membros apontam para o grupo)', () {
+    final bol = mundo.territorios[idx(mundo, 'BOL')].area;
     expect(idx(mundo, 'LSO'), idx(mundo, 'ZAF'), reason: 'Lesoto virou parte da África do Sul');
     expect(idx(mundo, 'LUX'), idx(mundo, 'FRA'));
     expect(idx(mundo, 'URY'), idx(mundo, 'BRA'));
     expect(mundo.territorios[idx(mundo, 'ZAF')].membros, containsAll(['ZAF', 'LSO', 'SWZ']));
-    // quem sobrou pequeno é ilha sem vizinho por perto; são poucos
-    final pequenos = [for (final i in mundo.jogaveis) if (mundo.territorios[i].area < pry * 0.5) mundo.territorios[i].id];
-    expect(pequenos.length, lessThan(20), reason: '$pequenos');
+    expect(idx(mundo, 'PRY'), idx(mundo, 'BRA'), reason: 'o Paraguai (menor que a Bolívia) entrou no grupo do Brasil');
+    // quem ficou sozinho é do tamanho da Bolívia para cima (a área do maior anel, ~da Bolívia)
+    for (final i in mundo.jogaveis) {
+      final t = mundo.territorios[i];
+      if (t.membros.length == 1) {
+        expect(t.area, greaterThanOrEqualTo(bol * 0.85), reason: '${t.id} é menor que a Bolívia e não foi juntado');
+      }
+    }
   });
 
   test('a união some com as fronteiras de dentro: nenhum anel fica dentro do maior do mesmo território', () {
@@ -63,10 +68,10 @@ void main() {
     const certos = {
       Continente.americaSul: ['BRA', 'ARG', 'PER', 'COL', 'CHL', 'BOL', 'VEN'],
       Continente.americaNorte: ['USA', 'CAN', 'MEX', 'NIC', 'CUB'],
-      Continente.africa: ['EGY', 'NGA', 'ZAF', 'COD', 'DZA', 'ETH', 'SDN', 'MDG'],
-      Continente.europa: ['FRA', 'DEU', 'POL', 'ESP', 'GBR', 'UKR', 'SWE', 'FIN', 'NOR'],
-      Continente.oceania: ['AUS', 'PNG'],
-      Continente.asia: ['IND', 'CHN', 'SAU', 'KAZ', 'IRN', 'TUR', 'JPN', 'MNG', 'RUS'],
+      Continente.africa: ['EGY', 'NGA', 'ZAF', 'COD', 'DZA', 'ETH', 'SDN', 'MDG', 'AGO'],
+      Continente.europa: ['FRA', 'DEU', 'POL', 'ESP', 'GBR', 'SWE', 'NOR'],
+      Continente.oceania: ['AUS', 'PNG', 'NZL', 'IDN'],
+      Continente.asia: ['IND', 'CHN', 'SAU', 'KAZ', 'IRN', 'TUR', 'JPN', 'MNG', 'RUS', 'AFG'],
     };
     certos.forEach((c, ids) {
       for (final id in ids) {

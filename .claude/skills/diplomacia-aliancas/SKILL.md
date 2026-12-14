@@ -37,7 +37,7 @@ Pedido literal do dono (13/12/2026), marcado **[dono]**; o que foi decisão minh
 | normal | 25 s | a cada 25 a 50 s | 50% | 60% |
 | difícil | 60 s | a cada 40 a 80 s | 25% | 80% |
 
-"IA exige mais aviões" quer dizer: se o proponente é mais fraco, a IA recusa com essa chance e aceita nas demais. Proponente mais forte é sempre aceito.
+A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais aviões" quer dizer: se o proponente é mais fraco, a IA recusa com essa chance e aceita nas demais. Proponente mais forte é sempre aceito.
 
 ## 2. Mapa do código
 - `Partida` (`app/lib/game/partida.dart`), sem import de widget:

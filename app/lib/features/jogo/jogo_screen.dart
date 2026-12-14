@@ -73,6 +73,10 @@ class JogoScreenState extends State<JogoScreen>
   GestoSeta? _gesto;
   final Set<int> _selecao = {};
 
+  /// País tocado para começar, à espera da confirmação. Antes, o toque iniciava o jogo na hora, e
+  /// toques perdidos no mapa (depois de escolher um continente, por exemplo) começavam o jogo sem o jogador.
+  int? _candidato;
+
   /// Barra inferior com os continentes aberta?
   bool barraContinentes = false;
   _AnimacaoCamera? _animCamera;
@@ -81,6 +85,9 @@ class JogoScreenState extends State<JogoScreen>
   /// pixels; a origem do arrasto tem de ser decidida pelo ponto do toque, não por esse.
   Offset? _toqueInicial;
   bool _pausado = false;
+
+  @visibleForTesting
+  bool get pausado => _pausado;
   bool _painelAberto = false;
 
   /// Velocidade do jogo (a produção de 1 tropa/s, o voo e a IA andam juntos). Uma das `kVelocidades`.
@@ -100,13 +107,20 @@ class JogoScreenState extends State<JogoScreen>
   void initState() {
     super.initState();
     velocidade = widget.velocidadeInicial;
+    // jogo retomado começa pausado: o jogador se situa antes de o relógio correr
+    _pausado = widget.retomada != null;
     WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_aCadaQuadro)..start();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _salvar();
+    if (state != AppLifecycleState.resumed) {
+      // saiu do app (ou puxou a barra do sistema): pausa, para voltar com o jogo parado
+      if (partida.iniciada && !partida.acabou) _pausado = true;
+      _salvar();
+      if (mounted) setState(() {});
+    }
   }
 
   /// Guarda o jogo para o botão Retomar; jogo acabado apaga o salvo. Não faz nada antes de o jogador
@@ -183,24 +197,40 @@ class JogoScreenState extends State<JogoScreen>
   @visibleForTesting
   Set<int> get selecao => _selecao;
 
-  /// Toque: antes de começar escolhe o país inicial; depois é o ataque por toque (segunda maneira
-  /// de atacar, além do arrasto): tocar em países seus os marca, e tocar em qualquer outro país
-  /// manda para lá todos os aviões dos marcados (ataque, ou reforço se o destino é seu ou de aliado).
+  @visibleForTesting
+  int? get candidatoInicio => _candidato;
+
+  void _comecar() {
+    final i = _candidato;
+    if (i == null || partida.iniciada) return;
+    setState(() {
+      _candidato = null;
+      partida.iniciar(i);
+    });
+  }
+
+  /// Toque: antes de começar marca o país inicial (o botão Começar confirma); depois é a segunda
+  /// maneira de mandar aviões, além do arrasto: tocar num país seu o marca, e tocar em qualquer outro
+  /// país manda para lá todos os aviões do marcado (ataque, ou reforço se o destino é seu ou de aliado).
   void _toque(Offset pos) {
     final i = _ondeToca(pos);
     if (!partida.iniciada) {
-      if (i != null) setState(() => partida.iniciar(i));
+      // o toque só marca o país; quem começa o jogo é o botão Começar
+      setState(() => _candidato = i);
       return;
     }
     if (partida.acabou) return;
     setState(() {
       if (i == null) {
         _selecao.clear();
-      } else if (partida.estado[i].dono == kJogador) {
-        if (!_selecao.remove(i)) _selecao.add(i);
+      } else if (_selecao.contains(i)) {
+        _selecao.remove(i); // tocar de novo no marcado desmarca
       } else if (_selecao.isNotEmpty) {
+        // destino: inimigo, neutro, aliado ou outro país seu (remanejar tropas)
         partida.enviar(_selecao, i, kJogador);
         _selecao.clear();
+      } else if (partida.estado[i].dono == kJogador) {
+        _selecao.add(i);
       }
     });
   }
@@ -228,17 +258,20 @@ class JogoScreenState extends State<JogoScreen>
     if (g != null) {
       g.dedo = camera.paraMundo(d.localFocalPoint);
       final i = _ondeToca(d.localFocalPoint);
-      if (i != null && partida.estado[i].dono == kJogador) {
-        // passar por cima de outro país seu junta as tropas dele no ataque
-        if (!g.origens.contains(i)) g.origens.add(i);
-        g.alvo = null;
-        g.reforco = false;
-      } else {
-        g.alvo = i != null && !g.origens.contains(i) ? i : null;
-        g.reforco =
-            g.alvo != null &&
-            partida.aliados(kJogador, partida.estado[g.alvo!].dono);
+      // O destino é o país que está sob o dedo (de qualquer dono, inclusive seu: remanejar tropas).
+      // Um país seu por onde o dedo passou e seguiu adiante vira origem: arrastar por A, B e soltar em
+      // C ataca C com A e B; arrastar de A e soltar em B (seu) manda as tropas de A para B.
+      final novo = i != null && !g.origens.contains(i) ? i : null;
+      if (novo != g.alvo) {
+        final antigo = g.alvo;
+        if (antigo != null && partida.estado[antigo].dono == kJogador) {
+          g.origens.add(antigo);
+        }
+        g.alvo = novo;
       }
+      g.reforco =
+          g.alvo != null &&
+          partida.aliados(kJogador, partida.estado[g.alvo!].dono);
       return;
     }
     camera.desloc += d.focalPointDelta;
@@ -324,7 +357,7 @@ class JogoScreenState extends State<JogoScreen>
                           partida: partida,
                           camera: camera,
                           gesto: () => _gesto,
-                          selecao: () => _selecao,
+                          selecao: () => {..._selecao, ?_candidato},
                           repaint: _quadro,
                         ),
                       ),
@@ -415,6 +448,7 @@ class JogoScreenState extends State<JogoScreen>
                         ),
                         const SizedBox(width: 8),
                         IconButton.filled(
+                          key: const Key('pausar'),
                           style: IconButton.styleFrom(
                             backgroundColor: Colors.white70,
                             foregroundColor: Cores.texto,
@@ -457,7 +491,26 @@ class JogoScreenState extends State<JogoScreen>
                       bottom:
                           24 + (barraContinentes ? ContinentesBar.altura : 0),
                     ),
-                    child: const _Faixa('Toque no país onde você quer começar'),
+                    child: _candidato == null
+                        ? const _Faixa('Toque no país onde você quer começar')
+                        : _ConfirmaInicio(
+                            nome: widget.mundo.territorios[_candidato!].nome,
+                            aoComecar: _comecar,
+                            aoCancelar: () => setState(() => _candidato = null),
+                          ),
+                  ),
+                ),
+              if (_pausado && partida.iniciada && !partida.acabou)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom:
+                          80 + (barraContinentes ? ContinentesBar.altura : 0),
+                    ),
+                    child: const _Faixa(
+                      'Jogo pausado. Toque em ▶ para continuar',
+                    ),
                   ),
                 ),
               if (barraContinentes)
@@ -629,4 +682,63 @@ String _textoDoConvite(Partida p, PedidoAlianca ped) {
   final outros = p.membrosAlianca(ped.de).where((m) => m != ped.de).toList();
   if (outros.isEmpty) return '${nomeDe(ped.de)} convidam você para uma aliança';
   return '${[ped.de, ...outros].map(nomeDe).join(' e ')} convidam você para a aliança deles';
+}
+
+/// "Começar em X?" com Começar e Cancelar: o jogo só inicia depois do Começar.
+class _ConfirmaInicio extends StatelessWidget {
+  const _ConfirmaInicio({
+    required this.nome,
+    required this.aoComecar,
+    required this.aoCancelar,
+  });
+
+  final String nome;
+  final VoidCallback aoComecar;
+  final VoidCallback aoCancelar;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: Colors.black87,
+      borderRadius: BorderRadius.circular(28),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              'Começar em $nome?',
+              key: const Key('confirma_inicio'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton(
+            key: const Key('comecar'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF2FBF71),
+            ),
+            onPressed: aoComecar,
+            child: const Text('Começar'),
+          ),
+          TextButton(
+            key: const Key('cancelar_inicio'),
+            onPressed: aoCancelar,
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
