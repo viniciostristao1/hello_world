@@ -2,6 +2,12 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.14.0 (melhorias, vitória sem inimigos vivos, sinal de aliado)
+- **Causa:** o dono aprovou as melhorias (3 + depósito, custos 30/60/100 e 150) no botão do topo; viu na captura que só os aliados restavam e o jogo não acabava; pediu sinal de aliado e sem P/R.
+- **Mudou:** `Melhoria`, `EstadoTerritorio.melhorias`, `Partida.melhorar/custoMelhoria/defesaDe/tetoDe`, `Esquadrao.velocidade`, `_melhorarIA`; `_recontar` (vitória = nenhum inimigo vivo); `_MelhoriasDialog`; `_sinalAliado`.
+- **Lição:** custo 100 e 150 não cabem num país com limite 99; o pagamento passou a vir também dos outros países. Antes de aceitar um número do dono, conferir se a regra o torna impossível.
+- **Dívida:** IA que melhora não foi medida em duelo; sem prévia em aparelho do botão, do menu e do sinal de aliado.
+
 ## 2026-12-14 — v0.13.0 (realista com 3 tipos, sem tratado)
 - **Causa:** o dono achou tratado de paz complexo demais e pediu só 3 tipos de território, com países de exemplo; perguntou como saber se conquista com defesa escondida.
 - **Mudou:** `tipos.dart` (Potência/Comum/Remoto, listas `kPotencias`/`kRemotos`); `Partida` sem tratados, `desconfiam` e salvo `trat`/`traid`; `Efeitos.numero(defesa:)` e `MapaPainter._defesaVista` mostram `tropas × defesa` em alvo hostil/neutro.

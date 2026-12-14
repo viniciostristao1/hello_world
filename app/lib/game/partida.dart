@@ -16,6 +16,9 @@ const int kJogador = 0;
 
 const double kProducaoPorSeg = 1.0;
 const double kTetoProducao = 99;
+
+/// Aeroporto: os aviões que saem do território voam nesta vez mais rápido.
+const double kBonusAeroporto = 1.5;
 const double kVelocidadeAviao =
     16.25; // unidades de mapa por segundo (a v0.10.0 cortou a metade: era 32.5)
 const int kTropasIniciais = 25;
@@ -158,7 +161,19 @@ extension TraicaoPorNivel on Dificuldade {
   };
 }
 
+/// Chance de a IA gastar a jogada comprando uma melhoria (só no modo realista).
+extension MelhoriaPorNivel on Dificuldade {
+  double get chanceMelhorar => switch (this) {
+    Dificuldade.facil => 0.25,
+    Dificuldade.normal => 0.5,
+    Dificuldade.dificil => 0.9,
+  };
+}
+
 enum TipoAviso { alianca, guerra, saiu }
+
+/// O que aconteceu quando alguém tentou comprar uma melhoria.
+enum RespostaMelhoria { comprou, modoSimples, naoEhSeu, jaTem, semAvioes }
 
 /// O que aconteceu quando o jogador pediu reforços aos aliados.
 enum RespostaReforco { enviou, aguarde, semAvioes, semDestino, semAliados }
@@ -242,6 +257,11 @@ class EstadoTerritorio {
   /// `Partida.tempo` da última troca de dono (a tela faz o clarão da conquista).
   double mudouEm = -100;
 
+  /// Melhorias compradas (bits de `Melhoria.bit`); somem quando o território é conquistado.
+  int melhorias = 0;
+
+  bool tem(Melhoria m) => melhorias & m.bit != 0;
+
   int get inteiras => tropas.floor();
 }
 
@@ -254,7 +274,8 @@ class Esquadrao {
     required this.quantidade,
     required this.de,
     required this.para,
-  }) : duracao = math.max(0.7, (para - de).distance / kVelocidadeAviao);
+    this.velocidade = kVelocidadeAviao,
+  }) : duracao = math.max(0.7, (para - de).distance / velocidade);
 
   final int origem;
   final int destino;
@@ -262,6 +283,7 @@ class Esquadrao {
   final int quantidade;
   final Offset de;
   final Offset para;
+  final double velocidade;
   final double duracao;
   double decorrido = 0;
 
@@ -305,6 +327,64 @@ class Partida {
 
   /// Tipo do território [i]: no modo clássico todos são planície (nada muda).
   TipoTerritorio tipo(int i) => realista ? _tipos[i] : TipoTerritorio.comum;
+
+  /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza. É o que multiplica a tropa de
+  /// quem é atacado (e o que o mapa mostra como número do alvo).
+  double defesaDe(int i) =>
+      tipo(i).defesa * (estado[i].tem(Melhoria.fortaleza) ? 1.5 : 1.0);
+
+  /// Limite de aviões do território [i] (99, ou 150 com Depósito).
+  double tetoDe(int i) =>
+      estado[i].tem(Melhoria.deposito) ? kTetoComDeposito : kTetoProducao;
+
+  /// Quantas das três primeiras melhorias o território [i] já tem.
+  int _compradas(int i) => [
+    Melhoria.fortaleza,
+    Melhoria.porto,
+    Melhoria.aeroporto,
+  ].where(estado[i].tem).length;
+
+  /// Custo de comprar [m] em [i] agora (nulo se já tem ou não há mais o que comprar).
+  int? custoMelhoria(int i, Melhoria m) {
+    if (estado[i].tem(m)) return null;
+    if (m == Melhoria.deposito) return kCustoDeposito;
+    return kCustosMelhoria[_compradas(i)];
+  }
+
+  /// Aviões inteiros do dono [f] somados em todos os territórios dele.
+  int _totalDe(int f) => [
+    for (final i in mundo.jogaveis)
+      if (estado[i].dono == f) estado[i].inteiras,
+  ].fold(0, (a, b) => a + b);
+
+  /// Compra a melhoria [m] no território [i] para [dono]. O custo sai primeiro dos aviões de [i]; se
+  /// faltar (o limite é 99 e a 3ª melhoria custa 100), sai dos outros territórios do dono, os mais
+  /// cheios primeiro. Só no modo realista.
+  RespostaMelhoria melhorar(int i, Melhoria m, int dono) {
+    if (!realista) return RespostaMelhoria.modoSimples;
+    if (!iniciada || acabou || estado[i].dono != dono) {
+      return RespostaMelhoria.naoEhSeu;
+    }
+    final custo = custoMelhoria(i, m);
+    if (custo == null) return RespostaMelhoria.jaTem;
+    if (_totalDe(dono) < custo) return RespostaMelhoria.semAvioes;
+    var falta = custo.toDouble();
+    final ordem = [
+      i,
+      ...[
+        for (final j in mundo.jogaveis)
+          if (j != i && estado[j].dono == dono) j,
+      ]..sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas)),
+    ];
+    for (final j in ordem) {
+      final tira = math.min(falta, estado[j].inteiras.toDouble());
+      estado[j].tropas -= tira;
+      falta -= tira;
+      if (falta <= 0) break;
+    }
+    estado[i].melhorias |= m.bit;
+    return RespostaMelhoria.comprou;
+  }
 
   /// Alianças vigentes (2 ou 3 facções cada). Quem está fora de todas está sozinho.
   final List<Set<int>> aliancas = [];
@@ -422,6 +502,9 @@ class Partida {
           quantidade: q,
           de: mundo.territorios[o].ancora,
           para: mundo.territorios[destino].ancora,
+          velocidade: e.tem(Melhoria.aeroporto)
+              ? kVelocidadeAviao * kBonusAeroporto
+              : kVelocidadeAviao,
         ),
       );
       n++;
@@ -434,8 +517,9 @@ class Partida {
     tempo += dt;
     for (final i in mundo.jogaveis) {
       final e = estado[i];
-      if (e.dono != kNeutro && e.tropas < kTetoProducao) {
-        e.tropas = math.min(kTetoProducao, e.tropas + _producaoEm(i) * dt);
+      final teto = tetoDe(i);
+      if (e.dono != kNeutro && e.tropas < teto) {
+        e.tropas = math.min(teto, e.tropas + _producaoEm(i) * dt);
       }
     }
     for (final s in List.of(esquadroes)) {
@@ -479,12 +563,13 @@ class Partida {
       return;
     }
     // cada atacante derruba 1/defesa defensor (defesa = 1 fora do modo realista)
-    final m = tipo(s.destino).defesa;
+    final m = defesaDe(s.destino);
     final defesa = e.tropas * m;
     if (s.quantidade > defesa) {
       e
         ..dono = s.dono
         ..tropas = s.quantidade - defesa
+        ..melhorias = 0
         ..mudouEm = tempo;
     } else {
       e.tropas = (defesa - s.quantidade) / m;
@@ -505,13 +590,15 @@ class Partida {
       g.removeWhere((m) => m != kJogador && !viva(m));
       if (g.length < 2) aliancas.remove(g);
     }
-    // Fim do jogo (pedido do dono, 14/12/2026): vitória quando o jogador e os aliados dele têm todos os
-    // territórios do mapa (os neutros também); derrota quando o jogador fica sem território (aviões
+    // Fim do jogo: vitória quando não resta inimigo vivo (ver abaixo); derrota quando o jogador fica sem território (aviões
     // em voo não contam). A vitória vem primeiro: se os aliados têm tudo, vale, mesmo sem território seu.
-    final tudoDeles = mundo.jogaveis.every((i) {
-      final d = estado[i].dono;
-      return d != kNeutro && aliados(kJogador, d);
-    });
+    // (pedido do dono, 14/12/2026) Basta não restar nenhum inimigo vivo: se só o jogador e os
+    // aliados têm território (ou aviões em voo), o jogo acaba, mesmo com territórios neutros livres.
+    final tudoDeles =
+        [
+          for (var f = 0; f < faccoes; f++) f,
+        ].every((f) => !viva(f) || aliados(kJogador, f)) &&
+        contagem.any((n) => n > 0);
     if (tudoDeles) {
       resultado = Resultado.vitoria;
     } else if (contagem[kJogador] == 0) {
@@ -825,7 +912,10 @@ class Partida {
 
   /// Aviões produzidos por segundo num território de [dono] (as IAs seguem o `producao` do nível).
   /// Produção do território [i]: a do dono vezes o fator do tipo (modo realista).
-  double _producaoEm(int i) => _producaoDe(estado[i].dono) * tipo(i).producao;
+  double _producaoEm(int i) =>
+      _producaoDe(estado[i].dono) *
+      tipo(i).producao *
+      (estado[i].tem(Melhoria.porto) ? 1.5 : 1.0);
 
   double _producaoDe(int dono) {
     if (dono == kNeutro) return 0;
@@ -892,7 +982,7 @@ class Partida {
       if (aliados(f, dono)) continue;
       final dist = (mundo.territorios[j].ancora - base).distance;
       var pts =
-          estado[j].tropas * tipo(j).defesa +
+          estado[j].tropas * defesaDe(j) +
           dist / 50 +
           _rng.nextDouble() * n.ruido -
           (tipo(j).producao - 1) * 8;
@@ -947,7 +1037,7 @@ class Partida {
     }
     if (fontes.isEmpty) return null;
 
-    final precisa = estado[alvo].tropas * tipo(alvo).defesa + n.margem;
+    final precisa = estado[alvo].tropas * defesaDe(alvo) + n.margem;
     final usar = <int>[];
     var soma = 0.0;
     for (final i in fontes) {
@@ -967,8 +1057,45 @@ class Partida {
     final n = nivel(f);
     if (n.passividade > 0 && _rng.nextDouble() < n.passividade) return;
     if (n.defende && _defender(f)) return;
+    if (realista && _rng.nextDouble() < n.chanceMelhorar && _melhorarIA(f)) {
+      return;
+    }
     final plano = planoDaIA(f);
     if (plano != null) enviar(plano.fontes, plano.alvo, f);
+  }
+
+  /// A IA [f] compra uma melhoria quando sobra bastante (guarda 30 aviões para atacar):
+  /// Fortaleza no território ameaçado; Depósito no que está cheio; senão Porto no mais cheio.
+  /// Devolve se comprou.
+  bool _melhorarIA(int f) {
+    final meus = [
+      for (final i in mundo.jogaveis)
+        if (estado[i].dono == f) i,
+    ];
+    if (meus.isEmpty) return false;
+    final total = _totalDe(f);
+    bool pode(int i, Melhoria m) {
+      final c = custoMelhoria(i, m);
+      return c != null && total >= c + 30;
+    }
+
+    for (final i in meus) {
+      if (_hostilIndo(f, i) > 0 && pode(i, Melhoria.fortaleza)) {
+        return melhorar(i, Melhoria.fortaleza, f) == RespostaMelhoria.comprou;
+      }
+    }
+    meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
+    final cheio = meus.first;
+    if (estado[cheio].tropas < 40) return false;
+    for (final m in [Melhoria.deposito, Melhoria.porto, Melhoria.fortaleza]) {
+      if (m == Melhoria.deposito && estado[cheio].tropas < tetoDe(cheio) - 5) {
+        continue;
+      }
+      if (pode(cheio, m)) {
+        return melhorar(cheio, m, f) == RespostaMelhoria.comprou;
+      }
+    }
+    return false;
   }
 
   /// Reforça cada território de [f] que vai cair (vêm mais aviões do que ele terá quando chegarem) com
@@ -982,7 +1109,7 @@ class Partida {
       final t = _chegadaHostil(f, i);
       if (q <= 0 || t == null) continue;
       final defesa =
-          math.min(kTetoProducao, estado[i].tropas + _producaoEm(i) * t) +
+          math.min(tetoDe(i), estado[i].tropas + _producaoEm(i) * t) +
           _jaIndo(f, i);
       if (defesa > q + 1) continue; // aguenta sozinho
       final falta = q + 2 - defesa;
@@ -1043,11 +1170,11 @@ class Partida {
     'cor': config.cor,
     'tempo': tempo,
     'estado': [
-      for (final e in estado) [e.dono, e.tropas, e.mudouEm],
+      for (final e in estado) [e.dono, e.tropas, e.mudouEm, e.melhorias],
     ],
     'esq': [
       for (final s in esquadroes)
-        [s.origem, s.destino, s.dono, s.quantidade, s.decorrido],
+        [s.origem, s.destino, s.dono, s.quantidade, s.decorrido, s.velocidade],
     ],
     'aliancas': [for (final a in aliancas) a.toList()],
     'guerras': _guerras.toList(),
@@ -1080,7 +1207,8 @@ class Partida {
         p.estado[i]
           ..dono = e[0] as int
           ..tropas = (e[1] as num).toDouble()
-          ..mudouEm = (e[2] as num).toDouble();
+          ..mudouEm = (e[2] as num).toDouble()
+          ..melhorias = e.length > 3 ? e[3] as int : 0;
       }
       p.tempo = (j['tempo'] as num).toDouble();
       for (final s in j['esq'] as List) {
@@ -1093,6 +1221,9 @@ class Partida {
             quantidade: e[3] as int,
             de: mundo.territorios[e[0] as int].ancora,
             para: mundo.territorios[e[1] as int].ancora,
+            velocidade: e.length > 5
+                ? (e[5] as num).toDouble()
+                : kVelocidadeAviao,
           )..decorrido = (e[4] as num).toDouble(),
         );
       }

@@ -321,15 +321,30 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     minimumSize: const Size(0, 34),
   );
 
-  /// Legenda dos tipos de território do modo realista.
-  Widget _legendaTipos() => Padding(
-    key: const Key('legenda_tipos'),
-    padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-    child: Text(
-      'Tipos: ${[for (final t in TipoTerritorio.values) '${t.letra.isEmpty ? '·' : t.letra} ${t.nome} (produz ×${t.producao.toString().replaceAll('.', ',')}, defende ×${t.defesa.toString().replaceAll('.', ',')})'].join(' · ')}',
-      style: const TextStyle(fontSize: 12, color: Colors.black54),
-    ),
-  );
+  /// Legenda do modo realista: os tipos (com os países de cada um) e as melhorias.
+  Widget _legendaTipos() {
+    String fmt(double v) => v.toString().replaceAll('.', ',');
+    String paises(TipoTerritorio t) => [
+      for (final i in p.mundo.jogaveis)
+        if (p.tipo(i) == t) p.mundo.territorios[i].nome,
+    ].join(', ');
+    final linhas = [
+      for (final t in TipoTerritorio.values)
+        if (t == TipoTerritorio.comum)
+          '${t.nome}: todos os outros países.'
+        else
+          '${t.nome} (produz ×${fmt(t.producao)}, defende ×${fmt(t.defesa)}): ${paises(t)}.',
+      'Melhorias: marque um país seu e toque no botão ⬆ do topo. Fortaleza, Porto e Aeroporto custam 30, 60 e 100 (na ordem em que comprar); Depósito custa 150.',
+    ];
+    return Padding(
+      key: const Key('legenda_tipos'),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: Text(
+        linhas.join('\n'),
+        style: const TextStyle(fontSize: 12, color: Colors.black54),
+      ),
+    );
+  }
 
   /// Uma coluna de jogador: ícone ao lado de nome, territórios e aviões.
   Widget _coluna(int f) => Row(

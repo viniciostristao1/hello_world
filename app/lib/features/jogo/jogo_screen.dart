@@ -335,6 +335,18 @@ class JogoScreenState extends State<JogoScreen>
     setState(() => barraContinentes = false);
   }
 
+  /// Abre o menu de melhorias do país marcado (modo realista) e pausa o jogo, como o painel de jogadores.
+  Future<void> abrirMelhorias() async {
+    if (_selecao.length != 1) return;
+    final i = _selecao.first;
+    setState(() => _pausado = true);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _MelhoriasDialog(partida: partida, territorio: i),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Abre o painel de jogadores e **pausa o jogo** (o botão de pausa vira ▶ e o aviso "Jogo pausado"
   /// aparece). O jogo continua pausado ao fechar o painel, até o jogador tocar em continuar: ele
   /// decidiu alianças e guerras com calma e volta sabendo que o relógio está parado.
@@ -445,6 +457,22 @@ class JogoScreenState extends State<JogoScreen>
                           tooltip: 'Menu',
                         ),
                         const Spacer(),
+                        if (partida.iniciada &&
+                            partida.realista &&
+                            !partida.acabou &&
+                            _selecao.length == 1) ...[
+                          IconButton.filled(
+                            key: const Key('melhorar'),
+                            style: IconButton.styleFrom(
+                              backgroundColor: const Color(0xFFFFD84D),
+                              foregroundColor: Cores.texto,
+                            ),
+                            onPressed: abrirMelhorias,
+                            icon: const Icon(Icons.upgrade),
+                            tooltip: 'Melhorar o país marcado',
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         IconButton.filled(
                           key: const Key('continentes'),
                           style: IconButton.styleFrom(
@@ -931,4 +959,81 @@ class _Relogio extends StatelessWidget {
       );
     },
   );
+}
+
+/// Menu de melhorias de um território seu: cada opção mostra o efeito e o custo de agora.
+class _MelhoriasDialog extends StatefulWidget {
+  const _MelhoriasDialog({required this.partida, required this.territorio});
+
+  final Partida partida;
+  final int territorio;
+
+  @override
+  State<_MelhoriasDialog> createState() => _MelhoriasDialogState();
+}
+
+class _MelhoriasDialogState extends State<_MelhoriasDialog> {
+  String? _mensagem;
+
+  void _comprar(Melhoria m) => setState(() {
+    final r = widget.partida.melhorar(widget.territorio, m, kJogador);
+    _mensagem = switch (r) {
+      RespostaMelhoria.comprou => '${m.nome} comprado(a)!',
+      RespostaMelhoria.semAvioes =>
+        'Aviões insuficientes (somando todos os seus países).',
+      RespostaMelhoria.jaTem => 'Este país já tem ${m.nome}.',
+      RespostaMelhoria.naoEhSeu => 'Este país não é mais seu.',
+      RespostaMelhoria.modoSimples => 'Melhorias só existem no modo Realista.',
+    };
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partida;
+    final nome = p.mundo.territorios[widget.territorio].nome;
+    return AlertDialog(
+      title: Text('Melhorar $nome'),
+      content: SizedBox(
+        width: 360,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final m in Melhoria.values)
+                Builder(
+                  builder: (_) {
+                    final custo = p.custoMelhoria(widget.territorio, m);
+                    return ListTile(
+                      key: Key('melhoria_${m.name}'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      enabled: custo != null,
+                      title: Text(m.nome),
+                      subtitle: Text(m.efeito),
+                      trailing: Text(
+                        custo == null ? 'Já tem' : '$custo aviões',
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      onTap: custo == null ? null : () => _comprar(m),
+                    );
+                  },
+                ),
+              if (_mensagem != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_mensagem!, key: const Key('melhoria_msg')),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Fechar'),
+        ),
+      ],
+    );
+  }
 }

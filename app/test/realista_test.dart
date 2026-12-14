@@ -198,6 +198,194 @@ void main() {
     );
   });
 
+  group('melhorias', () {
+    Partida comMelhorias() {
+      final p = nova(adversarios: 1);
+      return p;
+    }
+
+    test(
+      'custam 30, 60 e 100 na ordem de compra no mesmo país; depósito 150 fixo',
+      () {
+        final p = comMelhorias();
+        expect(p.custoMelhoria(bra, Melhoria.porto), 30);
+        expect(p.custoMelhoria(bra, Melhoria.deposito), 150);
+        p.estado[bra].tropas = 90;
+        expect(
+          p.melhorar(bra, Melhoria.porto, kJogador),
+          RespostaMelhoria.comprou,
+        );
+        expect(p.estado[bra].tropas, closeTo(60, 0.01));
+        expect(p.custoMelhoria(bra, Melhoria.fortaleza), 60);
+        expect(p.custoMelhoria(bra, Melhoria.porto), isNull, reason: 'já tem');
+        expect(p.custoMelhoria(bra, Melhoria.deposito), 150);
+        expect(
+          p.melhorar(bra, Melhoria.fortaleza, kJogador),
+          RespostaMelhoria.comprou,
+        );
+        expect(p.custoMelhoria(bra, Melhoria.aeroporto), 100);
+        expect(
+          p.melhorar(bra, Melhoria.porto, kJogador),
+          RespostaMelhoria.jaTem,
+        );
+      },
+    );
+
+    test(
+      'sem aviões não compra; o custo que passa do país sai dos outros países seus',
+      () {
+        final p = comMelhorias();
+        for (final i in mundo.jogaveis) {
+          if (p.estado[i].dono == kJogador) p.estado[i].tropas = 5;
+        }
+        p.estado[bra].tropas = 20;
+        final total = mundo.jogaveis
+            .where((i) => p.estado[i].dono == kJogador)
+            .fold<int>(0, (a, i) => a + p.estado[i].inteiras);
+        expect(total, lessThan(30));
+        expect(
+          p.melhorar(bra, Melhoria.porto, kJogador),
+          RespostaMelhoria.semAvioes,
+        );
+        expect(p.estado[bra].melhorias, 0);
+        // com 2 países seus: 20 + 15 = 35 ≥ 30; tira 20 de bra e 10 do outro
+        final outro = mundo.jogaveis.firstWhere(
+          (i) => p.estado[i].dono == kNeutro,
+        );
+        p.estado[outro]
+          ..dono = kJogador
+          ..tropas = 15;
+        expect(
+          p.melhorar(bra, Melhoria.porto, kJogador),
+          RespostaMelhoria.comprou,
+        );
+        expect(p.estado[bra].tropas, lessThan(1));
+        expect(p.estado[outro].tropas, closeTo(5, 1.1));
+      },
+    );
+
+    test('só no modo realista e só em país seu', () {
+      final s = nova(modo: Modo.classico, adversarios: 1);
+      s.estado[bra].tropas = 99;
+      expect(
+        s.melhorar(bra, Melhoria.porto, kJogador),
+        RespostaMelhoria.modoSimples,
+      );
+      final p = comMelhorias();
+      final alheio = mundo.jogaveis.firstWhere(
+        (i) => p.estado[i].dono != kJogador,
+      );
+      expect(
+        p.melhorar(alheio, Melhoria.porto, kJogador),
+        RespostaMelhoria.naoEhSeu,
+      );
+    });
+
+    test(
+      'Fortaleza ×1,5 na defesa, Porto ×1,5 na produção, Depósito sobe o limite para 150',
+      () {
+        final p = comMelhorias();
+        final base = p.defesaDe(bra);
+        final prod = 10.0;
+        p.estado[bra].tropas = 99;
+        p.melhorar(bra, Melhoria.fortaleza, kJogador);
+        expect(p.defesaDe(bra), closeTo(base * 1.5, 1e-9));
+        p.estado[bra].tropas = 99;
+        p.melhorar(bra, Melhoria.porto, kJogador);
+        p.estado[bra].tropas = 10;
+        p.avancar(prod);
+        expect(
+          p.estado[bra].tropas - 10,
+          closeTo(prod * p.tipo(bra).producao * 1.5, 0.05),
+        );
+        expect(p.tetoDe(bra), 99);
+        p.estado[bra].tropas = 99;
+        p.estado[mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro)]
+          ..dono = kJogador
+          ..tropas = 99;
+        expect(
+          p.melhorar(bra, Melhoria.deposito, kJogador),
+          RespostaMelhoria.comprou,
+        );
+        expect(p.tetoDe(bra), 150);
+        p.estado[bra].tropas = 98;
+        p.avancar(100);
+        expect(p.estado[bra].tropas, greaterThan(99));
+      },
+    );
+
+    test('Aeroporto: os aviões que saem voam ×1,5 mais rápido', () {
+      final p = comMelhorias();
+      final alvo = mundo.jogaveis.firstWhere(
+        (i) => p.estado[i].dono == kNeutro,
+      );
+      p.estado[bra].tropas = 50;
+      p.enviar([bra], alvo, kJogador);
+      final lenta = p.esquadroes.last.duracao;
+      p.esquadroes.clear();
+      p.estado[bra].tropas = 99;
+      p.melhorar(bra, Melhoria.aeroporto, kJogador);
+      p.estado[bra].tropas = 50;
+      p.enviar([bra], alvo, kJogador);
+      expect(p.esquadroes.last.duracao, closeTo(lenta / 1.5, 0.01));
+    });
+
+    test(
+      'conquistado, o território perde as melhorias; o jogo salvo guarda as melhorias',
+      () {
+        final p = comMelhorias();
+        p.estado[bra].tropas = 99;
+        p.melhorar(bra, Melhoria.fortaleza, kJogador);
+        final q = Partida.deJson(mundo, p.toJson())!;
+        expect(q.estado[bra].tem(Melhoria.fortaleza), isTrue);
+        final d = q.defesaDe(bra);
+        q.estado[bra].tropas = 5;
+        final ia = 1;
+        final origem = mundo.jogaveis.firstWhere((i) => q.estado[i].dono == ia);
+        q.estado[origem].tropas = 99;
+        q.enviar([origem], bra, ia);
+        q.avancar(q.esquadroes.first.duracao + 0.01);
+        expect(d, greaterThan(1.4));
+        expect(q.estado[bra].dono, ia);
+        expect(q.estado[bra].melhorias, 0);
+      },
+    );
+
+    test(
+      'a IA compra melhorias quando sobra (só no realista, e guarda aviões para atacar)',
+      () {
+        var compras = 0;
+        for (var k = 0; k < 40; k++) {
+          final p = nova(
+            adversarios: 1,
+            semente: k + 1,
+            d: Dificuldade.dificil,
+          );
+          for (final i in mundo.jogaveis) {
+            if (p.estado[i].dono == 1) p.estado[i].tropas = 90;
+          }
+          p.jogadaIA(1);
+          for (final i in mundo.jogaveis) {
+            if (p.estado[i].dono == 1 && p.estado[i].melhorias != 0) compras++;
+          }
+        }
+        expect(compras, greaterThan(10));
+        final s = nova(
+          modo: Modo.classico,
+          adversarios: 1,
+          d: Dificuldade.dificil,
+        );
+        for (final i in mundo.jogaveis) {
+          if (s.estado[i].dono == 1) s.estado[i].tropas = 90;
+        }
+        for (var k = 0; k < 20; k++) {
+          s.jogadaIA(1);
+        }
+        expect(mundo.jogaveis.every((i) => s.estado[i].melhorias == 0), isTrue);
+      },
+    );
+  });
+
   group('tempo limite e pontuação', () {
     test(
       'com limite, no fim vence quem tem mais mundo (o jogador e aliados contra cada rival)',

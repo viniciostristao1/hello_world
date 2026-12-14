@@ -199,7 +199,11 @@ class MapaPainter extends CustomPainter {
         Cores.forma(e.dono),
         e.dono == kNeutro ? Colors.white : Cores.emblema(e.dono),
       );
-      if (partida.realista) _selo(canvas, pos, r, partida.tipo(i));
+      if (e.dono != kNeutro &&
+          e.dono != kJogador &&
+          partida.aliados(kJogador, e.dono)) {
+        _sinalAliado(canvas, pos, r);
+      }
       final tp = _numero(
         efeitos.numero(partida, i, defesa: _defesaVista(i)),
         (r * 1.3).clamp(8.0, 18.0),
@@ -244,21 +248,14 @@ class MapaPainter extends CustomPainter {
     if (!partida.realista) return 1;
     final d = partida.estado[i].dono;
     if (d != kNeutro && partida.aliados(kJogador, d)) return 1;
-    return partida.tipo(i).defesa;
+    return partida.defesaDe(i);
   }
 
-  static const Map<TipoTerritorio, Color> _coresSelo = {
-    TipoTerritorio.potencia: Color(0xFFFFC83D),
-    TipoTerritorio.remoto: Color(0xFF8D6E63),
-  };
-
-  /// Selo do tipo do território (modo realista): bolinha com a letra no canto do emblema.
-  void _selo(Canvas canvas, Offset pos, double r, TipoTerritorio t) {
-    final cor = _coresSelo[t];
-    if (cor == null) return;
+  /// Sinal de aliado: bolinha azul com um visto, no canto do emblema (só nos países de aliados).
+  void _sinalAliado(Canvas canvas, Offset pos, double r) {
     final c = pos + Offset(r * 0.95, -r * 0.95);
-    final rs = r * 0.62;
-    canvas.drawCircle(c, rs, Paint()..color = cor);
+    final rs = r * 0.6;
+    canvas.drawCircle(c, rs, Paint()..color = const Color(0xFF1E88E5));
     canvas.drawCircle(
       c,
       rs,
@@ -267,18 +264,18 @@ class MapaPainter extends CustomPainter {
         ..strokeWidth = 1.2
         ..color = Colors.white,
     );
-    final tp = TextPainter(
-      text: TextSpan(
-        text: t.letra,
-        style: TextStyle(
-          color: Cores.texto,
-          fontSize: (rs * 1.35).roundToDouble(),
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx - rs * 0.45, c.dy + rs * 0.02)
+        ..lineTo(c.dx - rs * 0.08, c.dy + rs * 0.4)
+        ..lineTo(c.dx + rs * 0.5, c.dy - rs * 0.35),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = math.max(1.4, rs * 0.28)
+        ..color = Colors.white,
+    );
   }
 
   void _selecionados(Canvas canvas) {

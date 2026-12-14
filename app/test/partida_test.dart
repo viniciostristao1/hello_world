@@ -307,16 +307,27 @@ void main() {
       expect(p.acabou, isTrue);
     });
 
-    test('vitória: o jogador tem todos os territórios do mapa, os neutros inclusive', () {
+    test('vitória: sem nenhum inimigo vivo o jogo acaba, mesmo com neutros livres', () {
       final p = nova();
       for (final i in mundo.jogaveis) {
         if (p.estado[i].dono != kJogador) p.estado[i].dono = kNeutro;
       }
       p.avancar(0.05);
-      expect(p.resultado, Resultado.andamento, reason: 'nenhum rival, mas há neutros por conquistar');
+      expect(p.resultado, Resultado.vitoria, reason: 'nenhum rival vivo');
+      expect(mundo.jogaveis.any((i) => p.estado[i].dono == kNeutro), isTrue, reason: 'ainda há neutros');
+    });
+
+    test('vitória: aliados vivos com neutros livres também encerram; um inimigo vivo impede', () {
+      final p = nova(adversarios: 2)..exigeAvioesForcado = 0;
+      p.estado[bra].tropas = 99;
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      final inimigo = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 2);
       for (final i in mundo.jogaveis) {
-        p.estado[i].dono = kJogador;
+        if (p.estado[i].dono == 2 && i != inimigo) p.estado[i].dono = kNeutro;
       }
+      p.avancar(0.05);
+      expect(p.resultado, Resultado.andamento, reason: 'a facção 2 ainda vive');
+      p.estado[inimigo].dono = kNeutro;
       p.avancar(0.05);
       expect(p.resultado, Resultado.vitoria);
     });

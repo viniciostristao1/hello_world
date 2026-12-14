@@ -1,6 +1,6 @@
 ---
 name: modo-realista
-description: Conduz mudanças no modo Realista do Hello World: os 3 tipos de território (Potência, Comum, Remoto: produção e defesa, lista fixa de países) e o número que o mapa mostra já com a defesa. Usar ao mexer em tipos, na lista de países, na defesa ou na legenda. Não usar para aliança comum e guerra (diplomacia-aliancas), nível da IA (niveis-ia) nem pontuação (pontuacao-recordes).
+description: Conduz mudanças no modo Realista do Hello World: os 3 tipos de território (Potência, Comum, Remoto: lista fixa de países), o número que o mapa mostra já com a defesa e as melhorias compradas com aviões (Fortaleza, Porto, Aeroporto, Depósito). Usar ao mexer em tipos, melhorias, defesa, na legenda ou na IA que melhora. Não usar para aliança comum e guerra (diplomacia-aliancas), nível da IA (niveis-ia) nem pontuação (pontuacao-recordes).
 ---
 
 # Modo Realista — Hello World
@@ -13,11 +13,11 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - VPS: `PROTOCOLO_VPS.md` (um `flutter` por vez, `--concurrency=1`).
 
 ## 1. Tipos de território (3 tipos, decisão do dono em 14/12/2026)
-| Tipo | Selo | Produção | Defesa | Países (lista fixa em `tipos.dart`) |
+| Tipo | Selo no mapa: nenhum | Produção | Defesa | Países (lista fixa em `tipos.dart`) |
 |---|---|---|---|---|
-| Potência | P | ×1,3 | ×1,0 | EUA, China, Alemanha, França, Índia, Canadá, Austrália |
-| Comum | (sem selo) | ×1,0 | ×1,0 | todo o resto (Brasil, México, Argentina…) |
-| Remoto | R | ×0,6 | ×1,4 | Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão |
+| Potência | - | ×1,3 | ×1,0 | EUA, China, Alemanha, França, Índia, Canadá, Austrália |
+| Comum | - | ×1,0 | ×1,0 | todo o resto (Brasil, México, Argentina…) |
+| Remoto | - | ×0,6 | ×1,4 | Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão |
 
 - O tipo vem de `tipoPorId(id)`: lista fixa (`kPotencias`, `kRemotos`), igual em toda partida. Só os 38 países jogáveis do mapa contam (Japão e Reino Unido, por exemplo, não existem como território).
 - Produção: `_producaoEm(i)` = produção do dono × `tipo(i).producao` (a IA usa ao prever defesa).
@@ -25,7 +25,16 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - **O número no mapa é o que basta superar para conquistar:** `Efeitos.numero(..., defesa:)` mostra `tropas × defesa` em território neutro ou de quem não é aliado (`MapaPainter._defesaVista`); no seu e nos de aliados mostra a tropa real. O jogador nunca vê a conta por baixo.
 - Mandar aviões a um aliado reforça igual ao Simples (soma tropas inteiras, sem multiplicador).
 - A IA pontua alvo por `tropas × defesa` menos `(produção − 1) × 8`.
-- Selo no mapa: `MapaPainter._selo`; legenda no painel Jogadores (`legenda_tipos`).
+- **Sem selos P/R no mapa** (o dono não quis, 14/12/2026): o tipo aparece só na legenda do painel Jogadores (`legenda_tipos`, com os países de cada tipo). O mapa mostra o **sinal de aliado** (bolinha azul com visto) nos países de aliados, nos dois modos (`MapaPainter._sinalAliado`).
+
+## 1b. Melhorias (v0.14.0, decisão do dono em 14/12/2026)
+- Seleção: marcar um país seu (toque, como para atacar) e tocar no botão ⬆ amarelo do topo (`melhorar`); abre o menu (`_MelhoriasDialog`) e pausa o jogo.
+- Quatro, uma vez cada por país: **Fortaleza** (defesa ×1,5, `defesaDe`), **Porto** (produção ×1,5, `_producaoEm`), **Aeroporto** (aviões que saem voam ×1,5 mais rápido, `Esquadrao.velocidade`), **Depósito** (limite 99→150, `tetoDe`).
+- Custo: as três primeiras 30, 60, 100 **na ordem de compra** no mesmo país (`kCustosMelhoria`); Depósito 150 fixo (`kCustoDeposito`).
+- **Pagamento (decisão minha):** como 100 e 150 passam do limite de 99 do país, o custo sai primeiro dos aviões do país escolhido e, se faltar, dos outros países do jogador (os mais cheios primeiro). Só compra se o total de aviões do dono cobre o custo.
+- Conquistar o país apaga as melhorias. Vão no jogo salvo (4º item de `estado`; velocidade do esquadrão em `esq`).
+- IA (`_melhorarIA`, `MelhoriaPorNivel`): na jogada, antes de atacar, chance fácil 25%, normal 50%, difícil 90%; Fortaleza no país ameaçado, senão Depósito/Porto/Fortaleza no país mais cheio (≥ 40 aviões), sempre sobrando 30 aviões. Só no realista.
+- Testes: `realista_test.dart` (grupo "melhorias") e `jogo_screen_test.dart` (botão e compra).
 
 ## 2. Diplomacia no realista
 - **Não há tratado de paz nem punição por traição** (o dono tirou, 14/12/2026, para não complicar). Relações: aliado, neutro, inimigo; guerra declarada faz a IA atacar esse inimigo de preferência (`diplomacia-aliancas`).
