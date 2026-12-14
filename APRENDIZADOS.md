@@ -2,6 +2,12 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.17.1 (auditoria geral: código, regras, docs e skills)
+- **Causa:** o dono pediu para auditar e corrigir o que estivesse errado em código, lógica, regras e skills. Relatório: `docs/auditoria/AUDITORIA_2026-12-14.md`.
+- **Mudou:** `JogoScreenState` (`_sons` com contagem anterior nula, `_reiniciar` zera todo o estado da tela, `sozinho` = sem aliado vivo, `setState` quando a seleção perde um país), texto da neblina no menu, `Som.tocar` (erro do player descartado tratado, um player por som a cada 150 ms), `Recordes.apagar`; `release.sh` com travas; CI com cache e 3 tentativas; AGENTS, ARQUITETURA, CLAUDE e 5 skills acertados com o código.
+- **Lição:** os bugs estavam na tela, não na regra: estado guardado na `JogoScreenState` que não voltava ao começo e `build` que não roda por quadro. Os testes antigos esconderam o som da largada porque limpavam o `Som.historico` depois de começar. Teste de som tem de olhar desde o primeiro quadro.
+- **Medido:** duelos no Simples e no Realista com melhorias (16 sementes, 420 s): 16 a 0 em todos os pares; o difícil acaba com ~38 melhorias por partida.
+
 ## 2026-12-14 — v0.17.0 (sons e vibração; missão só na região)
 - **Causa:** o dono pediu os sons aprovados e que as missões não tenham adversários fora da região.
 - **Mudou:** `services/som.dart` (`Som`, `Efeito`, WAV gerado em código, `audioplayers` + `HapticFeedback`), `_sons()` na tela do jogo, botão `som` no menu; `Partida._palco` (as IAs nascem e escolhem alvo só nos `alvos` da missão).

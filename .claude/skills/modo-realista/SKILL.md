@@ -19,7 +19,7 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 | Comum | - | ×1,0 | ×1,0 | todo o resto (Brasil, México, Argentina…) |
 | Remoto | - | ×0,6 | ×1,4 | Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão |
 
-- O tipo vem de `tipoPorId(id)`: lista fixa (`kPotencias`, `kRemotos`), igual em toda partida. Só os 38 países jogáveis do mapa contam (Japão e Reino Unido, por exemplo, não existem como território).
+- O tipo vem de `tipoPorId(id)`: lista fixa (`kPotencias`, `kRemotos`), igual em toda partida. Só os 37 países jogáveis do mapa contam (Japão e Reino Unido, por exemplo, não existem como território).
 - Produção: `_producaoEm(i)` = produção do dono × `tipo(i).producao` (a IA usa ao prever defesa).
 - Defesa em `_chegada`: cada atacante derruba `1/defesa` defensor. Com defesa 1 é a conta de sempre (30 contra 20 sobra 10; teste trava).
 - **O número no mapa é o que basta superar para conquistar:** `Efeitos.numero(..., defesa:)` mostra `tropas × defesa` em território neutro ou de quem não é aliado (`MapaPainter._defesaVista`); no seu e nos de aliados mostra a tropa real. O jogador nunca vê a conta por baixo.
@@ -34,7 +34,7 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - **Pagamento (decisão do dono, v0.14.1):** o custo é **dividido por igual entre todos os países do jogador** (como um império): 30 com 3 países = 10 de cada. Quem não tem a parte paga o que tem e o resto é redividido entre os demais; a sobra do arredondamento fica com os mais cheios. Só compra se o total cobre o custo. Dá para evoluir um país de fronteira sem esvaziá-lo.
 - **Fortaleza não converte aviões:** os 20 de um país continuam 20; ×1,5 vale só quando ele é atacado (cada atacante derruba 1/1,5 defensor) e é o que o inimigo vê no número do alvo (30).
 - Conquistar o país apaga as melhorias. Vão no jogo salvo (4º item de `estado`; velocidade do esquadrão em `esq`).
-- IA (`_melhorarIA`, `MelhoriaPorNivel`): na jogada, antes de atacar, chance fácil 25%, normal 50%, difícil 90%; Fortaleza no país ameaçado, senão Depósito/Porto/Fortaleza no país mais cheio (≥ 40 aviões), sempre sobrando 30 aviões. Só no realista.
+- IA (`_melhorarIA`, `MelhoriaPorNivel`): na jogada, antes de atacar, chance fácil 25%, normal 50%, difícil 90%; Fortaleza no país ameaçado, senão Depósito/Porto/Fortaleza no país mais cheio (≥ 40 aviões), sempre sobrando 30 aviões. Só no realista. Medido em 14/12/2026 (16 sementes, 420 s): a ordem dos níveis continua (difícil × normal 16 a 0, normal × fácil 16 a 0), e o difícil termina com ~38 melhorias por partida; contra humano, não medido.
 - Testes: `realista_test.dart` (grupo "melhorias") e `jogo_screen_test.dart` (botão e compra).
 
 ## 1c. Neblina de guerra (v0.15.0, escolhida antes de começar, só no Realista)
@@ -48,5 +48,5 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - Declarar guerra a um aliado só tira você da aliança; pode se aliar a outro na hora.
 - Única regra extra do realista: a IA mais forte às vezes declara guerra a um aliado bem mais fraco (`_traicaoDaIA`, `chanceTraicao` 1/2,5/5% por rodada, só realista).
 
-## 4. Testes que travam o modo
+## 3. Testes que travam o modo
 `test/realista_test.dart` (tipos, lista, defesa, produção, guerra a aliado, reforço, salvo) e `efeitos_test.dart` (número com defesa), neblina em `realista_test.dart` e os de painel em `jogo_screen_test.dart`. Mudou número da tabela: ajuste a tabela daqui, a legenda e o teste no mesmo commit.

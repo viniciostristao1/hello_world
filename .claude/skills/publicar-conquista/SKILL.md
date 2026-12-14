@@ -27,8 +27,7 @@ Fonte da verdade: `AGENTS.md` §4 e §5, `PROTOCOLO_VPS.md`, `scripts/release.sh
 3. `gh run watch <id> --exit-status`. Com a CI vermelha ou em andamento, não cortar release.
 
 ## 4. Release e conferência
-1. **Antes, confirmar que a CI do commit terminou com sucesso** (`gh run view <id> --json conclusion` = `success`). Nunca encadear `gh run watch ... | tail && release.sh`: o pipe esconde a falha e o `release.sh` publica o APK antigo de `ci-latest` com o nome novo (aconteceu na v0.15.0, por falha passageira de rede do Gradle). Depois do release, conferir que o `sha256sum` do APK novo difere do anterior.
-2. `scripts/release.sh vX.Y.Z "nota de uma linha"` (não é idempotente: tag existente pede ordem do dono).
+1. `scripts/release.sh vX.Y.Z "nota de uma linha"`, sozinho (sem pipe antes dele). O script confere por conta própria e recusa publicar se a versão não é a do `pubspec.yaml`, se o último commit do app não está no `origin/main`, se a CI dele não terminou com sucesso ou se o APK de `ci-latest` é idêntico ao do último release (o APK velho com nome novo da v0.15.0). Recusou: ler a mensagem, corrigir a causa e rodar de novo. Não é idempotente: tag existente pede ordem do dono.
 2. `gh release view vX.Y.Z --json assets,isPrerelease`: 2 assets (`hello-world-X.Y.Z.apk` e `hello-world.apk`), `isPrerelease:false`.
 3. Link fixo: `curl -sIL` com HTTP 200 e `application/vnd.android.package-archive`.
 4. Baixar o `.apk` versionado no scratchpad e abrir como zip (`python3 -I`): `assets/flutter_assets/assets/mundo.json` presente e as ABIs de `lib/` (esperado: universal).

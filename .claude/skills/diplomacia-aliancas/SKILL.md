@@ -47,7 +47,7 @@ A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais
   - ação: `propor(de, para)` → `RespostaAlianca`, `declararGuerra(de, contra)`, `responderPedido(aceitar)`;
   - IA: `_diplomaciaIA(f)` (convida o jogador ou propõe a outra IA), `alvoDaIA(f)` (escolha de alvo, testável), `_proximaDiplomacia()`;
   - interruptores de teste: `iaAtiva` (combate), `diplomaciaAtiva`, `exigeAvioesForcado` (1 = sempre exige, 0 = nunca).
-- Telas: `app/lib/features/jogo/jogadores_panel.dart` (painel em linhas: uma por jogador ou por aliança, membros em colunas; botões Reforços e Guerra nos aliados, Aliar-se e Guerra nos demais; textos das respostas) e `jogo_screen.dart` (cartão do convite `_PedidoEAvisos` e `_textoDoConvite`).
+- Telas: `app/lib/features/jogo/jogadores_panel.dart` (painel em linhas: uma por jogador ou por aliança, membros em colunas; botões Reforços e Guerra nos aliados, Aliar-se e Guerra nos demais; textos das respostas) e `jogo_screen.dart` (cartão do convite `_Convite` e `_textoDoConvite`; os avisos de aliança e guerra em `_PedidoEAvisos`).
 - Testes: `app/test/partida_test.dart` (grupos `diplomacia`, `diplomacia por nível`) e `app/test/jogo_screen_test.dart` (painel, convite, espera).
 
 ## 3. Receitas
@@ -71,14 +71,14 @@ A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais
 - **Teste sem `exigeAvioesForcado`** passa a ser aleatório depois que o nível entrou: quem testa recusa precisa forçar 1.
 - **`aliancas` é mutado por `declararGuerra`** (tira o membro do conjunto vivo e remove o conjunto com menos de 2).
 - **Convite de dupla:** o texto vem de `membrosAlianca(ped.de)`; um convite de IA sozinha e um de dupla têm frases diferentes, e há teste para as duas.
-- **Largura do cartão do convite:** o texto é `Flexible` com 2 linhas; sem isso estoura em tela estreita.
+- **Largura do cartão do convite:** o cartão tem 270 px e o texto é `Expanded` com até 3 linhas e reticências; sem isso estoura em tela estreita.
 - **`dart format` e lints:** o formatador quebra `if` de uma linha; `dart fix --apply` põe as chaves.
 
 ## 6. Entrega
 Resposta curta para o celular: o que mudou na regra, em quais níveis, o que é **[dono]** e o que é **[minha]** (para ele confirmar), a saída dos testes e o que não foi conferido. No mesmo commit: AGENTS §2 e §7, `ATUALIZACOES.md`, `APRENDIZADOS.md` e esta skill, se a regra mudou.
 
 ## Tratados e traição
-Não existem mais (tirados em 14/12/2026): só aliado, neutro e inimigo; guerra declarada faz a IA atacar esse inimigo de preferência; sair de uma aliança não tem punição. A skill `modo-realista` guarda os tipos de território.
+Não existem mais (tirados em 14/12/2026): só aliado, neutro e inimigo; guerra declarada faz a IA atacar esse inimigo de preferência; sair de uma aliança não tem punição. Resta uma regra do Realista: a IA bem mais forte às vezes declara guerra a um aliado fraco (`_traicaoDaIA`, 1/2,5/5% por rodada), inclusive ao jogador; na missão isso só antecipa a guerra que ele teria de declarar. A skill `modo-realista` guarda os tipos de território.
 
 ## Alianças dinâmicas (v0.11.0)
 - Eliminado sai da aliança em `_recontar` e libera a vaga (máx. 3 vivos); o painel o mostra só no rodapé.

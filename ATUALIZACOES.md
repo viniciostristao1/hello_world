@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.17.1 — 2026-12-14
+- **Correções da revisão geral:** o som de conquista não toca mais sozinho ao começar ou retomar uma partida; o **Jogar de novo** começa do zero (o alerta de ataque ficava mudo por minutos e o tempo jogado vinha da partida anterior); vencer sem aliados, mesmo com países neutros sobrando, mostra "Você conquistou o mundo!"; a faixa "toque no destino" some quando o país marcado é conquistado; o menu não fala mais em "?" na neblina.
+
 ## v0.17.0 — 2026-12-14
 - **Sons e vibração:** som curto e vibração ao conquistar um país, perder um país, ao vir ataque contra você (no máximo um alerta a cada 3 s) e ao vencer ou perder. Interruptor **Som e vibração** na tela inicial do menu.
 - **Campanha só dentro da região:** as IAs nascem dentro da região da missão e só atacam países dela. Nada de adversário pelo mundo.
