@@ -554,4 +554,40 @@ void main() {
       expect(p.esquadroes.map((e) => e.quantidade), everyElement(15));
     });
   });
+
+  group('avisos de aliança', () {
+    testWidgets(
+      'no máximo 2 de uma vez e somem em 3 s (entre IAs) ou 5 s (com o jogador)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1600, 800);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: JogoScreen(mundo: mundo, config: const Config(semente: 3)),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+        s.partida.iniciar(bra);
+        s.partida.iaAtiva = false;
+        s.partida.diplomaciaAtiva = false;
+        await tester.pump(const Duration(milliseconds: 100));
+        final t = s.partida.tempo;
+        s.partida.avisos
+          ..add(Aviso(TipoAviso.alianca, 1, 2, t))
+          ..add(Aviso(TipoAviso.alianca, 2, 3, t))
+          ..add(Aviso(TipoAviso.alianca, 1, 3, t));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.textContaining('aliança formada'), findsNWidgets(2));
+        s.partida.tempo =
+            t + 4; // 4 s de jogo a 1×: já passaram os 3 s dos avisos entre IAs
+        s.partida.avisos.add(Aviso(TipoAviso.guerra, kJogador, 1, t + 3));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.textContaining('aliança formada'), findsNothing);
+        expect(find.textContaining('guerra contra'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 100));
+      },
+    );
+  });
 }

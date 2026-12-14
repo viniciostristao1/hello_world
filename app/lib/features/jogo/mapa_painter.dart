@@ -253,6 +253,36 @@ class MapaPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// Contorno branco com borda escura por fora: visível sobre qualquer cor de país.
+  void _contornoDuplo(Canvas canvas, int i, double forca) {
+    final t = mundo.territorios[i];
+    final s = camera.escala;
+    canvas.save();
+    canvas.translate(camera.desloc.dx, camera.desloc.dy);
+    canvas.scale(s);
+    canvas.drawPath(
+      t.caminho,
+      Paint()..color = Colors.white.withValues(alpha: 0.3 * forca),
+    );
+    canvas.drawPath(
+      t.caminho,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 8 / s
+        ..color = Colors.black.withValues(alpha: 0.75 * forca),
+    );
+    canvas.drawPath(
+      t.caminho,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 4 / s
+        ..color = Colors.white.withValues(alpha: forca),
+    );
+    canvas.restore();
+  }
+
   /// Defesa que multiplica o número mostrado: só em território que o jogador atacaria (neutro ou
   /// de quem não é aliado). No seu e nos de aliados aparece a tropa real.
   double _defesaVista(int i) {
@@ -311,9 +341,12 @@ class MapaPainter extends CustomPainter {
     final conv = convidante();
     if (conv != null) {
       final pulso = 0.5 + 0.5 * math.sin(efeitos.agora * 6).abs();
+      // quem convida (e o aliado dele, se a dupla convida o terceiro): contorno branco com borda
+      // escura, que aparece em qualquer cor de país (o amarelo sumia sobre o amarelo)
+      final grupo = partida.membrosAlianca(conv);
       for (final i in mundo.jogaveis) {
-        if (partida.estado[i].dono == conv) {
-          _contorno(canvas, i, const Color(0xFFFFD84D), forca: pulso);
+        if (grupo.contains(partida.estado[i].dono)) {
+          _contornoDuplo(canvas, i, pulso);
         }
       }
     }

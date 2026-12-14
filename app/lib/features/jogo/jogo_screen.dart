@@ -838,7 +838,11 @@ class JogoScreenState extends State<JogoScreen>
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: _PedidoEAvisos(partida: partida, repaint: _quadro),
+                  child: _PedidoEAvisos(
+                    partida: partida,
+                    repaint: _quadro,
+                    velocidade: () => velocidade,
+                  ),
                 ),
               ),
               Positioned(
@@ -1186,20 +1190,29 @@ class GraficoHistorico extends CustomPainter {
 
 /// Pedido de aliança de uma IA (Aceitar / Recusar) e os últimos fatos diplomáticos.
 class _PedidoEAvisos extends StatelessWidget {
-  const _PedidoEAvisos({required this.partida, required this.repaint});
+  const _PedidoEAvisos({
+    required this.partida,
+    required this.repaint,
+    required this.velocidade,
+  });
 
   final Partida partida;
   final Listenable repaint;
+
+  /// Velocidade do jogo agora: os avisos duram segundos de verdade, não de jogo.
+  final double Function() velocidade;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: repaint,
     builder: (context, _) {
-      final recentes = partida.avisos
-          .where((a) => partida.tempo - a.em < 8)
-          .toList();
-      final ultimos = recentes.length > 3
-          ? recentes.sublist(recentes.length - 3)
+      // segundos de verdade: 5 s se envolve o jogador, 3 s se é entre IAs; no máximo 2 de uma vez
+      final recentes = partida.avisos.where((a) {
+        final seu = a.a == kJogador || a.b == kJogador;
+        return (partida.tempo - a.em) / velocidade() < (seu ? 5 : 3);
+      }).toList();
+      final ultimos = recentes.length > 2
+          ? recentes.sublist(recentes.length - 2)
           : recentes;
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -1216,7 +1229,7 @@ class _PedidoEAvisos extends StatelessWidget {
                 textoDoAviso(a),
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),

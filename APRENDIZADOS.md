@@ -2,6 +2,12 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.18.2 (convite visível, avisos curtos)
+- **Causa:** o contorno amarelo do convite sumia sobre país amarelo, e 3 avisos de 8 s de jogo cobriam o mapa (a 0,5× eram 16 s).
+- **Mudou:** `MapaPainter._contornoDuplo` (branco com borda escura, para o grupo de quem convida); `_PedidoEAvisos(velocidade:)` com 5 s (jogador) / 3 s (IAs), máx. 2.
+- **Medido (headless, jogador parado com 9999 aviões):** metade das facções some em 1 a 4 min (15 jogadores, normal/difícil) e no fácil quase tudo em 2 min: cada facção começa com 1 país, então um ataque certo a elimina. Base para o debate de duração da partida (não implementado).
+- **Lição:** tempo de tela de aviso é em segundos reais (`partida.tempo / velocidade`), nunca em segundos de jogo.
+
 ## 2026-12-14 — v0.18.1 (cruzamento de aviões, rótulo da velocidade, menu em uma linha)
 - **Causa:** dois países mandando tudo um contra o outro chegavam cada um ao país vazio do outro e trocavam de dono sem fim.
 - **Mudou:** `Partida._cruzamentos` (esquadrões inimigos no mesmo par de países em sentidos contrários, com `progresso` somando 1 ou mais, anulam o menor; `Esquadrao.quantidade` virou mutável); botão `velocidade` com `Icons.speed` e itens "Velocidade do jogo: X"; `_Pequeno` com `FittedBox`.
