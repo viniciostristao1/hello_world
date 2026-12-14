@@ -14,7 +14,7 @@ const int kJogador = 0;
 const double kProducaoPorSeg = 1.0;
 const double kTetoProducao = 99;
 const double kVelocidadeAviao =
-    32.5; // unidades de mapa por segundo (1/8 da v0.1; o dono pediu 1/4 e depois a metade disso)
+    16.25; // unidades de mapa por segundo (a v0.10.0 cortou a metade: era 32.5)
 const int kTropasIniciais = 25;
 
 /// Máximo de facções controladas pela IA (12 jogadores no total, contando o jogador).

@@ -187,6 +187,36 @@ void main() {
     expect(p.estado[bra].tropas, kTetoProducao);
   });
 
+  group('combate', () {
+    test(
+      '30 atacam 20: os aviões se anulam e o conquistado fica com o saldo (10), não com 50',
+      () {
+        final p = nova();
+        p.estado[bra].tropas = 30;
+        p.estado[arg]
+          ..dono = kNeutro
+          ..tropas = 20;
+        p.enviar([bra], arg, kJogador);
+        p.avancar(p.esquadroes.first.duracao + 0.01);
+        expect(p.estado[arg].dono, kJogador);
+        expect(p.estado[arg].inteiras, closeTo(10, 1));
+        expect(p.estado[arg].tropas, lessThan(12));
+      },
+    );
+
+    test('20 contra 30: o defensor fica com 10 e continua dono', () {
+      final p = nova();
+      p.estado[bra].tropas = 20;
+      p.estado[arg]
+        ..dono = kNeutro
+        ..tropas = 30;
+      p.enviar([bra], arg, kJogador);
+      p.avancar(p.esquadroes.first.duracao + 0.01);
+      expect(p.estado[arg].dono, kNeutro);
+      expect(p.estado[arg].tropas, closeTo(10, 1));
+    });
+  });
+
   group('fim do jogo', () {
     test('derrota: o jogador fica sem território (aviões dele em voo não o salvam)', () {
       final p = nova();
@@ -270,13 +300,13 @@ void main() {
   });
 
   test(
-    'os aviões voam a 1/8 da velocidade original: 32,5 unidades de mapa por segundo',
+    'os aviões voam a 1/16 da velocidade original: 16,25 unidades de mapa por segundo',
     () {
       final p = nova();
       p.enviar([bra], arg, kJogador);
       final s = p.esquadroes.single;
-      expect(kVelocidadeAviao, 32.5);
-      expect(s.duracao, closeTo((s.para - s.de).distance / 32.5, 1e-9));
+      expect(kVelocidadeAviao, 16.25);
+      expect(s.duracao, closeTo((s.para - s.de).distance / 16.25, 1e-9));
       expect(
         s.duracao,
         greaterThan(3),

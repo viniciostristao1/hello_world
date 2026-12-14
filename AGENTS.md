@@ -104,7 +104,7 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
 ## 7. Estado atual (2026-12-14)
-- A versão `0.9.0+11` está **publicada** (2026-12-14, release `v0.9.0`, APK baixado e aberto como zip com mapa e arte do menu, 3 ABIs) em `viniciostristao1/hello_world` (público); a `0.8.0+10` não teve release própria (foi enviada e a 0.9.0 saiu em seguida, com tudo dela) (2026-12-14, release `v0.7.0`, APK baixado e aberto como zip com mapa e arte do menu, 3 ABIs) em `viniciostristao1/hello_world` (público).
+- A versão `0.10.0+12` está **publicada** (2026-12-14, release `v0.10.0`) em `viniciostristao1/hello_world` (público); a `0.8.0+10` não teve release próprio. 110 testes.
 - **Testes:** 105 verdes (`mundo`, `partida`, `jogo_screen`, `menu`, `jogo_salvo`, `versao`), `analyze` limpo. Guarda de docs: "ok".
 - **Jogável (conferido por teste e prévia em PNG, não em aparelho):** começar com confirmação, arrastar e tocar para mandar aviões (ataque, reforço a aliado, remanejar para país seu), zoom e arrasto do mapa, Continentes, Retomar com pausa automática, 2 a 12 jogadores em 3 níveis com IA diferente em cada, aviões bônus, diplomacia (aliar-se, guerra, convites de IA e de dupla), velocidade 0,25× a 3×, fim do jogo (vitória em aliança ou derrota por falta de território).
 - **Não conferido:** o jogo num aparelho real (sensação do arrasto, desempenho, tamanho dos toques), o salvamento quando o Android mata o app, e a dificuldade contra um humano (os níveis foram medidos só IA × IA).

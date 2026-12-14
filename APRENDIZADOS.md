@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-14 — v0.10.0 (contorno do território, contagem animada, aviões 1/2, eliminados na linha)
+- **Causa:** pedidos do dono: circular o país (não bolinha) na seleção, no alvo do arrasto e no alvo do toque; números descendo um a um; dúvida se 30 vs 20 somava 50; aviões na metade; eliminados da aliança na linha dela.
+- **Mudou:** `Efeitos` (mapa_painter.dart) guarda só de tela a contagem exibida (segue o valor real a `max(10, 3·dif)` passos/s; dono muda → conta até 0) e os contornos que piscam 1,2 s; `_contorno` desenha preenchimento, brilho e traço no `caminho` do território. `kVelocidadeAviao` 32,5 → 16,25. `_Grupo.eliminados` mostra mortos da aliança na linha.
+- **Conferido:** `_chegada` já fazia `resto = defesa − ataque` e `−resto` para o conquistador; não soma. A impressão de 50 vem de reforço a país seu/aliado (soma de propósito) ou de dois esquadrões na mesma chegada.
+- **Tropeço:** `dart format lib test` reformatou testes alheios e inflou o diff; revertido com `git checkout` e só o que mudou reaplicado.
+- **Dívida:** sem conferência em aparelho; IA com aviões mais lentos não foi remedida em duelo (testes de campeonato passam).
+
 ## 2026-12-14 — v0.9.0 (fim do jogo: derrota sem território, vitória do jogador e aliados com o mapa todo)
 - **Causa:** o dono pediu que o jogo termine quando ele é derrotado (seus territórios) ou quando ele ou os aliados conquistam todos os territórios.
 - **Mudou:** `_recontar` ficou com duas regras, vitória (todos os `jogaveis` de dono não neutro e aliado do jogador) e derrota (`contagem[kJogador] == 0`); antes era "eliminar todos os rivais" e "sem território nem avião". O texto da tela final ganhou três versões. Dicas do painel e a skill de diplomacia deixaram de dizer que é preciso trair aliados para vencer.

@@ -317,6 +317,32 @@ void main() {
     },
   );
 
+  testWidgets('aliado eliminado fica na linha da aliança, não no rodapé', (
+    tester,
+  ) async {
+    final s = await comPartida(tester);
+    s.partida.estado[bra].tropas = 99;
+    s.partida.exigeAvioesForcado = 0;
+    expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
+    expect(s.partida.propor(kJogador, 2), RespostaAlianca.aceitou);
+    for (final i in s.partida.mundo.jogaveis) {
+      if (s.partida.estado[i].dono == 2) s.partida.estado[i].dono = 1;
+    }
+    s.partida.esquadroes.clear();
+    s.partida.avancar(0.05);
+    expect(s.partida.viva(2), isFalse);
+    await abrirPainel(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('grupo_1')),
+        matching: find.byKey(const Key('eliminado_2')),
+      ),
+      findsOneWidget,
+      reason: 'na linha da aliança',
+    );
+    expect(find.textContaining('Eliminados:'), findsNothing);
+  });
+
   testWidgets(
     'os aliados aparecem lado a lado, em colunas na mesma linha, com um só "Aliado" e um só botão Reforços',
     (tester) async {

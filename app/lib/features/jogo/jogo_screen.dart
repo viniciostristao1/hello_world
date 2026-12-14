@@ -72,6 +72,7 @@ class JogoScreenState extends State<JogoScreen>
 
   GestoSeta? _gesto;
   final Set<int> _selecao = {};
+  final Efeitos _efeitos = Efeitos();
 
   /// País tocado para começar, à espera da confirmação. Antes, o toque iniciava o jogo na hora, e
   /// toques perdidos no mapa (depois de escolher um continente, por exemplo) começavam o jogo sem o jogador.
@@ -226,12 +227,24 @@ class JogoScreenState extends State<JogoScreen>
         _selecao.remove(i); // tocar de novo no marcado desmarca
       } else if (_selecao.isNotEmpty) {
         // destino: inimigo, neutro, aliado ou outro país seu (remanejar tropas)
-        partida.enviar(_selecao, i, kJogador);
+        _enviar(_selecao, i);
         _selecao.clear();
       } else if (partida.estado[i].dono == kJogador) {
         _selecao.add(i);
       }
     });
+  }
+
+  /// Manda os aviões e pisca o contorno do destino (vermelho se ataque, verde se reforço).
+  void _enviar(Iterable<int> origens, int destino) {
+    final n = partida.enviar(origens, destino, kJogador);
+    if (n > 0) {
+      final d = partida.estado[destino].dono;
+      _efeitos.destacar(
+        destino,
+        reforco: d != kNeutro && partida.aliados(d, kJogador),
+      );
+    }
   }
 
   void _inicio(ScaleStartDetails d) {
@@ -281,7 +294,7 @@ class JogoScreenState extends State<JogoScreen>
   void _fim(ScaleEndDetails d) {
     final g = _gesto;
     if (g != null && d.pointerCount == 0 && g.alvo != null) {
-      partida.enviar(g.origens, g.alvo!, kJogador);
+      _enviar(g.origens, g.alvo!);
     }
     if (d.pointerCount == 0) _gesto = null;
   }
@@ -358,6 +371,7 @@ class JogoScreenState extends State<JogoScreen>
                           camera: camera,
                           gesto: () => _gesto,
                           selecao: () => {..._selecao, ?_candidato},
+                          efeitos: _efeitos,
                           repaint: _quadro,
                         ),
                       ),

@@ -24,12 +24,78 @@ class GestoSeta {
   bool reforco = false;
 }
 
+/// Efeitos só de tela (não entram no jogo salvo): contagem que desce/sobe número a número e
+/// contorno que pisca no território que acabou de receber aviões.
+class Efeitos {
+  final Stopwatch _rel = Stopwatch()..start();
+  double _ultimo = 0;
+  final Map<int, double> _mostrado = {};
+  final Map<int, int> _donoVisto = {};
+  final Map<int, ({double ate, bool reforco})> _destaques = {};
+
+  double get agora => _rel.elapsedMicroseconds / 1e6;
+
+  /// Contorno do território [i] por ~1,2 s (depois de mandar aviões para ele).
+  void destacar(int i, {required bool reforco}) =>
+      _destaques[i] = (ate: agora + 1.2, reforco: reforco);
+
+  Iterable<MapEntry<int, ({double ate, bool reforco})>> get destaques {
+    final t = agora;
+    _destaques.removeWhere((_, d) => d.ate < t);
+    return _destaques.entries;
+  }
+
+  /// Número exibido em [i]: segue o valor real em passos de 1, ~10 a 40 por segundo, para que
+  /// "10 → 9 → 8 …" apareça enquanto os aviões chegam. Se o dono muda, conta até 0 antes de trocar.
+  int numero(Partida p, int i) {
+    final real = p.estado[i].tropas;
+    final m = _mostrado[i];
+    if (m == null) {
+      _donoVisto[i] = p.estado[i].dono;
+      _mostrado[i] = real;
+      return real.floor();
+    }
+    return m.floor();
+  }
+
+  /// Avança as contagens (chamar uma vez por quadro, antes de desenhar).
+  void passo(Partida p) {
+    final t = agora;
+    final dt = (t - _ultimo).clamp(0.0, 0.1);
+    _ultimo = t;
+    for (final i in p.mundo.jogaveis) {
+      final e = p.estado[i];
+      final m = _mostrado[i];
+      if (m == null) continue;
+      var alvo = e.tropas;
+      if (_donoVisto[i] != e.dono) {
+        if (m > 0.5) {
+          alvo = 0;
+        } else {
+          _donoVisto[i] = e.dono;
+          _mostrado[i] = e.tropas;
+          continue;
+        }
+      }
+      final d = alvo - m;
+      if (d.abs() < 1.0001 && _donoVisto[i] == e.dono) {
+        _mostrado[i] = alvo; // produção de 1/s: acompanha direto
+        continue;
+      }
+      final vel = math.max(10.0, d.abs() * 3); // passos por segundo
+      final dm = vel * dt;
+      _mostrado[i] = d.abs() <= dm ? alvo : m + d.sign * dm;
+    }
+  }
+}
+
 class MapaPainter extends CustomPainter {
   MapaPainter({
     required this.partida,
     required this.camera,
     required this.gesto,
     required this.selecao,
+    required this.efeitos,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
@@ -39,6 +105,8 @@ class MapaPainter extends CustomPainter {
 
   /// Territórios seus marcados por toque (primeiro passo do ataque por toque).
   final Set<int> Function() selecao;
+
+  final Efeitos efeitos;
 
   Mundo get mundo => partida.mundo;
 
@@ -95,6 +163,7 @@ class MapaPainter extends CustomPainter {
     }
     canvas.restore();
 
+    efeitos.passo(partida);
     _emblemasETropas(canvas, size);
     _selecionados(canvas);
     _avioes(canvas);
@@ -123,23 +192,57 @@ class MapaPainter extends CustomPainter {
         e.dono,
         e.dono == kNeutro ? Colors.white : Cores.emblemas[e.dono],
       );
-      final tp = _numero(e.inteiras, (r * 1.3).clamp(8.0, 18.0));
+      final tp = _numero(
+        efeitos.numero(partida, i),
+        (r * 1.3).clamp(8.0, 18.0),
+      );
       tp.paint(canvas, pos + Offset(-tp.width / 2, r));
     }
   }
 
+  /// Contorno do país inteiro (todas as ilhas), com leve preenchimento e brilho por fora.
+  void _contorno(Canvas canvas, int i, Color cor, {double forca = 1}) {
+    final t = mundo.territorios[i];
+    final s = camera.escala;
+    canvas.save();
+    canvas.translate(camera.desloc.dx, camera.desloc.dy);
+    canvas.scale(s);
+    canvas.drawPath(
+      t.caminho,
+      Paint()..color = cor.withValues(alpha: 0.28 * forca),
+    );
+    canvas.drawPath(
+      t.caminho,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 7 / s
+        ..color = cor.withValues(alpha: 0.30 * forca),
+    );
+    canvas.drawPath(
+      t.caminho,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 3 / s
+        ..color = cor.withValues(alpha: forca),
+    );
+    canvas.restore();
+  }
+
   void _selecionados(Canvas canvas) {
-    final r = raioEmblema() + 6;
     for (final i in selecao()) {
-      final pos = camera.paraTela(mundo.territorios[i].ancora);
-      canvas.drawCircle(pos, r, Paint()..color = const Color(0x66FFFFFF));
-      canvas.drawCircle(
-        pos,
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = Colors.white,
+      _contorno(canvas, i, Colors.white);
+    }
+    final t = efeitos.agora;
+    for (final d in efeitos.destaques) {
+      final falta = (d.value.ate - t).clamp(0.0, 1.2) / 1.2;
+      final pulso = 0.65 + 0.35 * math.sin(t * 14).abs();
+      _contorno(
+        canvas,
+        d.key,
+        d.value.reforco ? Cores.setaAliada : Cores.seta,
+        forca: (falta * 1.4).clamp(0.0, 1.0) * pulso,
       );
     }
   }
@@ -182,16 +285,7 @@ class MapaPainter extends CustomPainter {
       );
     }
     if (g.alvo != null) {
-      final r = raioEmblema() + 7;
-      canvas.drawCircle(para, r, Paint()..color = const Color(0x55FFFFFF));
-      canvas.drawCircle(
-        para,
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..color = g.reforco ? Cores.setaAliada : Cores.seta,
-      );
+      _contorno(canvas, g.alvo!, g.reforco ? Cores.setaAliada : Cores.seta);
     }
   }
 

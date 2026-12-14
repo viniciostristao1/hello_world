@@ -2,6 +2,13 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.10.0 — 2026-12-14
+- **Território circulado:** em vez da bolinha, o país inteiro (todas as ilhas) ganha contorno branco quando você o marca, e o país de destino ganha contorno vermelho (ataque) ou verde (reforço) enquanto você arrasta e pisca por um instante depois que os aviões saem, no arrasto e no toque.
+- **Contagem animada:** quando os aviões chegam, o número do país desce (ou sobe) de um em um: 10, 9, 8, 7… Se o país muda de dono, conta até zero antes de mostrar o saldo.
+- **Combate conferido:** 30 atacando 20 deixa 10 para o conquistador (os aviões se anulam; nunca soma 50). Dois testes travam isso.
+- **Aviões na metade da velocidade** em todas as velocidades do jogo.
+- **Painel de Jogadores:** aliado eliminado fica apagado na mesma linha da aliança, não no rodapé "Eliminados".
+
 ## v0.9.0 — 2026-12-14
 - **Fim do jogo:** você **vence** quando você e seus aliados têm todos os territórios do mapa (os neutros também), e **perde** quando fica sem nenhum território. A tela final diz se foi vitória sua ou com os aliados.
 

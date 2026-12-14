@@ -21,7 +21,7 @@ app/lib/theme/cores.dart  todas as cores
 - Território com dono produz 1 tropa/s até o teto de 99; neutro não produz.
 - Arrastar de um território seu para outro envia todas as tropas inteiras, em aviões; vários territórios seus no mesmo arrasto atacam juntos.
 - Chegada: no território próprio soma; no alheio subtrai, e só conquista quem passa de zero (empate mantém a defesa); o que sobra vira a guarnição.
-- Os aviões voam em linha reta a 32,5 unidades/s (1/8 da v0.1: o dono pediu 1/4 e depois a metade disso), por cima de tudo: não há fronteira a respeitar, o jogo é mundial.
+- Os aviões voam em linha reta a 16,25 unidades/s (1/16 da v0.1; a v0.10.0 cortou a metade de novo, pedido do dono), por cima de tudo: não há fronteira a respeitar, o jogo é mundial.
 - A velocidade do jogo (0,25×, 0,5×, 1×, 1,5×, 2×, 3×) multiplica o `dt` da partida: produção, voo e IA andam juntos.
 - **Territórios = países juntados.** País menor que a Bolívia (a régua do dono; 100 territórios, 37 jogáveis) vira parte do vizinho com quem mais divide fronteira (ilha: vizinho mais perto do mesmo continente, até 450 unidades). O grupo leva o id e o nome do maior membro; `Territorio.membros` lista todos, e `Mundo.indiceDe('LSO')` devolve o território da África do Sul.
 - **Fim do jogo:** vence o jogador quando ele e os aliados têm todos os territórios do mapa (neutros inclusive); perde quando fica sem território (aviões em voo não contam).
