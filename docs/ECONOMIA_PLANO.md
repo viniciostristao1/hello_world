@@ -28,7 +28,8 @@ Regra de ouro para não virar planilha: **poucos números, cada decisão é um t
 | **Educação** | mais rendimento do povo (efeito lento; **não é negociável**) |
 
 - **Alcance:** o avião só vai até uma distância máxima. Para chegar longe, avança-se país a país. Ilhas/países distantes exigem infraestrutura alta (ou porto, a decidir). Só existe no modo Economia.
-- **Evoluir NÃO custa mais aviões (decisão do dono, 15/12/2026).** No modo Economia, tudo que evolui um território — os 3 investimentos novos **e** as melhorias herdadas do Realista (Fortaleza, Porto, Aeroporto, Depósito) — só se consegue de duas formas: **pagando com dinheiro** ou **recebendo de um aliado numa troca** (§4). Aviões ficam só para atacar, defender e como moeda de troca.
+- ⚠️ **O Realista NÃO muda em nada: lá as melhorias continuam custando aviões, como hoje (decisão do dono, 15/12/2026).** O que segue abaixo vale **só dentro do modo Economia** (um modo separado, que apenas parte do Realista).
+- **No modo Economia, evoluir NÃO custa aviões (decisão do dono, 15/12/2026).** No modo Economia, tudo que evolui um território — os 3 investimentos novos **e** as melhorias herdadas do Realista (Fortaleza, Porto, Aeroporto, Depósito) — só se consegue de duas formas: **pagando com dinheiro** ou **recebendo de um aliado numa troca** (§4). Aviões ficam só para atacar, defender e como moeda de troca.
 - Cada investimento tem níveis e custo crescente. Conquistado, o país **perde** o investimento (como as melhorias do Realista) ou perde parte — a decidir.
 
 ## 4. Comércio entre aliados (troca de conteúdos)
@@ -84,7 +85,7 @@ Como funciona:
 2. **Alcance:** distância em quê? Sugestão: nº de países de "salto" a partir do território de origem, ou distância no mapa. Ver `ancora` dos territórios.
 3. **Valor justo das trocas:** tabela fixa (ex.: 1 nível de fábrica ≈ X aviões ≈ Y dinheiro), ajustada por simulação.
 4. **Limite de dívida** em relação à renda e fórmula da taxa (ex.: taxa = base + k × dívida/renda), ajustados por simulação.
-5. **Base do modo (decidido pelo dono; custo em dinheiro, 15/12):** o modo Economia **nasce do Realista**: tipos de território (Potência, Comum, Remoto), Fortaleza, Porto, Aeroporto, Depósito e neblina continuam. A economia entra por cima. Decidido: no modo Economia as melhorias do Realista **deixam de custar aviões** e passam a custar **dinheiro**, junto com os 3 investimentos novos. A fase 1 deve só trocar a moeda do custo (`Partida.melhorar` ganha o ramo do modo Economia) e rebalancear os preços em dinheiro. A revisar: Depósito (limite) e Aeroporto (velocidade) × Infraestrutura (alcance e limite), para não duplicar efeito — sugestão: Depósito e Aeroporto continuam como são, e a Infraestrutura só cuida do alcance.
+5. **Base do modo (decidido pelo dono; custo em dinheiro, 15/12):** o modo Economia **nasce do Realista**: tipos de território (Potência, Comum, Remoto), Fortaleza, Porto, Aeroporto, Depósito e neblina continuam. A economia entra por cima. Decidido: **só no modo Economia** as melhorias herdadas do Realista **deixam de custar aviões** (no Realista continuam com aviões, intocado) e passam a custar **dinheiro**, junto com os 3 investimentos novos. A fase 1 deve só trocar a moeda do custo (`Partida.melhorar` ganha o ramo do modo Economia) e rebalancear os preços em dinheiro. A revisar: Depósito (limite) e Aeroporto (velocidade) × Infraestrutura (alcance e limite), para não duplicar efeito — sugestão: Depósito e Aeroporto continuam como são, e a Infraestrutura só cuida do alcance.
 6. **Campanha e Desafio do dia:** ficam só no Simples/Realista por enquanto.
 
 ## 11. Testes e qualidade (o que não pode faltar)
