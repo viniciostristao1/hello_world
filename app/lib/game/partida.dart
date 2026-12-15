@@ -30,8 +30,6 @@ const double kBonusAeroporto = 1.5;
 /// dela continua com 50 para jogar.
 const double kDefesaCapital = 3.0;
 
-/// Segundos de jogo em que as IAs ainda não atacam (o jogador se organiza).
-const double kGracaIA = 30;
 const double kVelocidadeAviao =
     16.25; // unidades de mapa por segundo (a v0.10.0 cortou a metade: era 32.5)
 const int kTropasIniciais = 25;
@@ -65,6 +63,7 @@ enum Dificuldade {
     multiOrigem: false,
     defende: false,
     reforcoAliado: 0.5,
+    graca: 30,
     pedidoDesde: 8,
     diploMin: 12,
     diploMax: 25,
@@ -80,6 +79,7 @@ enum Dificuldade {
     multiOrigem: true,
     defende: false,
     reforcoAliado: 0.4,
+    graca: 25,
     pedidoDesde: 25,
     diploMin: 25,
     diploMax: 50,
@@ -95,6 +95,7 @@ enum Dificuldade {
     multiOrigem: true,
     defende: true,
     reforcoAliado: 0.3,
+    graca: 20,
     pedidoDesde: 60,
     diploMin: 40,
     diploMax: 80,
@@ -111,6 +112,7 @@ enum Dificuldade {
     required this.multiOrigem,
     required this.defende,
     required this.reforcoAliado,
+    required this.graca,
     required this.pedidoDesde,
     required this.diploMin,
     required this.diploMax,
@@ -142,6 +144,12 @@ enum Dificuldade {
 
   /// Fração dos aviões parados que esta IA manda quando um aliado pede reforços (o fácil é generoso).
   final double reforcoAliado;
+
+  /// Segundos de jogo em que a IA ainda não joga (não ataca nem negocia): o jogador se organiza.
+  /// Era 30 s para todas (v0.18.3); desde a v0.21.3 (pedido do dono: "senão vira muita vantagem
+  /// para mim, que já posso conquistar em poucos segundos vários territórios") fácil 30, normal 25,
+  /// difícil 20.
+  final double graca;
 
   /// Segundos de jogo antes de uma IA poder convidar o jogador para uma aliança.
   final double pedidoDesde;
@@ -745,7 +753,8 @@ class Partida {
       }
     }
     if (economia) _economiaAvancar(dt);
-    for (var f = 1; iaAtiva && tempo >= kGracaIA && f < faccoes; f++) {
+    for (var f = 1; iaAtiva && f < faccoes; f++) {
+      if (tempo < nivel(f).graca) continue;
       _relogioIA[f] -= dt;
       if (_relogioIA[f] <= 0) {
         _relogioIA[f] += nivel(f).intervaloIA * (0.7 + 0.6 * _rng.nextDouble());

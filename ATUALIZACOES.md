@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.21.3 — 2026-12-15
+- **As IAs começam a jogar mais cedo nos níveis mais altos:** fácil aos 30 s de jogo (como antes), normal aos 25 s e difícil aos 20 s (no relógio a 0,5×: 1:00, 0:50 e 0:40). Antes eram 30 s em todos, e dava tempo de você pegar vários países sem resposta. Vale para todos os modos, a campanha e o desafio do dia.
+
 ## v0.21.2 — 2026-12-15
 - **Mercado que faz sentido para os dois lados:** cada coisa vale o que custaria repor para quem troca. Avião vale $2, ou $3 para quem está sob ataque. Um nível vale, para quem recebe, o preço do próximo nível no país onde ele cai (por isso quem já tem Fábrica paga mais pela sua). As IAs só põem na mesa propostas em que elas lucram **e você ganha**, com o preço no meio do caminho; acabou a IA oferecendo $69 por uma Infraestrutura que custa $80. Cada proposta na mesa diz "para você: +$X".
 - **Montando a sua proposta:** a linha "Para você" diz quanto você dá e recebe (ex.: "vira o 2º nível de Fábrica, em Brasil") e se ganha ou perde; se ninguém aceita, diz com quanto a IA mais perto aceitaria ("Com $138, Vermelhos aceitaria").

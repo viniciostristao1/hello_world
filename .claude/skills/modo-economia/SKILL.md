@@ -32,7 +32,7 @@ Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLAN
 - **Dívida da IA:** pagar pede 1,2 min de renda em 2 min. A IA que só guarda nos últimos 30 s cai na 3ª falta (9 de 14 IAs falidas em 15 jogadores). Hoje: guarda o devido nos últimos 75 s (fácil), 90 s (normal) ou sempre (difícil), e só pega empréstimo com 3 países ou mais e sem ataque a caminho.
 - **Limite de 99:** país cheio não produz; a IA compra Fábrica só em país abaixo do limite. Fábrica subindo o limite foi testada e não ajudou (plano §14.2).
 - **Entre IAs, investir pesa pouco** (52% a 69% contra quem não investe; só a Infraestrutura fica acima do acaso): mais força ou preço menor não mudou. Não "corrigir" isso só pelo duelo; o teste que falta é contra humano.
-- **Trava de 30 s** (`kGracaIA`): bloqueia a jogada inteira, compras incluídas. Com dinheiro inicial 0 não importa: em 30 s ninguém junta o preço da evolução mais barata.
+- **Trava do começo** (`Dificuldade.graca`: fácil 30 s, normal 25, difícil 20; era 30 para todos até a v0.21.2): bloqueia a jogada inteira, compras incluídas. Com dinheiro inicial 0 não importa: em 20 a 30 s ninguém junta o preço da evolução mais barata.
 - **Tela deitada (~360 de altura):** diálogo com lista em pé esconde o fim; botões em `actions` e opções lado a lado. Conferir com prévia em PNG a 800×360.
 - **Jogo salvo:** campo novo do Economia entra em `toJson` e `carregar`, com padrão seguro para salvo antigo (sem `eco` abre zerado).
 

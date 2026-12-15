@@ -131,7 +131,7 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   dos países do doador mais perto dele.
 - **Troca de nível:** o doador perde o nível no país dele de nível mais baixo; o receptor ganha no país onde a IA
   compraria (Fábrica no que mais produz e não está cheio; Infraestrutura na maior base). Sem país com lugar, não troca.
-- **IA na mesa:** na jogada (desde os 30 s, `kGracaIA`), aceita a primeira proposta que lhe dá lucro. A partir de
+- **IA na mesa:** na jogada (desde que a IA começa a jogar: `Dificuldade.graca`, fácil 30 s, normal 25, difícil 20; v0.21.3), aceita a primeira proposta que lhe dá lucro. A partir de
   `inicioPropostasIA` (35 s de jogo), sem proposta aberta, põe uma: com certeza se a mesa não tem proposta de IA
   (conferido a cada 1 s, sem esperar a vez da IA, v0.21.2), senão às vezes (20%). Sob ataque, compra aviões; segura e
   com aviões sobrando, vende a você quando você está sob ataque; com dinheiro, compra um nível que vira o 2º ou 3º

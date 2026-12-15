@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.21.3 (graça das IAs por nível)
+- **Causa:** o dono achou 30 s sem ataque das IAs vantagem demais para ele e pediu fácil 30 s, normal 25 s, difícil 20 s.
+- **Mudou:** `kGracaIA` saiu; `Dificuldade.graca` (30/25/20) e a jogada da IA confere `nivel(f).graca`; guia do Economia ("Primeiros 20 a 30 s") e teste da graça nos 3 níveis.
+- **Lição:** constante global que é regra de nível vira campo do enum `Dificuldade`: a campanha e o desafio herdam sem código a mais, e o texto do guia lê do enum em vez de repetir o número.
+
 ## 2026-12-15 — v0.21.2 (Mercado pelo custo de reposição, cartões de evolução, sem território, capital ×3)
 - **Causa:** o dono mandou 7 prints: "nível 1/3" parecia o nível à venda; aliados sem país apareciam como se jogassem; a IA oferecia $69 por uma Infraestrutura de $80 ("leia o mercado… elas têm que fazer sentido para as IAs"); e pediu a capital ×3.
 - **Mudou:** `valorRecebido(f, o)` pelo próximo nível onde cai e avião a $3 sob ataque (`sobAtaque`, `valorAviaoPara`, `urgenciaAviao`); `ganhoDe`; `_propostasDaIA` só com ganho dos dois e preço no meio; `_proporIA` escolhe a melhor para o jogador sem sortear; `_mercadoAvancar(dt)` confere a mesa vazia a cada 1 s; `_noMercado` (sem território, fora); `previaProposta` com `maisPerto`/`precisa`; "Para você" e "+$X" na tela; cartões com círculo e `Timer` de 2 s; `_fora` no painel; `kDefesaCapital` 3 e `_defesaVista` também no Simples.

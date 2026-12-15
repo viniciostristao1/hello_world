@@ -15,6 +15,7 @@ Fonte da verdade: `AGENTS.md` §2 (Lógica central → Níveis) e o enum `Dificu
 ## 1. O que cada nível faz (v0.8.0)
 | Parâmetro | Fácil | Normal | Difícil |
 |---|---|---|---|
+| `graca` (s de jogo antes de começar a jogar; v0.21.3, pedido do dono; era 30 para todos) | 30 | 25 | 20 |
 | `intervaloIA` (s entre jogadas) | 9 | 5 | 1,3 |
 | `passividade` (chance de não fazer nada) | 40% | 20% | 0 |
 | `producao` (fração dos aviões/s) | 0,6 | 0,8 | 1,0 |

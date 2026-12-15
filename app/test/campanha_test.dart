@@ -627,28 +627,42 @@ void main() {
       p.estado[bra].tropas = 10;
       final ia = p.estado[bra].dono == 1 ? 2 : 1;
       final origem = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == ia);
-      p.estado[origem].tropas = 15; // 15 > 10, mas a capital vale 20
+      p.estado[origem].tropas = 15; // 15 > 10, mas a capital vale 30
       p.enviar([origem], bra, ia);
       p.avancar(p.esquadroes.first.duracao + 0.01);
       expect(p.estado[bra].dono, kJogador);
     });
 
-    test('as IAs só atacam depois da graça de $kGracaIA s', () {
-      final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
-        ..diplomaciaAtiva = false
-        ..iniciar(bra);
-      for (final i in mundo.jogaveis) {
-        if (p.estado[i].dono != kJogador) p.estado[i].tropas = 60;
-      }
-      for (var k = 0; k < 29; k++) {
-        p.avancar(1);
-      }
-      expect(p.esquadroes, isEmpty, reason: 'ainda na graça');
-      for (var k = 0; k < 40; k++) {
-        p.avancar(1);
-      }
-      expect(p.esquadroes, isNotEmpty);
-    });
+    test(
+      'as IAs só atacam depois da graça do nível: fácil 30 s, normal 25, difícil 20',
+      () {
+        expect(
+          [for (final d in Dificuldade.values) d.graca],
+          [30, 25, 20],
+          reason: 'pedido do dono',
+        );
+        for (final d in Dificuldade.values) {
+          final p =
+              Partida.nova(
+                  mundo,
+                  Config(adversarios: 3, semente: 5, dificuldade: d),
+                )
+                ..diplomaciaAtiva = false
+                ..iniciar(bra);
+          for (final i in mundo.jogaveis) {
+            if (p.estado[i].dono != kJogador) p.estado[i].tropas = 60;
+          }
+          for (var k = 0; k < d.graca - 1; k++) {
+            p.avancar(1);
+          }
+          expect(p.esquadroes, isEmpty, reason: '${d.name}: ainda na graça');
+          for (var k = 0; k < 40; k++) {
+            p.avancar(1);
+          }
+          expect(p.esquadroes, isNotEmpty, reason: d.name);
+        }
+      },
+    );
   });
 
   testWidgets('menu: Campanha, Desafio do dia e Recordes têm o mesmo tamanho', (

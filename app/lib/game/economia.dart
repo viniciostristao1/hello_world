@@ -131,7 +131,7 @@ class ParametrosEconomia {
   final double chanceProporIA;
 
   /// Segundos de jogo a partir dos quais as IAs põem propostas (aceitar, aceitam desde que jogam,
-  /// aos 30 s). Pedido do dono (v0.21.1): primeiras negociações em até 1:30 de relógio a 0,5×,
+  /// `Dificuldade.graca`: fácil 30 s, normal 25, difícil 20). Pedido do dono (v0.21.1): primeiras negociações em até 1:30 de relógio a 0,5×,
   /// ou seja, 45 s de jogo; com 35, a 1ª sai entre ~35 e ~45 s (simulação no `ECONOMIA_PLANO`).
   final double inicioPropostasIA;
 

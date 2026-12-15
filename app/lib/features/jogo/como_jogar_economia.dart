@@ -255,7 +255,9 @@ class ComoJogarEconomia extends StatelessWidget {
                       'com quanto a IA mais perto aceitaria.',
                     ),
                     _P(
-                      'Quando abre: as IAs aceitam propostas desde os ${kGracaIA.round()} s de jogo e '
+                      'Quando abre: as IAs aceitam propostas desde que começam a jogar (fácil aos '
+                      '${Dificuldade.facil.graca.round()} s, normal aos ${Dificuldade.normal.graca.round()} s, '
+                      'difícil aos ${Dificuldade.dificil.graca.round()} s) e '
                       'põem as delas a partir dos ${p.inicioPropostasIA.round()} s, quando têm uma '
                       'troca boa para os dois: no começo, a IA atacada comprando aviões (a 1ª costuma '
                       'sair perto dos 40 s; no relógio, o dobro a 0,5×). Troca de aviões só um aliado '
@@ -298,9 +300,11 @@ class ComoJogarEconomia extends StatelessWidget {
                   titulo: 'Um roteiro para começar',
                   icone: Icons.flag_outlined,
                   filhos: [
-                    const _Item(
-                      '1. Primeiros 30 s',
-                      'as IAs ainda não jogam: pegue países sem dono.',
+                    _Item(
+                      '1. Primeiros ${Dificuldade.dificil.graca.round()} a ${Dificuldade.facil.graca.round()} s',
+                      'as IAs ainda não jogam (fácil ${Dificuldade.facil.graca.round()} s, normal '
+                          '${Dificuldade.normal.graca.round()} s, difícil ${Dificuldade.dificil.graca.round()} s): '
+                          'pegue países sem dono.',
                     ),
                     _Item(
                       '2. Primeiros ${d(inf.first)}',
