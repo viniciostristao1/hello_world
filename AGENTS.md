@@ -135,6 +135,7 @@ Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
   - o difícil não ganha aviões de graça, só inteligência (defesa e retaliação);
   - tocar num país seu depois de marcar outro é o destino (remanejar); vários origens só pelo arrasto.
 - **Decisões minhas anteriores, ainda a confirmar:** diplomacia (fácil 40% e normal 60% de exigência de aviões, convites a partir de 8 s e 25 s, espera de 20 s depois de recusa, "mais aviões" = aliança inteira); Continentes (a barra se fecha ao escolher, a Rússia conta como Ásia no zoom, miniaturas estáticas); Retomar (percentual = área, minutos = tempo de jogo de verdade, só jogo em andamento, NOVO JOGO apaga o salvo); neblina com alcance de 330 unidades de mapa; jogo deitado, vitória = emblemas simples.
+- **Modo Economia (15/12/2026):** plano em `docs/ECONOMIA_PLANO.md`; regras das fases 1 e 2 no motor, sem tela, no ramo `economia-sim` (13 testes em `economia_test.dart`; suíte com 210 verdes, Simples e Realista sem mudança). Simulações na seção de resultados do plano; o dono decide o alcance e a Educação antes da fase 1.
 - **Pendências do dono:** jogar a versão e dizer o que ajustar.
 
 ## 8. O jogo (referência)
