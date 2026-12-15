@@ -12,6 +12,7 @@ import '../../services/som.dart';
 import '../../services/velocidade_salva.dart';
 import '../../theme/cores.dart';
 import '../../util/versao.dart';
+import '../jogo/como_jogar_economia.dart';
 import '../jogo/jogadores_panel.dart' show EmblemaIcone;
 import '../jogo/jogo_screen.dart';
 
@@ -765,6 +766,27 @@ class _Painel extends StatelessWidget {
       key: const Key('descricao_modo'),
       style: const TextStyle(color: Colors.white60, fontSize: 12),
     ),
+    if (modo == Modo.economia)
+      Builder(
+        builder: (context) => Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('como_jogar_economia_menu'),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ComoJogarEconomia(),
+              ),
+            ),
+            icon: const Icon(Icons.menu_book, size: 18),
+            label: const Text('Como jogar o Economia'),
+          ),
+        ),
+      ),
     if (modo != Modo.classico) ...[
       const SizedBox(height: 14),
       const _Rotulo('NEBLINA DE GUERRA'),

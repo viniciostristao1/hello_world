@@ -1,3 +1,4 @@
+import 'package:conquista_mundo/features/jogo/como_jogar_economia.dart';
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/services/recordes.dart';
@@ -191,7 +192,9 @@ void main() {
       await bomba(tester);
       expect(s.pausado, isTrue);
       expect(find.textContaining('Nenhuma proposta agora'), findsOneWidget);
-      // padrão: dou $220, quero 1 Fábrica (neutro pode aceitar; a IA normal aceita a partir de $207)
+      // padrão: dou $160, quero 1 Fábrica (neutro pode aceitar; uma IA que perde um 1º nível pede
+      // de $126 no fácil a $156 no difícil)
+      expect(find.textContaining('recebe ≈ \$120 a \$480'), findsOneWidget);
       expect(
         find.textContaining('Aliados e neutros podem aceitar'),
         findsOneWidget,
@@ -203,13 +206,13 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('da_mais')));
       await tester.pump();
-      expect(find.text('\$240'), findsOneWidget);
+      expect(find.text('\$180'), findsOneWidget);
       await tester.tap(find.byKey(const Key('publicar_proposta')));
       await bomba(tester);
       final x = eco.propostas.single;
       expect(
         (x.de, x.da.item, x.da.qtd, x.quer.item),
-        (kJogador, ItemMercado.dinheiro, 240, ItemMercado.fabrica),
+        (kJogador, ItemMercado.dinheiro, 180, ItemMercado.fabrica),
       );
       expect(find.byKey(Key('proposta_${x.id}')), findsOneWidget);
       await tester.tap(find.byKey(Key('retirar_${x.id}')));
@@ -246,7 +249,64 @@ void main() {
       expect(eco.nivel(Evolucao.infra, bra), 1);
       expect(eco.nivel(Evolucao.infra, ia), 1);
       expect(eco.dinheiro[kJogador], 1000 - x.quer.qtd);
+      // a IA perde o 2º nível de Infraestrutura: cobra $160 × 1,15
+      expect(x.quer.qtd, 184);
       expect(find.textContaining('Troca feita'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'o ? abre o guia "Como jogar o Economia" (pausa o jogo) e o guia vai até o fim sem estourar',
+    (tester) async {
+      final s = await comecar(tester);
+      await tester.tap(find.byKey(const Key('como_jogar')));
+      await bomba(tester);
+      expect(s.pausado, isTrue);
+      expect(find.byKey(const Key('como_jogar_economia')), findsOneWidget);
+      expect(find.text('O básico'), findsOneWidget);
+      // números do guia vêm dos parâmetros, com vírgula e centavos (a lista só monta o que está
+      // perto da tela: rolar até cada um)
+      for (final t in ['×1,25, ×1,5, ×1,75', '\$2,10, \$2,30, \$2,60']) {
+        final f = find.textContaining(t, findRichText: true);
+        await tester.scrollUntilVisible(
+          f,
+          300,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(f, findsOneWidget);
+      }
+      await tester.scrollUntilVisible(
+        find.text('Um roteiro para começar'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Um roteiro para começar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pageBack();
+      await bomba(tester);
+      expect(find.byKey(const Key('como_jogar')), findsOneWidget);
+    },
+  );
+
+  test('tabela do guia: quanto tempo cada evolução leva para se pagar', () {
+    const p = ParametrosEconomia();
+    // Fábrica 1 num Comum: 120 / (1 × 0,25 × 2,30 + 0,20) = 155 s
+    expect(
+      minutosParaSePagar(p, Evolucao.fabrica, TipoTerritorio.comum, 1),
+      closeTo(2.58, 0.01),
+    );
+    // Educação 1 numa Potência: 100 / (1,5 × 0,35 + 1,3 × 0,10 × 2,30) + 30 s de rampa
+    expect(
+      minutosParaSePagar(p, Evolucao.educacao, TipoTerritorio.potencia, 1),
+      closeTo(2.52, 0.01),
+    );
+    // cada nível custa o dobro e rende o mesmo: leva o dobro
+    expect(
+      minutosParaSePagar(p, Evolucao.fabrica, TipoTerritorio.potencia, 3),
+      closeTo(
+        4 * minutosParaSePagar(p, Evolucao.fabrica, TipoTerritorio.potencia, 1),
+        1e-9,
+      ),
+    );
+  });
 }

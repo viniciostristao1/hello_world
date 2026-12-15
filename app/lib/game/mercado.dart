@@ -4,7 +4,8 @@ part of 'partida.dart';
 // Regras do dono (15/12/2026): propostas abertas a quem não está em guerra com quem propõe; com aliado,
 // troca direta de aviões, dinheiro e níveis de Fábrica e Infraestrutura; com neutro, só nível por
 // dinheiro (nunca aviões); em guerra, nada; Educação nunca. Aviões trocados voam de verdade (e atacam
-// se a aliança acaba no caminho). Só roda com `Modo.economia`.
+// se a aliança acaba no caminho; se o país de destino cai no caminho, seguem para outro país de quem
+// comprou). Nível vale o custo real (`valorRecebido`, `valorDado`). Só roda com `Modo.economia`.
 
 /// O que se troca no Mercado (a Educação nunca se negocia: decisão do dono).
 enum ItemMercado {
@@ -129,13 +130,30 @@ extension RegrasMercado on Partida {
     };
   }
 
-  /// Valor de uma oferta na tabela de equivalência (avião ≈ `valorAviao`, nível ≈ `valorNivel`).
-  double valorDe(Oferta o) => switch (o.item) {
+  /// Quanto vale [o] para a IA que **recebe**: dinheiro 1 por 1, avião `valorAviao` e nível pelo
+  /// preço do 1º nível (o jeito mais barato de ter +1 nível é construir um 1º nível).
+  ///
+  /// Nível pelo custo real (decisão do dono, 15/12/2026), no lugar do preço fixo da v0.20.0. Com o
+  /// preço fixo, construir uma Fábrica de 1º nível por $120 e vender por $156 dava lucro, e dava para
+  /// repetir sem parar. Agora quem constrói para vender sempre perde: a IA paga no máximo
+  /// $120 ÷ (1 + margem). E comprar da IA um nível que cai como o seu 2º ou 3º sai mais barato que
+  /// construir: é a vantagem real da troca.
+  double valorRecebido(Oferta o) => switch (o.item) {
     ItemMercado.dinheiro => o.qtd.toDouble(),
     ItemMercado.avioes => o.qtd * _em.p.valorAviao,
-    ItemMercado.fabrica => o.qtd * _em.p.valorFabrica,
-    ItemMercado.infra => o.qtd * _em.p.valorInfra,
+    _ => o.qtd * _em.p.custos(o.item.evolucao!).first.toDouble(),
   };
+
+  /// Quanto vale [o] para [f] **dar**: o nível vale o custo de reconstruir o que [f] perde (o país
+  /// de nível mais baixo, `_paisQuePerde`), do 1º ao 3º nível. Dinheiro e avião valem como em
+  /// [valorRecebido].
+  double valorDado(int f, Oferta o) {
+    if (!o.item.nivel) return valorRecebido(o);
+    final e = o.item.evolucao!;
+    final c = _em.p.custos(e);
+    final i = _paisQuePerde(f, e);
+    return o.qtd * (i == null ? c.first : c[_em.nivel(e, i) - 1]).toDouble();
+  }
 
   /// Quanto a IA [f] quer ganhar numa troca (o fácil é o mais generoso).
   double margemMercado(int f) => switch (nivel(f)) {
@@ -299,7 +317,9 @@ extension RegrasMercado on Partida {
   }
 
   /// Aviões da troca voam de verdade, como o reforço: para o país de [para] que mais precisa, saindo
-  /// dos países de [de] mais perto dele (a IA não tira de país com ataque a caminho).
+  /// dos países de [de] mais perto dele (a IA não tira de país com ataque a caminho). Levam a marca
+  /// da entrega: se o país de destino não é mais de [para] quando chegam, seguem para outro país
+  /// dele (`_chegada`).
   void _mandarAvioes(int de, int para, int qtd) {
     final destino = destinoDeReforco(para);
     if (destino == null) return;
@@ -321,7 +341,7 @@ extension RegrasMercado on Partida {
       if (falta <= 0) break;
       final q = math.min(falta, estado[o].inteiras);
       if (q < 1) continue;
-      _decolar(o, destino, q);
+      _decolar(o, destino, q, entrega: para);
       falta -= q;
     }
   }
@@ -341,7 +361,7 @@ extension RegrasMercado on Partida {
     final m = margemMercado(f);
     for (final p in List.of(_em.propostas)) {
       if (p.de == f) continue;
-      if (valorDe(p.da) < valorDe(p.quer) * (1 + m)) continue;
+      if (valorRecebido(p.da) < valorDado(f, p.quer) * (1 + m)) continue;
       if (aceitarProposta(p.id, f) == RespostaMercado.trocou) return;
     }
     if (_em.propostas.any((p) => p.de == f) ||
@@ -403,17 +423,20 @@ extension RegrasMercado on Partida {
     final aperto =
         _em.divida[f] != null && _em.dinheiro[f] < _em.divida[f]!.devido;
     for (final item in [ItemMercado.fabrica, ItemMercado.infra]) {
-      final valor = valorDe(Oferta(item, 1));
-      if (!aperto && livre >= valor) {
+      final compra = valorRecebido(Oferta(item, 1));
+      if (!aperto && livre >= compra) {
         se(
-          Oferta(ItemMercado.dinheiro, (valor / (1 + m)).floor()),
+          Oferta(ItemMercado.dinheiro, (compra / (1 + m)).floor()),
           Oferta(item, 1),
         );
       }
       if (aperto) {
         se(
           Oferta(item, 1),
-          Oferta(ItemMercado.dinheiro, (valor * (1 + m)).ceil()),
+          Oferta(
+            ItemMercado.dinheiro,
+            (valorDado(f, Oferta(item, 1)) * (1 + m)).ceil(),
+          ),
         );
       }
     }

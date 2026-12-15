@@ -135,35 +135,104 @@ void main() {
 
   group('a IA aceita o que é justo', () {
     test(
-      'neutra: vende a Fábrica se o preço cobre o valor mais a margem; o nível muda de país',
+      'neutra: vende o nível pelo custo do que ela perde mais a margem; o nível muda de país',
       () {
         final p = nova();
         final e = p.eco!;
         final ia = paisDa(p, 1);
         e.niveis[Evolucao.fabrica]![ia] = 2;
         e.dinheiro[kJogador] = 1000;
-        // normal quer 15%: 180 × 1,15 = 207
+        // a IA perde o 2º nível ($240); a normal quer 15%: 240 × 1,15 = 276
         p.publicarProposta(
           kJogador,
-          const Oferta(din, 200),
+          const Oferta(din, 270),
           const Oferta(fab, 1),
         );
         p.mercadoIAParaTeste(1);
-        expect(e.propostas, hasLength(1), reason: '200 < 207: recusa');
+        expect(e.propostas, hasLength(1), reason: '270 < 276: recusa');
         p.retirarProposta(e.propostas.single.id, kJogador);
         p.publicarProposta(
           kJogador,
-          const Oferta(din, 210),
+          const Oferta(din, 280),
           const Oferta(fab, 1),
         );
         p.mercadoIAParaTeste(1);
         expect(e.propostas, isEmpty);
         expect(e.nivel(Evolucao.fabrica, ia), 1);
         expect(e.nivel(Evolucao.fabrica, bra), 1);
-        expect(e.dinheiro[kJogador], 1000 - 210);
-        expect(e.dinheiro[1], greaterThanOrEqualTo(210));
+        expect(e.dinheiro[kJogador], 1000 - 280);
+        expect(e.dinheiro[1], greaterThanOrEqualTo(280));
         expect(e.eventosMercado.single.tipo, TipoEventoMercado.aceita);
         expect(e.eventosMercado.single.faccao, 1);
+      },
+    );
+
+    test(
+      'a vantagem da troca: o 1º nível da IA (\$138) vira o seu 2º (que custaria \$240 construir)',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        final ia = paisDa(p, 1);
+        e.niveis[Evolucao.fabrica]![ia] = 1;
+        e.niveis[Evolucao.fabrica]![bra] = 1;
+        e.dinheiro[kJogador] = 1000;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 137),
+          const Oferta(fab, 1),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, hasLength(1), reason: '120 × 1,15 = 138');
+        p.retirarProposta(e.propostas.single.id, kJogador);
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 138),
+          const Oferta(fab, 1),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, isEmpty);
+        expect(e.nivel(Evolucao.fabrica, ia), 0);
+        expect(e.nivel(Evolucao.fabrica, bra), 2);
+        expect(e.custo(Evolucao.fabrica, bra), 480, reason: 'o próximo é o 3º');
+      },
+    );
+
+    test(
+      'construir um nível para vender sempre perde: a IA paga no máximo o 1º nível menos a margem',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.dinheiro[1] = 1000;
+        // mesmo vendendo o 3º nível: quem recebe paga pelo 1º (o jeito mais barato de ter +1 nível)
+        e.niveis[Evolucao.fabrica]![bra] = 3;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(fab, 1),
+          const Oferta(din, 105),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, hasLength(1), reason: '105 × 1,15 > 120: recusa');
+        p.retirarProposta(e.propostas.single.id, kJogador);
+        p.publicarProposta(
+          kJogador,
+          const Oferta(fab, 1),
+          const Oferta(din, 104),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, isEmpty);
+        expect(
+          e.dinheiro[kJogador],
+          104,
+          reason: 'menos que os 120 do 1º nível',
+        );
+        expect(e.nivel(Evolucao.fabrica, bra), 2);
+        // em todo nível de IA e evolução: vender < construir o 1º < comprar
+        for (final m in [0.05, 0.15, 0.3]) {
+          for (final c in [e.p.custoFabrica, e.p.custoInfra]) {
+            expect(c.first / (1 + m), lessThan(c.first));
+            expect(c.first * (1 + m), greaterThan(c.first));
+          }
+        }
       },
     );
 
@@ -173,16 +242,17 @@ void main() {
       final ia = paisDa(p, 1);
       e.niveis[Evolucao.infra]![ia] = 3;
       e.dinheiro[kJogador] = 1000;
+      // perde o 3º nível: 320 × 1,15 = 368
       p.publicarProposta(
         kJogador,
-        const Oferta(din, 150),
+        const Oferta(din, 400),
         const Oferta(inf, 1),
       );
       p.mercadoIAParaTeste(1);
       expect(e.nivel(Evolucao.infra, ia), 2);
       p.publicarProposta(
         kJogador,
-        const Oferta(din, 150),
+        const Oferta(din, 400),
         const Oferta(inf, 1),
       );
       final id = e.propostas.single.id;
@@ -193,16 +263,13 @@ void main() {
     });
 
     test(
-      'comprar e revender à mesma IA sempre perde (margem dos dois lados)',
+      'comprar e revender aviões à mesma IA sempre perde (margem dos dois lados)',
       () {
         final p = nova();
-        for (final item in [fab, inf, avi]) {
-          final q = item == avi ? 10 : 1;
-          final valor = p.valorDe(Oferta(item, q));
-          for (final f in [1, 2]) {
-            final m = p.margemMercado(f);
-            expect(valor * (1 + m), greaterThan(valor / (1 + m)));
-          }
+        final valor = p.valorRecebido(const Oferta(avi, 10));
+        for (final f in [1, 2]) {
+          final m = p.margemMercado(f);
+          expect(valor * (1 + m), greaterThan(valor / (1 + m)));
         }
       },
     );
@@ -264,11 +331,62 @@ void main() {
         final s = p.esquadroes.single;
         expect(s.destino, arg, reason: 'o reforço vai ao país mais fraco');
         p.declararGuerra(1, kJogador);
-        p.producaoVivo = 0; // o voo é longo: sem produção, o placar é 40 contra 2
+        p.producaoVivo =
+            0; // o voo é longo: sem produção, o placar é 40 contra 2
         while (p.esquadroes.isNotEmpty) {
           p.avancar(0.05);
         }
-        expect(p.estado[s.destino].dono, 1, reason: '40 contra 2 (defesa ×2): conquistou');
+        expect(
+          p.estado[s.destino].dono,
+          1,
+          reason: '40 contra 2 (defesa ×2): conquistou',
+        );
+      },
+    );
+
+    test(
+      'se o país de destino cai no caminho, os aviões comprados seguem para outro país do comprador',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        p.aliancas.add({kJogador, 1});
+        final ia = paisDa(p, 1);
+        p.estado[ia].tropas = 100;
+        p.estado[bra].tropas = 50;
+        p.estado[arg]
+          ..dono = kJogador
+          ..tropas = 2;
+        e.dinheiro[kJogador] = 1000;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(avi, 40),
+        );
+        p.mercadoIAParaTeste(1);
+        final s = p.esquadroes.single;
+        expect((s.destino, s.entrega), (arg, kJogador));
+        // o jogo salvo guarda a entrega
+        final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+        expect(Partida.deJson(mundo, j)!.esquadroes.single.entrega, kJogador);
+        // um inimigo toma a Argentina durante o voo
+        p.estado[arg]
+          ..dono = 2
+          ..tropas = 5;
+        p.producaoVivo = 0;
+        while (p.esquadroes.contains(s)) {
+          p.avancar(0.05);
+        }
+        final desvio = p.esquadroes.single;
+        expect(
+          (desvio.origem, desvio.destino, desvio.dono, desvio.entrega),
+          (arg, bra, 1, kJogador),
+        );
+        expect(p.estado[arg].dono, 2, reason: 'não atacou quem tomou o país');
+        expect(p.estado[arg].tropas, 5);
+        while (p.esquadroes.isNotEmpty) {
+          p.avancar(0.05);
+        }
+        expect(p.estado[bra].tropas, closeTo(90, 1e-9));
       },
     );
 
@@ -318,9 +436,9 @@ void main() {
           expect(p.podeTrocar(x.de, kJogador, x.da.item, x.quer.item), isTrue);
           // a IA sempre fica com o lucro dela
           expect(
-            p.valorDe(x.quer),
+            p.valorRecebido(x.quer),
             greaterThanOrEqualTo(
-              p.valorDe(x.da) * (1 + p.margemMercado(x.de)) - 1,
+              p.valorDado(x.de, x.da) * (1 + p.margemMercado(x.de)) - 1,
             ),
           );
         }

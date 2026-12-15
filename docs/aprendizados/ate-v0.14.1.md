@@ -1,4 +1,9 @@
-# Aprendizados antigos (até v0.14.0)
+# Aprendizados antigos (até v0.14.1)
+
+## 2026-12-14 — v0.14.1 (custo das melhorias dividido entre todos os países)
+- **Causa:** o dono preferiu "império": o custo se divide por igual entre todos os países, em vez de sair do país escolhido (minha decisão da v0.14.0).
+- **Mudou:** `Partida.melhorar` (divisão por igual, redivide quando um país não cobre a parte, sobra aos mais cheios); aviso no menu; testes.
+- **Lição:** decisão que invento para contornar uma regra impossível (custo 100 > limite 99) volta ao dono; ele escolheu algo mais claro.
 
 ## 2026-12-14 — v0.14.0 (melhorias, vitória sem inimigos vivos, sinal de aliado)
 - **Causa:** o dono aprovou as melhorias (3 + depósito, custos 30/60/100 e 150) no botão do topo; viu na captura que só os aliados restavam e o jogo não acabava; pediu sinal de aliado e sem P/R.

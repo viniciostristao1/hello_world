@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.21.0 (nível pelo custo real, entrega desviada, guia do Economia)
+- **Causa:** explicando a lógica do Economia ao dono, achei uma bomba de dinheiro minha da v0.20.0: com nível a preço fixo ($180), construir uma Fábrica de 1º nível por $120 e vendê-la a uma IA normal dava +$36 a cada 30 s por IA. O dono disse "pode corrigir e escrever o como jogar economia" e perguntou o que acontece com aviões comprados se o país cai no voo.
+- **Mudou:** `valorRecebido` (nível = preço do 1º) e `valorDado` (nível = custo do que a IA perde) no lugar de `valorDe`; `valorFabrica` e `valorInfra` saíram; `Esquadrao.entrega` (salvo no jogo) e o desvio em `_chegada`; `como_jogar_economia.dart` (números de `ParametrosEconomia`, `minutosParaSePagar`), botão ? na 2ª linha e link no menu; testes.
+- **Lição:** preço fixo para algo cujo custo de construir sobe por nível abre arbitragem: o preço que a IA paga tem de ficar abaixo do jeito mais barato de construir (o 1º nível), e o que ela cobra, acima do que ela perde. Teste "construir para vender sempre perde", além de "comprar e revender perde". E a `ListView` só monta o que está perto da tela: em teste, rolar até o texto antes de procurá-lo.
+
 ## 2026-12-15 — v0.20.0 (Mercado mundial, ⬆ fixo, Economia nos recordes)
 - **Causa:** o dono jogou a v0.19.1: o ⬆ "some e aparece" e faltava o Mercado; pediu "deixar o jogo 100% completo".
 - **Mudou:** `mercado.dart` (`RegrasMercado`: `podeTrocar`, valor justo com margem por nível, mesa com prazo e limite, espera de 30 s por dupla, aviões voando como reforço, troca de nível escolhendo os países, IA aceitando e propondo); `_MercadoDialog` (rodapé fixo com "Pôr na mesa"); 2ª linha do Economia (dinheiro + loja com número); ⬆ sempre à vista; avisos com `IgnorePointer` e mais baixos no Economia; Economia nos recordes (×1,25).
@@ -76,8 +81,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Mudou:** `Partida` (`enviar(fracao:)`, `ataquesA`, `historico`, `producaoVivo`, `numeroVisivel`, `Config.neblina`); `_segurar` (showMenu), `_AlertaAtaque`, botão `producao`, `GraficoHistorico`; menu passo 3.
 - **Lição de teste:** menu popup precisa de duas pausas de 300 ms antes do toque; e a mesma pausa depois, senão o item antigo ainda está na árvore.
 - **Decisões minhas:** alcance da neblina 330; neblina esconde só o número; a IA ignora a neblina; menu de segurar tem 100% e 50% (sem 25%).
-
-## 2026-12-14 — v0.14.1 (custo das melhorias dividido entre todos os países)
-- **Causa:** o dono preferiu "império": o custo se divide por igual entre todos os países, em vez de sair do país escolhido (minha decisão da v0.14.0).
-- **Mudou:** `Partida.melhorar` (divisão por igual, redivide quando um país não cobre a parte, sobra aos mais cheios); aviso no menu; testes.
-- **Lição:** decisão que invento para contornar uma regra impossível (custo 100 > limite 99) volta ao dono; ele escolheu algo mais claro.

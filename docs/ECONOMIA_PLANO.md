@@ -1,7 +1,8 @@
 # Plano — Modo Economia
 
 **Estado (15/12/2026):** **fases 1, 2 e 3 no jogo**: dinheiro, evoluções, banco e dívida desde a v0.19.0 ("pode
-aplicar tudo") e o **Mercado mundial na v0.20.0** ("deixar o jogo 100% completo"). Os números da economia vieram de
+aplicar tudo") e o **Mercado mundial na v0.20.0** ("deixar o jogo 100% completo"); na v0.21.0, nível pelo custo real
+no Mercado e o guia "Como jogar o Economia" no jogo. Os números da economia vieram de
 simulação (§14; skill `modo-economia`); os do Mercado são pontos de partida (§4.1; skill `mercado-mundial`). Falta só a
 fase 4 (empréstimo entre países), que o dono deixou "a decidir".
 
@@ -83,16 +84,31 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
 - **Aviões de troca ainda no ar quando a aliança acaba atacam o destino, como qualquer avião hoje** (decisão do dono).
   O que já passou (dinheiro, níveis, aviões que pousaram) fica. É o risco de trocar: a IA sai da aliança (4% por rodada)
   e trai aliado mais fraco (regra herdada do Realista).
+- **Se o país de destino cai no caminho** (com a aliança de pé), os aviões comprados seguem para outro país de quem
+  comprou, o que mais precisa; se ele não tem mais país, voltam para quem vendeu (v0.21.0; o dono perguntou "e se este
+  for conquistado durante o voo?" e, antes, os aviões atacavam quem tomou o país e, se ganhassem, o país ficava com o
+  vendedor).
 - Dinheiro e níveis passam na hora. O doador perde um nível num país dele e o receptor ganha um nível num país seu; os
   dois países são escolhidos sozinhos pelo jogo (regra exata na fase 3), para não abrir o mapa dentro do mercado.
 - Neutro não é amigo: hoje uma IA neutra também ataca você (a guerra declarada só a faz preferir você como alvo).
   Vender a um neutro pode fortalecer quem vai atacar.
 - Imposto de importação/exportação: **fora** da primeira versão (ideia da fase 5).
 
-### 4.1 Como ficou no jogo (v0.20.0; números em `ParametrosEconomia`, regras em `mercado.dart`)
-- **Valor justo:** avião = $2; nível de Fábrica = $180; de Infraestrutura = $120 (perto da média dos níveis 1 e 2). A IA
-  aceita se recebe ≥ dá × (1 + margem): fácil 5%, normal 15%, difícil 30%. Com margem dos dois lados, comprar e
-  revender à mesma IA sempre perde.
+### 4.1 Como ficou no jogo (v0.20.0, nível pelo custo real na v0.21.0; números em `ParametrosEconomia`, regras em `mercado.dart`)
+- **Valor justo:** avião = $2. A IA aceita se recebe ≥ dá × (1 + margem): fácil 5%, normal 15%, difícil 30%. Com
+  margem dos dois lados, comprar e revender à mesma IA sempre perde.
+- **Nível pelo custo real** (v0.21.0, decisão do dono: "pode corrigir"). Na v0.20.0 o nível tinha preço fixo
+  (Fábrica $180, Infraestrutura $120), e isso abria uma bomba de dinheiro: construir uma Fábrica de 1º nível por $120 e
+  vender a uma IA normal por $156 dava +$36, repetível a cada 30 s com cada IA, até neutra. Agora:
+  - o nível que a IA **recebe** vale o preço do 1º nível (Fábrica $120, Infraestrutura $80), o jeito mais barato de ter
+    +1 nível (`valorRecebido`). Ela paga no máximo $120 ÷ (1 + margem) ($104 no normal): construir para vender sempre
+    perde;
+  - o nível que a IA **dá** vale o que custaria reconstruir o que ela perde, do 1º ao 3º nível (`valorDado`). Ela
+    cobra esse custo mais a margem ($138 por um 1º nível no normal).
+  - **A vantagem da troca** (pergunta do dono: trocar com aliado "deveria ser mais vantagem", como no mundo real): o 1º
+    nível da IA cai como o 2º ou 3º do jogador, que custariam $240 ou $480 para construir. Os dois lados ganham: a IA
+    recebe mais do que gastou, e o jogador paga menos do que construiria. Comprar e revender um nível também perde
+    (compra por ≥ $120 × (1 + m), vende por ≤ $120 ÷ (1 + m)).
 - **Mesa:** a proposta fica 90 s; o jogador deixa até 3 abertas, a IA 1. Nível vai de um em um. Ao publicar, confere
   só se quem propõe tem o que dá e lugar para o nível que quer; a relação se confere na hora de aceitar.
 - **Espera de 30 s entre duas trocas da mesma dupla**, em qualquer troca (o dono pediu para avião por dinheiro; vale
@@ -107,7 +123,8 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   dinheiro sobrando, compra um nível; com a dívida apertando, vende um nível. **As IAs não negociam entre si** (cada
   uma quer lucro, então uma nunca aceita a proposta da outra); o Mercado é entre o jogador e as IAs.
 - **Tela:** botão da loja ao lado do dinheiro (2ª linha, embaixo do voltar), com o número de propostas que você pode
-  aceitar; avisos de proposta aceita e de proposta nova para você.
+  aceitar; avisos de proposta aceita e de proposta nova para você. A proposta nova começa em "$160 por 1 nível de
+  Fábrica" (uma IA de qualquer nível que perca um 1º nível aceita).
 
 ## 5. Dívida e juros
 Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não há calote.
@@ -149,6 +166,10 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   país marcado (tocado, dá a dica), amarelo com um país seu marcado, e abre Fábrica, Infraestrutura e Educação com
   preços em dinheiro. O toque no país continua marcando e mandando aviões (no modo automático, distribuindo).
 - No começo da partida, uma dica de 9 s diz onde ficam banco, Mercado e ⬆.
+- **Guia "Como jogar o Economia"** (v0.21.0, pedido do dono: "assim eu também vou aprendendo"): abre pelo botão ? da 2ª
+  linha (pausa o jogo) e pelo menu, com o Economia marcado. Tem o básico, as 3 evoluções, quanto tempo cada uma leva
+  para se pagar, comprar aviões ou investir, Mercado, banco e um roteiro. Os números vêm de `ParametrosEconomia`
+  (`como_jogar_economia.dart`, `minutosParaSePagar`); os conselhos são texto fixo, a acertar se o equilíbrio mudar.
 - Abrir o painel de evoluções ou o Mercado pausa o jogo, como o painel de melhorias do Realista hoje.
 - Avisos curtos: dívida paga, renovada, última chance (regra dos avisos da v0.18.2: no máximo 2 de uma vez).
 - Menu NOVO JOGO: no passo 3, três opções: Simples / Realista / Economia; no Economia, a neblina como no Realista; no
@@ -204,7 +225,8 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 - **Dívida:** 100 → 120 → 168 → 268,80 → fim de jogo; teto de 1 min de renda; um empréstimo por vez; pagar antes;
   renovar por vontade conta como falta; IA na 3ª falta sai e deixa os países neutros.
 - **Mercado:** neutro não negocia aviões; em guerra não negocia; educação nunca; limite de 30 s e reserva da IA; aviões
-  de troca no ar atacam se a aliança acaba.
+  de troca no ar atacam se a aliança acaba e seguem para outro país do comprador se o destino cai; construir um nível
+  para vender sempre perde; o 1º nível da IA vira o 2º do jogador.
 - Simulação IA×IA para acertar números (duelos e medição da duração da partida, como na v0.18.2).
 - **O Realista roda sem mudar:** a suíte atual inteira verde e o mesmo resultado nos duelos com a mesma semente.
 - O Economia reaproveita os testes do Realista no que herda (tipos, defesa, neblina, capital). Os de melhorias, da
@@ -238,6 +260,11 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 15. **"Deixar o jogo 100% completo"** (15/12/2026, depois de jogar a v0.19.1): Mercado no jogo (fase 3); o ⬆ **sempre
     à vista**, apagado sem país marcado ("ele não some e aparece"). Escolhas do Claude dentro do pedido: os números do
     §4.1, IAs sem negócio entre si, o Economia nos Recordes (×1,25) e o Mercado e o dinheiro numa 2ª linha do topo.
+16. **"Pode corrigir e escrever o como jogar economia"** (15/12/2026, v0.21.0): nível no Mercado pelo custo real (fim
+    da bomba de dinheiro do preço fixo; §4.1) e o guia no jogo (§7). Escolhas do Claude dentro do pedido: aviões
+    comprados seguem para outro país do comprador se o destino cai no caminho (§4); avião continua a $2 (o dono achou
+    que trocar com aliado "deveria ser mais vantagem"; a vantagem real ficou no nível que cai como 2º ou 3º, e o
+    avião de aliado vale pela pressa, não pelo preço; se, jogando, parecer caro, é um número: `valorAviao`).
 
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
@@ -256,7 +283,8 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 ## 13. Em aberto
 1. **Empréstimo entre países** (fase 4): continua, muda ou sai? (O dono deixou "a decidir".)
 2. **Contra humano:** a simulação é só de IAs. Jogar dirá se a economia e o Mercado pesam para quem escolhe de propósito,
-   e se o valor justo do §4.1 (avião a $2, margens 5/15/30%) está caro ou barato.
+   e se o valor justo do §4.1 (avião a $2, margens 5/15/30%, nível pelo custo real) está caro ou barato. Na v0.21.0,
+   comprar nível de IA ficou bem mais barato que construir o 2º e o 3º: falta ver, jogando, se isso esvazia as IAs.
 3. **Mercado sem simulação:** como as IAs não negociam entre si, uma partida só de IAs não usa o Mercado; os números
    do §4.1 só se acertam jogando.
 

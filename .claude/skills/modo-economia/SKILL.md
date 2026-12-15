@@ -5,7 +5,7 @@ description: Conduz o modo Economia do Hello World (dinheiro, renda, Fábrica, I
 
 # Modo Economia — Hello World
 
-Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) (regras, decisões do dono no §12, resultados das simulações no §14) e o código `app/lib/game/economia.dart` (parte de `partida.dart`). Estado em 15/12/2026: **fases 1 e 2 no jogo desde a v0.19.0** (dinheiro, evoluções, banco e dívida); o Mercado (fase 3, v0.20.0) é da skill `mercado-mundial`; falta a fase 4 (empréstimo entre países, "a decidir" do dono).
+Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) (regras, decisões do dono no §12, resultados das simulações no §14) e o código `app/lib/game/economia.dart` (parte de `partida.dart`). Estado em 15/12/2026: **fases 1 e 2 no jogo desde a v0.19.0** (dinheiro, evoluções, banco e dívida); guia "Como jogar o Economia" na v0.21.0; o Mercado (fase 3, v0.20.0) é da skill `mercado-mundial`; falta a fase 4 (empréstimo entre países, "a decidir" do dono).
 
 ## 0. Portão
 - **O Simples e o Realista não mudam** (decisão do dono). Todo ramo novo passa por `economia` (`config.modo == Modo.economia`); tipos, neblina e número com defesa por `_herdaTipos`. Nunca fazer `realista` valer no Economia: `melhorar` e `_melhorarIA` cobrariam aviões.
@@ -23,6 +23,7 @@ Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLAN
 | Conquista = revolta: zera evoluções e corta o povo | `EstadoEconomia.revolta` em `_chegada` | "revolta" |
 | Empréstimo (1 min de renda, um por vez, 20%), vencimento automático, renovação 40% e 60%, 3ª falta = fim | `pegarEmprestimo`, `_economiaAvancar`, `_falir`; derrota em `_recontar` | grupo "dívida" |
 | Tela: dinheiro e dívida numa 2ª linha embaixo do voltar (`_Caixa`, pisca na última chance; toque abre o banco; ao lado, o botão `mercado`), banco (`_BancoDialog`: pegar, pagar, renovar, botões em `actions`), ⬆ **sempre no topo** (apagado sem país marcado: dá a dica; marcado: `_EvolucoesDialog`, 3 cartões lado a lado), dica do começo (`_dica`), avisos (`EventoEconomia` em `_PedidoEAvisos`, que deixa o toque passar e desce para 120 no Economia), fim "Dívida impagável", recordes com ×1,25 | `jogo_screen.dart`; dinheiro dos rivais e legenda em `jogadores_panel.dart`; número com defesa em `mapa_painter.dart`; menu (Economia, neblina, só "Sem limite") em `menu_screen.dart` | `economia_tela_test.dart`, `menu_test.dart` |
+| Guia "Como jogar o Economia" (v0.21.0): botão `como_jogar` (?) na 2ª linha, que pausa, e link no menu com o Economia marcado. Números de `ParametrosEconomia` (`minutosParaSePagar` faz a tabela de quanto tempo cada evolução leva para se pagar); conselhos em texto fixo: **número ou regra nova do Economia muda também o guia** | `features/jogo/como_jogar_economia.dart` | `economia_tela_test.dart` "guia", "tabela do guia" |
 | Jogo salvo (`EstadoEconomia.toJson`/`carregar`, chave `eco`) | `economia.dart`, `partida.dart` | "jogo salvo e avisos" |
 | IA: investe na jogada (chance `chanceMelhorar`), estratégia (`EstrategiaIA`, equilibrada em `pesosIA` 1-1-2), prudência no empréstimo, reserva para a dívida; ataca como no Realista (`planoDaIA`) | `_investirIA`, `_escolhaIA`, `_reservaDivida` | simulação |
 

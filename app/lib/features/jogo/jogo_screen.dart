@@ -17,6 +17,7 @@ import '../../services/som.dart';
 import '../../services/velocidade_salva.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
+import 'como_jogar_economia.dart';
 import 'continentes_bar.dart';
 import 'jogadores_panel.dart';
 import 'mapa_painter.dart';
@@ -527,6 +528,15 @@ class JogoScreenState extends State<JogoScreen>
     if (mounted) setState(() {});
   }
 
+  /// Economia: abre o guia "Como jogar o Economia" e pausa o jogo.
+  Future<void> abrirComoJogar() async {
+    setState(() => _pausado = true);
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ComoJogarEconomia()));
+    if (mounted) setState(() {});
+  }
+
   /// Economia: abre o banco (empréstimo, pagar, renovar) e pausa o jogo.
   Future<void> abrirBanco() async {
     setState(() => _pausado = true);
@@ -932,6 +942,17 @@ class JogoScreenState extends State<JogoScreen>
                             ),
                           );
                         },
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton.filled(
+                        key: const Key('como_jogar'),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white70,
+                          foregroundColor: Cores.texto,
+                        ),
+                        onPressed: abrirComoJogar,
+                        icon: const Icon(Icons.question_mark),
+                        tooltip: 'Como jogar o Economia',
                       ),
                     ],
                   ),
@@ -2243,8 +2264,10 @@ class _MercadoDialog extends StatefulWidget {
 
 class _MercadoDialogState extends State<_MercadoDialog> {
   String? _mensagem;
+  // padrão: $160 por 1 nível de Fábrica (uma IA de qualquer nível que perca um 1º nível aceita:
+  // a difícil pede $120 × 1,3 = $156)
   ItemMercado _da = ItemMercado.dinheiro, _quer = ItemMercado.fabrica;
-  int _qtdDa = 220, _qtdQuer = 1;
+  int _qtdDa = 160, _qtdQuer = 1;
 
   static int _passo(ItemMercado i) => i == ItemMercado.avioes ? 10 : 20;
 
@@ -2493,8 +2516,14 @@ class _MercadoDialogState extends State<_MercadoDialog> {
   /// Montar uma proposta: o que você dá, o que quer, o valor de cada lado e quem pode aceitar.
   Widget _nova(Partida p) {
     final e = p.eco!;
-    final valorDa = p.valorDe(Oferta(_da, _qtdDa));
-    final valorQuer = p.valorDe(Oferta(_quer, _qtdQuer));
+    // valor para a IA: o que ela recebe de você e o que ela dá (um nível vale o custo do nível que
+    // ela perde: do 1º ao 3º)
+    final valorDa = _dinheiro(p.valorRecebido(Oferta(_da, _qtdDa)));
+    final c = _quer.nivel ? e.p.custos(_quer.evolucao!) : null;
+    final valorQuer = c == null
+        ? _dinheiro(p.valorRecebido(Oferta(_quer, _qtdQuer)))
+        : '${_dinheiro(c.first.toDouble())} a ${_dinheiro(c.last.toDouble())}';
+    String pct(double m) => '${(m * 100).round()}%';
     final quem = _da == _quer
         ? 'Escolha itens diferentes.'
         : (_da == ItemMercado.dinheiro && _quer.nivel) ||
@@ -2532,16 +2561,20 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           (q) => setState(() => _qtdQuer = q),
         ),
         Text(
-          'Valor justo: você dá ≈ ${_dinheiro(valorDa)}, recebe ≈ ${_dinheiro(valorQuer)}. $quem',
+          'Valor para a IA: você dá ≈ $valorDa, recebe ≈ $valorQuer. $quem',
           key: const Key('valor_justo'),
           style: const TextStyle(fontSize: 12),
         ),
         const SizedBox(height: 4),
         Text(
-          'A IA aceita se ganhar com a troca: um avião vale ~${_dinheiro(e.p.valorAviao)}, '
-          'uma Fábrica ~${_dinheiro(e.p.valorFabrica)}, uma Infraestrutura ~${_dinheiro(e.p.valorInfra)}. '
+          'A IA aceita se ganhar com a troca (quer de ${pct(e.p.margemMercado.facil)} a '
+          '${pct(e.p.margemMercado.dificil)} de lucro, pelo nível dela). Um avião vale '
+          '~${_dinheiro(e.p.valorAviao)}. Um nível: a IA paga o preço do 1º nível (Fábrica '
+          '${_dinheiro(e.p.custoFabrica.first.toDouble())}, Infraestrutura '
+          '${_dinheiro(e.p.custoInfra.first.toDouble())}) e cobra o custo do nível que ela perde. '
           'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se negocia. '
-          'Aviões voam de verdade: se a aliança acabar no caminho, eles atacam.',
+          'Aviões voam de verdade: se o seu país cair no caminho, vão para outro país seu; se a '
+          'aliança acabar, atacam.',
           style: const TextStyle(fontSize: 11, color: Colors.black54),
         ),
       ],

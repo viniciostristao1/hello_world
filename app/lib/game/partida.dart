@@ -294,11 +294,16 @@ class Esquadrao {
     required this.de,
     required this.para,
     this.velocidade = kVelocidadeAviao,
+    this.entrega,
   }) : duracao = math.max(0.7, (para - de).distance / velocidade);
 
   final int origem;
   final int destino;
   final int dono;
+
+  /// Economia: aviões vendidos no Mercado a esta facção (nulo nos voos comuns). Se o país de
+  /// destino não é mais dela na chegada, seguem para outro país dela.
+  final int? entrega;
 
   /// Quantos aviões ainda voam (cai quando cruzam com os do inimigo no sentido contrário).
   int quantidade;
@@ -664,7 +669,8 @@ class Partida {
   }
 
   /// Tira [quantidade] aviões de [origem] e os põe no ar rumo a [destino], em nome do dono dela.
-  void _decolar(int origem, int destino, int quantidade) {
+  /// [entrega]: aviões vendidos no Mercado a essa facção (ver `Esquadrao.entrega`).
+  void _decolar(int origem, int destino, int quantidade, {int? entrega}) {
     final e = estado[origem];
     e.tropas -= quantidade;
     esquadroes.add(
@@ -680,6 +686,7 @@ class Partida {
                 ? kVelocidadeAviao * kBonusAeroporto
                 : kVelocidadeAviao) *
             (economia ? _fatorVoo(origem) : 1.0),
+        entrega: entrega,
       ),
     );
   }
@@ -761,6 +768,27 @@ class Partida {
 
   void _chegada(Esquadrao s) {
     final e = estado[s.destino];
+    final r = s.entrega;
+    if (r != null && e.dono != r && aliados(r, s.dono)) {
+      // compra do Mercado: o país de quem comprou caiu no caminho; a entrega segue para outro país
+      // dele, o que mais precisa (se ele não tem mais país, os aviões voltam para quem vendeu)
+      final novo = destinoDeReforco(r) ?? destinoDeReforco(s.dono);
+      if (novo != null && novo != s.destino) {
+        esquadroes.add(
+          Esquadrao(
+            origem: s.destino,
+            destino: novo,
+            dono: s.dono,
+            quantidade: s.quantidade,
+            de: mundo.territorios[s.destino].ancora,
+            para: mundo.territorios[novo].ancora,
+            velocidade: s.velocidade,
+            entrega: estado[novo].dono == r ? r : null,
+          ),
+        );
+        return;
+      }
+    }
     if (e.dono != kNeutro && aliados(e.dono, s.dono)) {
       e.tropas += s.quantidade;
       return;
@@ -1430,7 +1458,15 @@ class Partida {
     ],
     'esq': [
       for (final s in esquadroes)
-        [s.origem, s.destino, s.dono, s.quantidade, s.decorrido, s.velocidade],
+        [
+          s.origem,
+          s.destino,
+          s.dono,
+          s.quantidade,
+          s.decorrido,
+          s.velocidade,
+          if (s.entrega != null) s.entrega,
+        ],
     ],
     'aliancas': [for (final a in aliancas) a.toList()],
     'guerras': _guerras.toList(),
@@ -1485,6 +1521,7 @@ class Partida {
             velocidade: e.length > 5
                 ? (e[5] as num).toDouble()
                 : kVelocidadeAviao,
+            entrega: e.length > 6 ? e[6] as int : null,
           )..decorrido = (e[4] as num).toDouble(),
         );
       }

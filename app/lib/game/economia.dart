@@ -45,8 +45,6 @@ class ParametrosEconomia {
     this.iaUsaEmprestimo = true,
     this.pesosIA = const (fabrica: 1, educacao: 1, infra: 2),
     this.valorAviao = 2,
-    this.valorFabrica = 180,
-    this.valorInfra = 120,
     this.margemMercado = const (facil: 0.05, normal: 0.15, dificil: 0.3),
     this.prazoProposta = 90,
     this.propostasDoJogador = 3,
@@ -105,13 +103,10 @@ class ParametrosEconomia {
 
   // ---- Mercado (fase 3; `mercado.dart`) ----
 
-  /// Tabela de equivalência do valor justo: um avião vale `valorAviao` de dinheiro; um nível de
-  /// Fábrica ou de Infraestrutura vale perto do preço médio dos níveis 1 e 2 (Fábrica 120/240,
-  /// Infraestrutura 80/160). Avião a 2: um país Comum rende ~1/s e produz ~1 avião/s, e o dinheiro
-  /// não pode virar loja de aviões (plano §2).
+  /// Valor justo de um avião em dinheiro. Avião a 2: um país Comum rende ~1/s e produz ~1 avião/s,
+  /// e o dinheiro não pode virar loja de aviões (plano §2). O nível de Fábrica e de Infraestrutura
+  /// não tem valor fixo: vale o custo real (`valorRecebido` e `valorDado` em `mercado.dart`).
   final double valorAviao;
-  final double valorFabrica;
-  final double valorInfra;
 
   /// Lucro que a IA exige numa troca, por nível (aceita se recebe ≥ dá × (1 + margem)). Com margem
   /// dos dois lados, comprar e revender à mesma IA sempre perde.

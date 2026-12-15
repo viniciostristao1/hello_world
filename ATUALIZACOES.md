@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.21.0 — 2026-12-15
+- **Guia "Como jogar o Economia":** toque no **?** ao lado do Mercado (o jogo pausa) ou, no menu, em "Como jogar o Economia" com o modo Economia marcado. Explica o básico, as 3 evoluções, quanto tempo cada uma leva para se pagar, quando comprar aviões e quando investir, o Mercado, o banco e um roteiro para começar.
+- **Mercado, nível pelo custo real:** a IA paga por um nível o preço do 1º nível (Fábrica $120, Infraestrutura $80, menos o lucro dela) e cobra o custo do nível que ela perde (mais o lucro). Construir para vender não dá mais lucro; comprar da IA um nível que vira o seu 2º ou 3º ficou barato (ex.: $138 por um nível que custaria $240 construir).
+- **Aviões comprados não se perdem:** se o seu país de destino cair durante o voo, eles seguem para outro país seu (antes atacavam quem tomou o país, e o país conquistado ficava com o aliado).
+
 ## v0.20.0 — 2026-12-15
 - **Mercado mundial no modo Economia:** o botão da loja, ao lado do seu dinheiro (embaixo da seta de voltar), abre a mesa de propostas. Ponha a sua ("você dá… você quer…") ou aceite a de uma IA; o número no botão diz quantas você pode aceitar.
   - Com **aliado** troca tudo: aviões, dinheiro e níveis de Fábrica e Infraestrutura. Com **neutro**, só nível por dinheiro. Com quem está **em guerra**, nada. Educação não se negocia.
@@ -66,6 +71,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Resumo no fim da partida:** gráfico com o mundo de cada jogador ao longo do tempo, mais duração e seu maior domínio.
 - **Neblina de guerra** (Realista, escolhida no passo 3 do NOVO JOGO): o número de aviões de países longe dos seus e dos aliados aparece como "?".
 - **Velocidade dos aviões novos** saiu do menu: agora é um botão ao lado da velocidade, no topo do jogo, e dá para mudar durante a partida.
-
-## v0.14.1 — 2026-12-14
-- **Melhorias: o custo é dividido por igual entre todos os seus países** (como um império): 30 aviões com 3 países = 10 de cada. Quem não tem a parte paga o que tem e os outros cobrem. Assim dá para melhorar um país de fronteira sem esvaziá-lo. O menu avisa isso.
