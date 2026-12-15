@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.19.1 (50% com o 2º toque)
+- **Causa:** o dono achou difícil segurar o dedo para escolher 50% e pediu duplo clique ou dois toques no mesmo país, em todos os modos.
+- **Mudou:** `_toque` (2º toque no marcado põe `_fracao` em 0,5; o 3º desmarca), `_segurar` sem `showMenu` (só marca com 100%), faixa explicando o 2º toque; testes do duplo clique, do toque devagar e do segurar no automático.
+- **Decisões minhas:** contar toques em vez de usar `onDoubleTap` (que seguraria todo toque simples por ~0,3 s à espera do segundo); manter o segurar marcando, porque com o automático o toque divide os aviões e o ⬆ precisa de um país marcado.
+
 ## 2026-12-15 — v0.19.0 (modo Economia, fases 1 e 2)
 - **Causa:** plano `docs/ECONOMIA_PLANO.md` aprovado pelo dono ("pode aplicar tudo") depois das simulações; regras no `economia.dart` (parte de `partida.dart`), tela na `jogo_screen.dart`.
 - **Mudou:** `_Caixa` (dinheiro e dívida no topo, pisca na última chance; toque abre `_BancoDialog`), `_EvolucoesDialog` pelo ⬆, avisos de `EventoEconomia` (paga/renovada) junto dos da diplomacia e alerta sonoro na renovação, fim "Dívida impagável", recordes fora; `EstadoEconomia.toJson/carregar` no jogo salvo (`eco`); menu com Economia (neblina sim, só "Sem limite"); painel com dinheiro e legenda; número com defesa no mapa.
@@ -76,9 +81,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Mudou:** `Melhoria`, `EstadoTerritorio.melhorias`, `Partida.melhorar/custoMelhoria/defesaDe/tetoDe`, `Esquadrao.velocidade`, `_melhorarIA`; `_recontar` (vitória = nenhum inimigo vivo); `_MelhoriasDialog`; `_sinalAliado`.
 - **Lição:** custo 100 e 150 não cabem num país com limite 99; o pagamento passou a vir também dos outros países. Antes de aceitar um número do dono, conferir se a regra o torna impossível.
 - **Dívida:** IA que melhora não foi medida em duelo; sem prévia em aparelho do botão, do menu e do sinal de aliado.
-
-## 2026-12-14 — v0.13.0 (realista com 3 tipos, sem tratado)
-- **Causa:** o dono achou tratado de paz complexo demais e pediu só 3 tipos de território, com países de exemplo; perguntou como saber se conquista com defesa escondida.
-- **Mudou:** `tipos.dart` (Potência/Comum/Remoto, listas `kPotencias`/`kRemotos`); `Partida` sem tratados, `desconfiam` e salvo `trat`/`traid`; `Efeitos.numero(defesa:)` e `MapaPainter._defesaVista` mostram `tropas × defesa` em alvo hostil/neutro.
-- **Lição:** regra que muda a conta deve mudar o que a tela mostra; número escondido por baixo não se joga.
-- **Decisões minhas (a confirmar):** quais países em cada lista (só os 38 jogáveis existem); a IA ainda declara guerra rara a aliado fraco no realista.

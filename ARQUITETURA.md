@@ -23,7 +23,7 @@ app/lib/theme/cores.dart     todas as cores, emblemas e nomes das 15 identidades
 
 **Regras** (mecânica do State.io no mundo inteiro, mais as nossas):
 - Território com dono produz 1 avião/s até o limite de 99 (150 com Depósito); neutro não produz. A IA produz a fração do nível dela; a velocidade dos aviões novos (botão no topo) multiplica a produção de todos.
-- Arrastar de um país seu para outro envia todas as tropas inteiras, em aviões; vários países seus no mesmo arrasto atacam juntos. Tocar no seu país o marca e tocar no destino manda (segurando 0,9 s, dá para mandar 50%). Com o **modo automático** ligado (botão do topo), tocar no seu país divide os aviões dele entre os 2 seus com menos (`Partida.distribuir`).
+- Arrastar de um país seu para outro envia todas as tropas inteiras, em aviões; vários países seus no mesmo arrasto atacam juntos. Tocar no seu país o marca e tocar no destino manda; tocar de novo no seu país antes do destino manda só 50% (o 3º toque desmarca; segurar 0,9 s só marca). Com o **modo automático** ligado (botão do topo), tocar no seu país divide os aviões dele entre os 2 seus com menos (`Partida.distribuir`).
 - Chegada: no país próprio ou de aliado soma; no alheio subtrai, e só conquista quem passa da defesa (empate mantém o dono); o que sobra vira a guarnição. No Realista a defesa multiplica a tropa de quem é atacado.
 - Os aviões voam em linha reta a 16,25 unidades/s (×1,5 com Aeroporto), por cima de tudo.
 - A velocidade do jogo (0,25× a 3×) multiplica o `dt` da partida: produção, voo e IA andam juntos.

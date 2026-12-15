@@ -24,8 +24,9 @@ import 'mapa_painter.dart';
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
 const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
 
-/// Quanto tempo o dedo fica parado num país seu para abrir a escolha 100% / 50%. Mais longo que o
-/// padrão do Flutter (0,5 s) para não confundir com o início de um arrasto para atacar.
+/// Quanto tempo o dedo fica parado num país seu para marcá-lo sem tocar (é como se marca no modo
+/// automático, onde o toque divide os aviões). Mais longo que o padrão do Flutter (0,5 s) para não
+/// confundir com o início de um arrasto para atacar. Os 50% vêm do 2º toque, não daqui (v0.19.1).
 const Duration kTempoSegurar = Duration(milliseconds: 900);
 
 /// Velocidades dos aviões novos (produção) escolhíveis no jogo.
@@ -87,8 +88,8 @@ class JogoScreenState extends State<JogoScreen>
   GestoSeta? _gesto;
   final Set<int> _selecao = {};
 
-  /// Parte dos aviões que o próximo envio por toque manda (1 = todos; 0,5 = metade). Muda ao
-  /// segurar o dedo num país seu.
+  /// Parte dos aviões que o próximo envio por toque manda (1 = todos; 0,5 = metade). O 2º toque no
+  /// país marcado passa para 0,5 (pedido do dono, 15/12/2026: segurar era difícil).
   double _fracao = 1;
   Efeitos _efeitos = Efeitos();
 
@@ -329,6 +330,8 @@ class JogoScreenState extends State<JogoScreen>
   /// Toque: antes de começar marca o país inicial (o botão Começar confirma); depois é a segunda
   /// maneira de mandar aviões, além do arrasto: tocar num país seu o marca, e tocar em qualquer outro
   /// país manda para lá todos os aviões do marcado (ataque, ou reforço se o destino é seu ou de aliado).
+  /// Tocar de novo no marcado (rápido, como um duplo clique, ou devagar) passa a mandar só 50%; um 3º
+  /// toque desmarca. Sem detector de toque duplo de propósito: ele atrasaria todo toque simples.
   void _toque(Offset pos) {
     final i = _ondeToca(pos);
     if (!partida.iniciada) {
@@ -343,8 +346,12 @@ class JogoScreenState extends State<JogoScreen>
         _selecao.clear();
         _fracao = 1;
       } else if (_selecao.contains(i)) {
-        _selecao.remove(i); // tocar de novo no marcado desmarca
-        _fracao = 1;
+        if (_fracao == 1) {
+          _fracao = 0.5; // 2º toque no marcado: metade dos aviões
+        } else {
+          _selecao.remove(i); // 3º toque desmarca
+          _fracao = 1;
+        }
       } else if (_selecao.isNotEmpty) {
         // destino: inimigo, neutro, aliado ou outro país seu (remanejar tropas)
         _enviar(_selecao, i, fracao: _fracao);
@@ -381,40 +388,18 @@ class JogoScreenState extends State<JogoScreen>
     }
   }
 
-  /// Segurar o dedo num país seu abre a escolha simples "100%" ou "50%" dos aviões; depois é tocar
-  /// no destino. O arrasto continua mandando tudo, rápido.
-  Future<void> _segurar(Offset pos) async {
+  /// Segurar o dedo num país seu só o marca (100%), sem menu: é como se marca com o automático
+  /// ligado (lá o toque divide os aviões) para usar o ⬆. Até a v0.19.0 abria "100% / 50%"; o dono
+  /// achou difícil e os 50% passaram para o 2º toque.
+  void _segurar(Offset pos) {
     if (!partida.iniciada || partida.acabou || _gesto != null || _zoom) return;
     final i = _ondeToca(pos);
     if (i == null || partida.estado[i].dono != kJogador) return;
-    final tela = MediaQuery.of(context).size;
-    final f = await showMenu<double>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        pos.dx,
-        pos.dy,
-        tela.width - pos.dx,
-        tela.height - pos.dy,
-      ),
-      items: const [
-        PopupMenuItem(
-          key: Key('fracao_100'),
-          value: 1.0,
-          child: Text('100% dos aviões'),
-        ),
-        PopupMenuItem(
-          key: Key('fracao_50'),
-          value: 0.5,
-          child: Text('50% dos aviões'),
-        ),
-      ],
-    );
-    if (f == null || !mounted) return;
     setState(() {
       _selecao
         ..clear()
         ..add(i);
-      _fracao = f;
+      _fracao = 1;
     });
   }
 
@@ -919,8 +904,8 @@ class JogoScreenState extends State<JogoScreen>
                     ),
                     child: _Faixa(
                       _fracao < 1
-                          ? '${(_fracao * 100).round()}% dos aviões: toque no destino'
-                          : 'Agora toque no destino (inimigo ou aliado)',
+                          ? '${(_fracao * 100).round()}% dos aviões: toque no destino (no seu país de novo desmarca)'
+                          : 'Agora toque no destino. Tocar de novo no seu país manda só 50%',
                     ),
                   ),
                 ),

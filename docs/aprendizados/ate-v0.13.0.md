@@ -1,4 +1,10 @@
-# Aprendizados antigos (até v0.5.0)
+# Aprendizados antigos (até v0.13.0)
+
+## 2026-12-14 — v0.13.0 (realista com 3 tipos, sem tratado)
+- **Causa:** o dono achou tratado de paz complexo demais e pediu só 3 tipos de território, com países de exemplo; perguntou como saber se conquista com defesa escondida.
+- **Mudou:** `tipos.dart` (Potência/Comum/Remoto, listas `kPotencias`/`kRemotos`); `Partida` sem tratados, `desconfiam` e salvo `trat`/`traid`; `Efeitos.numero(defesa:)` e `MapaPainter._defesaVista` mostram `tropas × defesa` em alvo hostil/neutro.
+- **Lição:** regra que muda a conta deve mudar o que a tela mostra; número escondido por baixo não se joga.
+- **Decisões minhas (a confirmar):** quais países em cada lista (só os 38 jogáveis existem); a IA ainda declara guerra rara a aliado fraco no realista.
 
 ## 2026-12-14 — v0.12.0 (modo Realista, tratados e traição, pontuação, recordes, Relâmpago, desafio do dia)
 - **Causa:** o dono escolheu 4 das 10 sugestões: ordens pausado, tipos de território, tratados e traição (juntos, num modo realista separado do simples) e pontuação/partidas rápidas; pediu skills bem estruturadas.

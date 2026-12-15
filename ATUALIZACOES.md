@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.19.1 — 2026-12-15
+- **Enviar metade ficou mais fácil (todos os modos):** toque no seu país e **toque nele de novo** (rápido, como um duplo clique, ou devagar): passa a mandar só **50%** dos aviões; depois toque no destino. Um 3º toque desmarca. Não precisa mais segurar o dedo e escolher num menu; segurar agora só marca o país (útil com o modo automático).
+
 ## v0.19.0 — 2026-12-15
 - **Modo Economia (novo):** no passo 3 do NOVO JOGO, ao lado de Simples e Realista. É o Realista (tipos de país, neblina, número com defesa) com **dinheiro**: cada país rende por segundo, e o dinheiro aparece no topo.
   - **Evoluções**, pagas com dinheiro (não com aviões): marque um país seu e toque no ⬆. **Fábrica** (+25% de aviões), **Infraestrutura** (aviões que saem dali voam 25% mais rápido) e **Educação** (+35% de dinheiro e +10% de aviões, chega em 1 min), 3 níveis cada.
@@ -64,8 +67,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Melhorias (modo Realista):** toque num país seu e depois no botão ⬆ amarelo do topo. Quatro melhorias, uma de cada por país: **Fortaleza** (defende ×1,5), **Porto** (produz ×1,5), **Aeroporto** (aviões voam ×1,5 mais rápido) e **Depósito** (limite de 99 para 150 aviões). Fortaleza, Porto e Aeroporto custam 30, 60 e 100 aviões, na ordem em que você comprar no mesmo país; o Depósito custa 150. Se o país não tem aviões para o custo, o resto sai dos seus outros países. Perder o país perde as melhorias. As IAs também compram.
 - **Fim do jogo:** acaba com vitória quando só você e seus aliados restam vivos, mesmo com países neutros livres.
 - **Sinal de aliado** no mapa (bolinha azul com visto) nos países de aliados. Os selos P e R dos tipos saíram; a legenda dos tipos, no painel Jogadores, lista os países de cada tipo.
-
-## v0.13.0 — 2026-12-14
-- **Modo Realista simplificado:** só **3 tipos de território**, por lista fixa de países: **Potência** (P: produz ×1,3; EUA, China, Alemanha, França, Índia, Canadá, Austrália), **Comum** (o resto, igual ao Simples) e **Remoto** (R: produz ×0,6 e é mais difícil de conquistar; Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão).
-- **O número no mapa é o que basta superar:** num país neutro ou inimigo, o número já inclui a defesa. No seu e nos de aliados aparece a tropa real. Mandar aviões a um aliado reforça como no Simples.
-- **Sem tratado de paz e sem punição de traição:** só aliado, neutro e inimigo. Sair de uma aliança ou declarar guerra a um aliado não trava novas alianças.

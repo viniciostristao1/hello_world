@@ -557,31 +557,61 @@ void main() {
   );
 
   testWidgets(
-    'segurar o dedo num país seu escolhe 100% ou 50%; o toque no destino manda a metade',
+    'dois toques no mesmo país seu (duplo clique) escolhem 50%; o toque no destino manda a metade',
     (tester) async {
       final s = await comPartida(tester);
+      s.partida
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false;
       s.partida.estado[bra].tropas = 40;
       final alvo = s.partida.mundo.jogaveis.firstWhere(
         (i) => s.partida.estado[i].dono == kNeutro,
       );
-      // um toque parado de 0,6 s ainda não abre a escolha (poderia ser o começo de um arrasto)
-      final dedo = await tester.startGesture(s.telaDe(bra));
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byKey(const Key('fracao_50')), findsNothing);
-      await tester.pump(const Duration(milliseconds: 500));
-      await dedo.up();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byKey(const Key('fracao_50')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('fracao_50')));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
+      // duplo clique: os dois toques em seguida, sem esperar
+      await tester.tapAt(s.telaDe(bra));
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
       expect(s.selecao, {bra});
-      expect(find.textContaining('toque no destino'), findsWidgets);
+      expect(find.textContaining('50% dos aviões'), findsOneWidget);
       await tester.tapAt(s.telaDe(alvo));
       await tester.pump(const Duration(milliseconds: 50));
       expect(s.partida.esquadroes.single.quantidade, 20);
       expect(s.selecao, isEmpty);
+      // devagar também vale; e depois de mandar, o próximo toque marca de novo com 100%
+      s.partida.estado[bra].tropas = 30;
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.textContaining('manda só 50%'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(s.telaDe(alvo));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.partida.esquadroes.last.quantidade, 15);
+    },
+  );
+
+  testWidgets(
+    'segurar o dedo num país seu só o marca (100%), sem menu; com o automático é como se marca',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false;
+      await tester.tap(find.byKey(const Key('automatico')));
+      await tester.pump(const Duration(milliseconds: 100));
+      s.partida.estado[bra].tropas = 40;
+      final dedo = await tester.startGesture(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(s.selecao, isEmpty, reason: '0,6 s ainda pode ser começo de arrasto');
+      await tester.pump(const Duration(milliseconds: 500));
+      await dedo.up();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.selecao, {bra});
+      expect(s.partida.esquadroes, isEmpty, reason: 'segurar não divide');
+      expect(find.byType(PopupMenuItem<double>), findsNothing);
+      expect(find.textContaining('manda só 50%'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
     },
   );
 
@@ -786,13 +816,16 @@ void main() {
   );
 
   testWidgets(
-    'tocar no meu país de novo desmarca; tocar no oceano limpa a seleção; sem seleção o toque no inimigo não faz nada',
+    'o 3º toque no meu país desmarca; tocar no oceano limpa a seleção; sem seleção o toque no inimigo não faz nada',
     (tester) async {
       final s = await comPartida(tester);
       await tester.tapAt(s.telaDe(arg)); // sem seleção
       await tester.pump(const Duration(milliseconds: 50));
       expect(s.partida.esquadroes, isEmpty);
       await tester.tapAt(s.telaDe(bra));
+      await tester.tapAt(s.telaDe(bra)); // 2º toque: 50%
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.selecao, {bra});
       await tester.tapAt(s.telaDe(bra));
       await tester.pump(const Duration(milliseconds: 50));
       expect(s.selecao, isEmpty);
