@@ -1,10 +1,10 @@
 # Plano — Modo Economia (rascunho para aprovação)
 
-Estado: **só plano, nada implementado.** Nasceu de um debate com o dono em 14–15/12/2026.
+Estado: **plano aprovado pelo dono em 15/12/2026; nada implementado.** Nasceu de um debate com o dono em 14–15/12/2026. Decisões 1 a 4 e 6 da §10 seguem as sugestões; a 5 foi decidida pelo dono (o modo nasce do **Realista**).
 Números são **pontos de partida**: serão acertados por simulação (duelos headless, como em `niveis-ia`).
 
 ## 1. Ideia em uma frase
-Um terceiro modo, **Economia**, ao lado de Simples e Realista (que **não mudam**). A economia é o motor da guerra:
+Um terceiro modo, **Economia**, que **nasce do Realista** (herda os 3 tipos de território, as melhorias e a defesa do número no mapa). Simples e Realista **não mudam**. A economia é o motor da guerra:
 a ação continua sendo o principal e **se vence conquistando o mundo** (como hoje). Quem cuida mal da economia perde força.
 
 Regra de ouro para não virar planilha: **poucos números, cada decisão é um toque, o efeito aparece logo no mapa.**
@@ -63,7 +63,7 @@ Como funciona:
 - Toque num país: painel curto com 3 investimentos (mesmo estilo das melhorias do Realista).
 - Botão **Empréstimo** (3 prazos, mostra a taxa) e **Dívidas** (lista com vencimento e contagem regressiva).
 - Aviso curto quando a dívida vence, quando alguém faz oferta e quando há calote (sem poluir, regra dos avisos da v0.18.2: máx. 2).
-- Menu NOVO JOGO: o modo Economia aparece no passo "modo de jogo" (Simples / Realista / Economia).
+- Menu NOVO JOGO: o modo Economia aparece no passo "modo de jogo" (Simples / Realista / Economia). No código, `Modo.economia` herda o comportamento de `Modo.realista` (`realista` passa a valer também para ele).
 
 ## 8. IAs
 - A IA investe quando sobra dinheiro (prioridade por nível: fácil lento, difícil decide rápido).
@@ -82,12 +82,13 @@ Como funciona:
 2. **Alcance:** distância em quê? Sugestão: nº de países de "salto" a partir do território de origem, ou distância no mapa. Ver `ancora` dos territórios.
 3. **Valor justo das trocas:** tabela fixa (ex.: 1 nível de fábrica ≈ X aviões ≈ Y dinheiro), ajustada por simulação.
 4. **Limite de dívida** em relação à renda e fórmula da taxa (ex.: taxa = base + k × dívida/renda), ajustados por simulação.
-5. **Realismo × Economia:** o modo Economia traz os tipos de território do Realista ou parte do Simples? Sugestão: parte do Simples (menos coisa de uma vez).
+5. **Base do modo (decidido pelo dono):** o modo Economia **nasce do Realista**: tipos de território (Potência, Comum, Remoto), Fortaleza, Porto, Aeroporto, Depósito e neblina continuam. A economia entra por cima. Cuidado a resolver na fase 1: o que muda das melhorias do Realista (que hoje se compram com aviões) — sugestão: as melhorias antigas continuam com aviões e os 3 investimentos novos usam dinheiro; fábrica ≈ produção, infraestrutura ≈ alcance e limite (convive com Depósito/Aeroporto, a revisar para não duplicar efeito).
 6. **Campanha e Desafio do dia:** ficam só no Simples/Realista por enquanto.
 
 ## 11. Testes e qualidade (o que não pode faltar)
 - Regras puras em `lib/game/` (sem tela), testes headless: renda, investimento, alcance, juros, vencimento, rolagem, calote, troca justa, salvo (`toJson/deJson`).
 - Simulação IA×IA para acertar números (duelos, medição de duração da partida).
 - Prévia em PNG das telas novas antes de publicar.
+- O modo Economia herda todos os testes do Realista: eles devem continuar passando com `Modo.economia`.
 - Nova skill do projeto (`economia`) quando a fase 1 for aprovada, e entrada no `AGENTS.md` §0.
 - Nada vai para o jogo antes da aprovação do dono, fase por fase.
