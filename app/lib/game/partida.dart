@@ -385,8 +385,7 @@ class Partida {
   }
 
   /// Tipo do território [i]: no modo clássico todos são planície (nada muda).
-  TipoTerritorio tipo(int i) =>
-      _herdaTipos ? _tipos[i] : TipoTerritorio.comum;
+  TipoTerritorio tipo(int i) => _herdaTipos ? _tipos[i] : TipoTerritorio.comum;
 
   /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza. É o que multiplica a tropa de
   /// quem é atacado (e o que o mapa mostra como número do alvo).
@@ -403,10 +402,7 @@ class Partida {
 
   /// Limite de aviões do território [i] (99, ou 150 com Depósito).
   double tetoDe(int i) =>
-      (estado[i].tem(Melhoria.deposito) ? kTetoComDeposito : kTetoProducao) +
-      (economia
-          ? eco!.p.tetoPorFabrica * eco!.nivel(Evolucao.fabrica, i)
-          : 0);
+      estado[i].tem(Melhoria.deposito) ? kTetoComDeposito : kTetoProducao;
 
   /// Quantas das três primeiras melhorias o território [i] já tem.
   int _compradas(int i) => [
@@ -620,7 +616,6 @@ class Partida {
       if (o == destino) continue;
       final e = estado[o];
       if (e.dono != dono || e.inteiras < 1) continue;
-      if (economia && !alcanca(o, destino)) continue;
       final q = fracao >= 1
           ? e.inteiras
           : math.max(1, (e.inteiras * fracao).floor());
@@ -649,10 +644,7 @@ class Partida {
     final meus =
         [
           for (final i in _palco)
-            if (i != origem &&
-                estado[i].dono == dono &&
-                (!economia || alcanca(origem, i)))
-              i,
+            if (i != origem && estado[i].dono == dono) i,
         ]..sort((a, b) {
           final c = forca(a).compareTo(forca(b));
           return c != 0 ? c : a.compareTo(b);
@@ -738,18 +730,7 @@ class Partida {
         _chegada(s);
       }
     }
-    if (economia) {
-      _economiaAvancar(dt);
-      if (iaAtiva && tempo < kGracaIA && eco!.p.iaInvesteNaGraca) {
-        for (var f = 1; f < faccoes; f++) {
-          _relogioIA[f] -= dt;
-          if (_relogioIA[f] <= 0) {
-            _relogioIA[f] += nivel(f).intervaloIA * (0.7 + 0.6 * _rng.nextDouble());
-            _investirIA(f);
-          }
-        }
-      }
-    }
+    if (economia) _economiaAvancar(dt);
     for (var f = 1; iaAtiva && tempo >= kGracaIA && f < faccoes; f++) {
       _relogioIA[f] -= dt;
       if (_relogioIA[f] <= 0) {
@@ -1084,7 +1065,7 @@ class Partida {
 
   /// Territórios do aliado [a] que mandariam aviões: os mais cheios e sem ataque a caminho, até somar
   /// a fração `reforcoAliado` do nível sobre todos os aviões parados dele. Vazio se sobra pouco (<8).
-  List<int> _fontesDeReforco(int a, int destino) {
+  List<int> _fontesDeReforco(int a) {
     var total = 0;
     for (final i in mundo.jogaveis) {
       if (estado[i].dono == a) total += estado[i].inteiras;
@@ -1095,8 +1076,7 @@ class Partida {
       for (final i in mundo.jogaveis)
         if (estado[i].dono == a &&
             estado[i].inteiras >= 6 &&
-            _hostilIndo(a, i) == 0 &&
-            (!economia || alcanca(i, destino)))
+            _hostilIndo(a, i) == 0)
           i,
     ]..sort((x, y) => estado[y].tropas.compareTo(estado[x].tropas));
     final usar = <int>[];
@@ -1152,7 +1132,7 @@ class Partida {
         espera = math.max(espera, w);
         continue;
       }
-      final fontes = _fontesDeReforco(a, destino);
+      final fontes = _fontesDeReforco(a);
       if (fontes.isEmpty) continue;
       final qtd = fontes.fold<int>(0, (s, i) => s + estado[i].inteiras);
       enviar(fontes, destino, a);
@@ -1184,7 +1164,7 @@ class Partida {
       _producaoDe(estado[i].dono) *
       tipo(i).producao *
       (estado[i].tem(Melhoria.porto) ? 1.5 : 1.0) *
-      (economia ? _fatorFabrica(i) : 1.0);
+      (economia ? _fatorProducao(i) : 1.0);
 
   double _producaoDe(int dono) {
     if (dono == kNeutro) return 0;
@@ -1244,25 +1224,11 @@ class Partida {
     if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     final base = mundo.territorios[meus.first].ancora;
-    // Economia: só vale alvo que uma origem possível alcança (o fácil só ataca da maior base)
-    final origens = !economia
-        ? null
-        : n.multiOrigem
-        ? [
-            for (final i in meus)
-              if (estado[i].inteiras >= 3) i,
-          ]
-        : [meus.first];
-    var bloqueado = false;
     int? alvo;
     var melhor = double.infinity;
     for (final j in _palco) {
       final dono = estado[j].dono;
       if (aliados(f, dono)) continue;
-      if (origens != null && !origens.any((o) => alcanca(o, j))) {
-        bloqueado = true;
-        continue;
-      }
       final dist = (mundo.territorios[j].ancora - base).distance;
       var pts =
           estado[j].tropas * defesaDe(j) +
@@ -1282,10 +1248,6 @@ class Partida {
         alvo = j;
       }
     }
-    if (alvo == null && bloqueado) {
-      eco!.semAlvo[f]++;
-      eco!.semAlvoEm[f] = tempo;
-    }
     return alvo;
   }
 
@@ -1301,7 +1263,6 @@ class Partida {
     if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     if (estado[meus.first].inteiras < 6) return null;
-    if (economia) return _planoEco(f, meus);
     final alvo = alvoDaIA(f);
     if (alvo == null) return null;
 
@@ -1310,8 +1271,7 @@ class Partida {
         [
           for (final i in meus)
             if (estado[i].inteiras >= 3 &&
-                !(n.defende && _hostilIndo(f, i) > 0) &&
-                (!economia || alcanca(i, alvo)))
+                !(n.defende && _hostilIndo(f, i) > 0))
               i,
         ]..sort(
           (a, b) => (mundo.territorios[a].ancora - pAlvo).distance.compareTo(
@@ -1410,7 +1370,6 @@ class Partida {
                   estado[j].dono == f &&
                   estado[j].inteiras >= 3 &&
                   _hostilIndo(f, j) == 0 &&
-                  (!economia || alcanca(j, i)) &&
                   (mundo.territorios[j].ancora - mundo.territorios[i].ancora)
                               .distance /
                           kVelocidadeAviao <

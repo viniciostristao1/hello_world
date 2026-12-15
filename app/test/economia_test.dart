@@ -27,111 +27,99 @@ void main() {
   double dist(int a, int b) =>
       (mundo.territorios[a].ancora - mundo.territorios[b].ancora).distance;
 
-  group('alcance', () {
-    /// Quantos pedaços o mundo tem se cada país alcança [alcance].
-    int pedacos(Partida p) {
-      final resto = mundo.jogaveis.toSet();
-      var n = 0;
-      while (resto.isNotEmpty) {
-        n++;
-        final fila = [resto.first];
-        resto.remove(fila.first);
-        while (fila.isNotEmpty) {
-          final a = fila.removeLast();
-          for (final b in resto.toList()) {
-            if (p.alcanca(a, b)) {
-              resto.remove(b);
-              fila.add(b);
-            }
-          }
-        }
-      }
-      return n;
-    }
-
-    test('com o mínimo de 255 o mundo inteiro fica ligado; com 254 se parte', () {
-      expect(pedacos(nova()), 1, reason: 'Brasil–Mali está a 254,6');
-      expect(
-        pedacos(nova(parametros: const ParametrosEconomia(alcanceMinimo: 254))),
-        2,
-        reason: 'abaixo do mínimo as Américas ficam isoladas',
-      );
-    });
-
-    test('enviar só vai até o alcance; a Infraestrutura leva mais longe', () {
+  group('Infraestrutura, sem alcance', () {
+    test('não há alcance: dá para mandar ao país mais longe do mapa', () {
       final p = nova();
-      final longe = mundo.jogaveis.firstWhere((j) {
-        final d = dist(bra, j);
-        return d > 255 && d <= 255 + p.eco!.p.alcancePorInfra;
-      });
-      p.estado[bra].tropas = 50;
-      expect(p.enviar([bra], longe, kJogador), 0, reason: 'fora do alcance');
-      p.eco!.dinheiro[kJogador] = 1000;
-      expect(p.evoluir(bra, Evolucao.infra, kJogador), isTrue);
-      expect(p.enviar([bra], longe, kJogador), 1);
-    });
-
-    test('alcance de fronteira: alvo perto de um país seu pode ser atacado de qualquer país seu', () {
-      final p = nova(parametros: const ParametrosEconomia(alcanceDeFronteira: true));
-      final mli = idx(mundo, 'MLI');
-      p.estado[arg].dono = kJogador; // ARG não alcança MLI sozinha; o Brasil alcança
-      expect(dist(arg, mli), greaterThan(255));
-      p.estado[arg].tropas = 50;
-      expect(p.enviar([arg], mli, kJogador), 1);
-    });
-
-    test('Infraestrutura pode acelerar o voo em vez de alongar (simulação)', () {
-      final p = nova(
-        parametros: const ParametrosEconomia(alcanceMinimo: 1e9, velocidadePorInfra: 0.25),
-      );
-      p.eco!.dinheiro[kJogador] = 1000;
-      expect(p.evoluir(bra, Evolucao.infra, kJogador), isTrue);
-      p.estado[bra].tropas = 50;
-      p.enviar([bra], arg, kJogador);
-      expect(p.esquadroes.single.velocidade, closeTo(kVelocidadeAviao * 1.25, 1e-9));
-    });
-
-    test('fora do Economia o alcance não existe', () {
-      final p = nova(modo: Modo.realista);
       final longe = mundo.jogaveis.reduce(
         (a, b) => dist(bra, a) > dist(bra, b) ? a : b,
       );
       p.estado[bra].tropas = 50;
-      expect(p.alcanca(bra, longe), isTrue);
       expect(p.enviar([bra], longe, kJogador), 1);
+    });
+
+    test(
+      'Infraestrutura: aviões que saem do país voam 25% mais rápido por nível',
+      () {
+        final p = nova();
+        p.eco!.dinheiro[kJogador] = 1000;
+        p.estado[bra].tropas = 50;
+        p.enviar([bra], arg, kJogador);
+        expect(p.esquadroes.last.velocidade, closeTo(kVelocidadeAviao, 1e-9));
+        expect(p.evoluir(bra, Evolucao.infra, kJogador), isTrue);
+        expect(p.evoluir(bra, Evolucao.infra, kJogador), isTrue);
+        p.estado[bra].tropas = 50;
+        p.enviar([bra], arg, kJogador);
+        expect(
+          p.esquadroes.last.velocidade,
+          closeTo(kVelocidadeAviao * 1.5, 1e-9),
+        );
+        expect(p.eco!.dinheiro[kJogador], closeTo(1000 - 80 - 160, 1e-9));
+      },
+    );
+
+    test('fora do Economia não há economia nem aviões mais rápidos', () {
+      final p = nova(modo: Modo.realista);
       expect(p.eco, isNull);
+      p.estado[bra].tropas = 50;
+      p.enviar([bra], arg, kJogador);
+      expect(p.esquadroes.single.velocidade, kVelocidadeAviao);
+      expect(p.evoluir(bra, Evolucao.infra, kJogador), isFalse);
     });
   });
 
   group('renda e evoluções', () {
-    test('renda segue o tipo, o botão de produção e a educação, que chega aos poucos', () {
-      final p = nova();
-      expect(p.rendaEm(bra), closeTo(1.0, 1e-9), reason: 'Brasil é Comum');
-      p.producaoVivo = 2;
-      expect(p.rendaEm(bra), closeTo(2.0, 1e-9));
-      p.producaoVivo = 1;
-      p.eco!.dinheiro[kJogador] = 1000;
-      expect(p.evoluir(bra, Evolucao.educacao, kJogador), isTrue);
-      expect(p.rendaEm(bra), closeTo(1.0, 1e-9), reason: 'ainda não fez efeito');
-      p.avancar(30);
-      expect(p.rendaEm(bra), closeTo(1 + 0.35 / 2, 1e-6));
-      p.avancar(30);
-      expect(p.rendaEm(bra), closeTo(1.35, 1e-6));
-    });
+    test(
+      'renda segue o tipo, o botão de produção e a educação, que chega aos poucos',
+      () {
+        final p = nova();
+        expect(p.rendaEm(bra), closeTo(1.0, 1e-9), reason: 'Brasil é Comum');
+        p.producaoVivo = 2;
+        expect(p.rendaEm(bra), closeTo(2.0, 1e-9));
+        p.producaoVivo = 1;
+        p.eco!.dinheiro[kJogador] = 1000;
+        expect(p.evoluir(bra, Evolucao.educacao, kJogador), isTrue);
+        expect(
+          p.rendaEm(bra),
+          closeTo(1.0, 1e-9),
+          reason: 'ainda não fez efeito',
+        );
+        p.avancar(30);
+        expect(p.rendaEm(bra), closeTo(1 + 0.35 / 2, 1e-6));
+        p.avancar(30);
+        expect(p.rendaEm(bra), closeTo(1.35, 1e-6));
+      },
+    );
+
+    test(
+      'Educação também dá +10% de aviões quando chega (decisão do dono)',
+      () {
+        final p = nova();
+        p.eco!.dinheiro[kJogador] = 1000;
+        expect(p.evoluir(bra, Evolucao.educacao, kJogador), isTrue);
+        p.avancar(60);
+        p.estado[bra].tropas = 10;
+        p.avancar(10);
+        expect(p.estado[bra].tropas, closeTo(21, 0.01));
+      },
+    );
 
     test('Fábrica: +25% de aviões por nível; custa dinheiro, não aviões', () {
       final p = nova();
-      p.eco!.dinheiro[kJogador] = 60;
+      p.eco!.dinheiro[kJogador] = 120;
       p.estado[bra].tropas = 10;
       expect(p.evoluir(bra, Evolucao.fabrica, kJogador), isTrue);
       expect(p.eco!.dinheiro[kJogador], closeTo(0, 1e-9));
       expect(p.estado[bra].tropas, 10, reason: 'evoluir não custa aviões');
       p.avancar(10);
       expect(p.estado[bra].tropas, closeTo(22.5, 0.01));
-      expect(p.evoluir(bra, Evolucao.fabrica, kJogador), isFalse, reason: 'sem dinheiro');
+      expect(
+        p.evoluir(bra, Evolucao.fabrica, kJogador),
+        isFalse,
+        reason: 'sem dinheiro',
+      );
     });
 
-    test('conquista é revolta: o país perde as evoluções e metade do povo', () {
+    test('conquista é revolta: o país perde as evoluções e 60% do povo', () {
       final p = nova();
       p.estado[arg]
         ..dono = 1
@@ -148,7 +136,7 @@ void main() {
       for (final e in Evolucao.values) {
         expect(p.eco!.nivel(e, arg), 0, reason: e.nome);
       }
-      expect(p.eco!.povo[arg], closeTo(0.5, 0.02));
+      expect(p.eco!.povo[arg], closeTo(0.4, 0.02));
     });
   });
 
@@ -181,19 +169,22 @@ void main() {
       expect(p.eco!.dinheiro[kJogador], closeTo(80, 1e-6));
     });
 
-    test('100 vira 120, 168 e 268,80; a 3ª falta termina o jogo do jogador', () {
-      final p = semRenda();
-      p.eco!.divida[kJogador] = Divida(120, p.tempo + 120);
-      p.avancar(120.01);
-      expect(p.eco!.divida[kJogador]!.devido, closeTo(168, 1e-9));
-      expect(p.resultado, Resultado.andamento);
-      p.avancar(120);
-      expect(p.eco!.divida[kJogador]!.devido, closeTo(268.8, 1e-9));
-      expect(p.resultado, Resultado.andamento);
-      p.avancar(120);
-      expect(p.resultado, Resultado.derrota);
-      expect(p.eco!.jogadorFaliu, isTrue);
-    });
+    test(
+      '100 vira 120, 168 e 268,80; a 3ª falta termina o jogo do jogador',
+      () {
+        final p = semRenda();
+        p.eco!.divida[kJogador] = Divida(120, p.tempo + 120);
+        p.avancar(120.01);
+        expect(p.eco!.divida[kJogador]!.devido, closeTo(168, 1e-9));
+        expect(p.resultado, Resultado.andamento);
+        p.avancar(120);
+        expect(p.eco!.divida[kJogador]!.devido, closeTo(268.8, 1e-9));
+        expect(p.resultado, Resultado.andamento);
+        p.avancar(120);
+        expect(p.resultado, Resultado.derrota);
+        expect(p.eco!.jogadorFaliu, isTrue);
+      },
+    );
 
     test('renovar por vontade conta como falta, mesmo com dinheiro', () {
       final p = semRenda();
@@ -205,16 +196,23 @@ void main() {
       expect(p.eco!.dinheiro[kJogador], 500);
     });
 
-    test('IA na 3ª falta sai do jogo: os países dela ficam neutros com os aviões', () {
-      final p = semRenda();
-      final dela = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
-      p.estado[dela].tropas = 40;
-      p.eco!.divida[1] = Divida(268.8, p.tempo + 1)..faltas = 2;
-      p.avancar(1.01);
-      expect(p.estado[dela].dono, kNeutro);
-      expect(p.estado[dela].tropas, closeTo(40, 1), reason: 'neutro não produz');
-      expect(p.viva(1), isFalse);
-      expect(p.resultado, Resultado.andamento);
-    });
+    test(
+      'IA na 3ª falta sai do jogo: os países dela ficam neutros com os aviões',
+      () {
+        final p = semRenda();
+        final dela = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+        p.estado[dela].tropas = 40;
+        p.eco!.divida[1] = Divida(268.8, p.tempo + 1)..faltas = 2;
+        p.avancar(1.01);
+        expect(p.estado[dela].dono, kNeutro);
+        expect(
+          p.estado[dela].tropas,
+          closeTo(40, 1),
+          reason: 'neutro não produz',
+        );
+        expect(p.viva(1), isFalse);
+        expect(p.resultado, Resultado.andamento);
+      },
+    );
   });
 }

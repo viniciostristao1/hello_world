@@ -1,6 +1,6 @@
 ---
 name: mercado-mundial
-description: Conduz o Mercado mundial do modo Economia do Hello World (fase 3 do plano): tabela de propostas entre facções, troca direta com aliado, compra e venda por dinheiro com neutro, nada com quem está em guerra, valor justo e limites da IA. Usar ao implementar, mudar ou simular o mercado ou uma regra de troca. Não usar para renda, evoluções, alcance e dívida (modo-economia) nem para aliança e guerra em si (diplomacia-aliancas).
+description: Conduz o Mercado mundial do modo Economia do Hello World (fase 3 do plano): tabela de propostas entre facções, troca direta com aliado, compra e venda por dinheiro com neutro, nada com quem está em guerra, valor justo e limites da IA. Usar ao implementar, mudar ou simular o mercado ou uma regra de troca. Não usar para renda, evoluções e dívida (modo-economia) nem para aliança e guerra em si (diplomacia-aliancas).
 ---
 
 # Mercado mundial — Hello World (modo Economia, fase 3)
@@ -21,7 +21,7 @@ Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §
 
 - **Educação nunca se negocia.**
 - **Avião por dinheiro só entre aliados e com limite:** a IA só vende aviões que sobram (países sem ataque a caminho, guardando reserva, como `_fontesDeReforco`) e espera 30 s entre trocas com o mesmo aliado (`kEsperaReforco`).
-- **Aviões de troca voam de verdade** (`_decolar`), de um país do doador que alcance um do receptor (`alcanca`). Se a aliança acaba no voo, **atacam** ao chegar, como qualquer avião (`_chegada`): é a regra de hoje e a decisão do dono. O que já passou (dinheiro, níveis, aviões que pousaram) fica.
+- **Aviões de troca voam de verdade** (`_decolar`), do país do doador mais perto do receptor (não há alcance). Se a aliança acaba no voo, **atacam** ao chegar, como qualquer avião (`_chegada`): é a regra de hoje e a decisão do dono. O que já passou (dinheiro, níveis, aviões que pousaram) fica.
 - Dinheiro e níveis passam na hora: o doador perde um nível num país dele e o receptor ganha num país seu; o jogo escolhe os dois países (não abre o mapa no meio do mercado).
 - Neutro não é amigo: a IA neutra também ataca (a guerra só a faz preferir o alvo).
 

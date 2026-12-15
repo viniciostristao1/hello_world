@@ -1,12 +1,12 @@
 # Plano — Modo Economia
 
-**Estado:** rascunho aprovado pelo dono em 15/12/2026; revisão de coerência e decisões do dono no mesmo dia (§12);
-**nada implementado**. Os números são **pontos de partida**, salvo os que o dono fixou (dívida, alcance mínimo): serão
-acertados por simulação (duelos headless, como em `niveis-ia`) antes de qualquer versão.
+**Estado (15/12/2026):** rascunho aprovado pelo dono, revisado e decidido (§12). As regras das fases 1 e 2 rodam no
+motor, **sem tela e fora do jogo**, no ramo `economia-sim` (skill `modo-economia`); os números foram acertados por
+simulação (§14). Nada vai para o jogo antes da aprovação do dono, fase por fase.
 
 Como ler: §1 a §8 são as regras; §9 as fases; §10 o impacto no código; §11 os testes; §12 as decisões do dono e os
-padrões propostos pelo Claude; **§13 o que ainda está em aberto**; **§14 as simulações de 15/12/2026 e as
-recomendações** (o alcance e a Educação estão em revisão por causa delas).
+padrões propostos pelo Claude; **§13 o que ainda está em aberto**; **§14 as simulações de 15/12/2026** (por que o
+alcance saiu e de onde vêm os números).
 
 ## 1. Ideia
 Um terceiro modo, **Economia**, ao lado de Simples e Realista. Ele **nasce do Realista**: herda os 3 tipos de
@@ -32,9 +32,10 @@ no mapa.**
 
 ### 2.1 Renda
 `renda por segundo = soma, nos territórios da facção, de povo × rendimento por pessoa + bônus de fábricas`
-- A **educação** aumenta o rendimento por pessoa daquele território. Efeito lento.
+- A **educação** aumenta o rendimento por pessoa daquele território (+35% por nível) e dá +10% de aviões. Efeito lento
+  (chega em 60 s).
 - As **fábricas** acrescentam um bônus de dinheiro e, principalmente, produção de aviões.
-- O **tipo do território** (Potência, Comum, Remoto) dá o povo e o rendimento base (valores a definir).
+- O **tipo do território** dá o rendimento base por segundo: Potência 1,5, Comum 1,0, Remoto 0,5 (povo cheio).
 - A renda segue **o mesmo multiplicador da produção de aviões**: o nível da IA (fácil 60%, normal 80%, difícil 100%) e
   o botão de produção do jogo (vale para todos). Assim, mexer no botão não muda o peso da economia.
 - Primeira versão: o povo pode ser só um multiplicador interno por território, sem número visível (decidir na fase 1).
@@ -43,32 +44,23 @@ no mapa.**
 **Regra do dono: no modo Economia, evoluir não custa aviões.** Tudo que evolui um território só se obtém de duas formas:
 **pagando com dinheiro** ou **pelo mercado** (§4). Aviões ficam para atacar, defender e trocar com aliados.
 
-| Evolução | Efeito | Negociável |
-|---|---|---|
-| **Fábrica** (níveis) | mais produção de aviões e um pouco mais de dinheiro | sim |
-| **Infraestrutura** (níveis) | mais **alcance** dos aviões, acima do mínimo (§3.1) | sim |
-| **Educação** (níveis) | mais rendimento do povo | **nunca** |
+| Evolução | Efeito por nível (3 níveis) | Custo dos níveis | Negociável |
+|---|---|---|---|
+| **Fábrica** | +25% de aviões e +0,2 de dinheiro por segundo | 120, 240, 480 | sim |
+| **Infraestrutura** | aviões que **saem** do país voam +25% mais rápido (§3.1) | 80, 160, 320 | sim |
+| **Educação** | renda do país +35% e +10% de aviões, chegando em 60 s | 100, 200, 400 | **nunca** |
 
-- Cada nível custa mais dinheiro que o anterior.
-- **Conquistado, o território perde todas as evoluções** (decisão do dono: é a revolta do povo). O alcance dele volta
-  ao mínimo.
+- Custos: o dobro do rascunho. Pelo preço do rascunho a IA comprava quase tudo e escolher não pesava (§14).
+- **Conquistado, o território perde todas as evoluções e 60% do povo** (decisão do dono: é a revolta do povo; os 60%
+  vêm da simulação). O povo volta aos poucos (cheio de novo em ~1,5 min).
 - A produção para no limite do país (99 aviões; sem Depósito no Economia, o limite não sobe): num país cheio, a Fábrica
   só rende o dinheiro.
 
-### 3.1 Alcance dos aviões (só no Economia) — em revisão: as simulações (§14) recomendam tirar
-- O avião só voa até uma distância máxima, em unidades de mapa, entre o centro (`ancora`) do país de origem e o do
-  destino. O mapa não tem lista de vizinhos: medir em "saltos" exigiria dado novo no `gerar_mapa.py`, e não há
-  fronteira por terra entre a América e a África.
-- **Alcance mínimo de 255** (decisão do dono, 15/12/2026). É a menor distância que deixa o mundo inteiro ligado: as
-  Américas só se ligam ao resto por Brasil–Mali (254,6), a Oceania por Indonésia–Mianmar (244,5) e a Groenlândia pela
-  Suécia (217,9). Abaixo disso o mundo se parte, e uma IA que ninguém alcança impede a vitória (que exige não sobrar
-  inimigo vivo); com 100, seis países não alcançariam ninguém. Com 255, cada país alcança em média ~10 dos outros 36
-  (hoje alcança todos), o que já obriga a avançar por etapas.
-- A Infraestrutura soma alcance acima do mínimo. Nada baixa o alcance de um país abaixo de 255.
-- Vale para tudo que voa: o jogador (arrasto, toque, segurar), as IAs (ataque e a defesa do difícil), o modo
-  automático, o reforço de aliados e os aviões do mercado.
-- O alcance **aparece no mapa**: com um país marcado ou durante o arrasto, o que está fora do alcance fica apagado (ou a
-  seta fica vermelha). Sem isso, o arrasto parece não fazer nada.
+### 3.1 Sem alcance; a Infraestrutura acelera os aviões
+- **Não há alcance** (decisão do dono, 15/12/2026, depois das simulações; substitui o alcance mínimo de 255). Com
+  alcance, a partida travava e investir deixava de pesar (§14.1).
+- Cada nível de Infraestrutura deixa os aviões que **saem** daquele país +25% mais rápidos (3 níveis: até +75%). Vale
+  para ataque, reforço e defesa; quem decola de outro país voa na velocidade dele.
 
 ## 4. Mercado mundial
 Uma **tabela de propostas** ("dou X, quero Y"), aberta a todas as facções vivas **que não estão em guerra** com quem
@@ -86,8 +78,7 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
 - **Avião por dinheiro, só entre aliados e com limite** (decisão do dono): a IA só vende aviões que sobram (de países
   sem ataque a caminho, guardando uma reserva, como no reforço) e espera 30 s entre duas trocas com o mesmo aliado
   (como `kEsperaReforco`). Sem o limite, o aliado vira loja de aviões, o que o §2 proíbe.
-- Aviões trocados **viajam de verdade**: saem de um território do doador que alcance (§3.1) um território do
-  receptor, como o reforço a aliado. Se nenhum alcança, a troca de aviões não é oferecida.
+- Aviões trocados **viajam de verdade**: saem do território do doador mais perto do receptor, como o reforço a aliado.
 - **Aviões de troca ainda no ar quando a aliança acaba atacam o destino, como qualquer avião hoje** (decisão do dono).
   O que já passou (dinheiro, níveis, aviões que pousaram) fica. É o risco de trocar: a IA sai da aliança (4% por rodada)
   e trai aliado mais fraco (regra herdada do Realista).
@@ -124,7 +115,7 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 - Vitória: **conquistar o mundo** (não resta inimigo vivo), igual ao jogo livre. Derrota: ficar sem território ou a
   3ª falta da dívida.
 - A economia só decide **quem chega lá**. As regras da v0.18.3 continuam valendo no Economia: capital defende ×2 e as
-  IAs só jogam após 30 s (a trava bloqueia a jogada inteira, compras incluídas: §13).
+  IAs só jogam após 30 s (a trava bloqueia a jogada inteira, compras incluídas; com dinheiro inicial 0 não pesa: §14).
 - **Só partida sem limite de tempo** (decisão do dono): no Economia, o passo 4 do NOVO JOGO não oferece 10 min nem
   Relâmpago. Campanha, Desafio do dia e Recordes também ficam fora por enquanto (§12).
 
@@ -133,7 +124,6 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   do último vencimento (o da 3ª falta), a dívida pisca e um aviso diz que não pagar termina o jogo.
 - **Evoluções:** com um país seu marcado, o botão ⬆ do topo abre o painel de Fábrica, Infraestrutura e Educação, com
   preços em dinheiro. O toque no país continua marcando e mandando aviões (no modo automático, distribuindo).
-- **Alcance** visível no mapa (§3.1).
 - Botão **Empréstimo** (mostra quanto dá para pegar e quanto se vai dever; apagado com dívida aberta) e botão
   **Mercado** (a tabela de propostas; mostra quantas propostas novas há).
 - Abrir o painel de evoluções ou o Mercado pausa o jogo, como o painel de melhorias do Realista hoje.
@@ -142,16 +132,20 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   passo 4, só "Sem limite".
 
 ## 8. IAs
-- Investem em dinheiro quando sobra (a ordem de prioridade depende do nível: fácil lento, difícil decide rápido).
+- Investem na jogada, com a chance de melhorar do nível (fácil 25%, normal 50%, difícil 90%), na proporção de 1
+  Fábrica, 1 Educação e 2 Infraestruturas (a Infraestrutura é a que mais pesa sozinha e encurta a partida: §14).
+  Fábrica no país que mais produz e não está cheio; Educação no que mais rende e não está sob ataque; Infraestrutura
+  na maior base.
 - No mercado: aceitam propostas justas, publicam as suas e só vendem aviões que sobram, e só a aliados (§4).
-- Tomam empréstimo só quando há uso (investimento ou guerra); o difícil nunca chega à 3ª falta; o fácil pode chegar.
-- Respeitam o alcance: escolhem alvo e origens entre os que alcançam (ataque, defesa do difícil e reforço).
+- Tomam empréstimo só para investir, com prudência: com 3 países ou mais e sem ataque a caminho; guardam o devido
+  antes do vencimento (fácil nos últimos 75 s, normal 90 s, difícil desde que pega).
 - A renda delas segue o nível (§2.1).
 
 ## 9. Fases de entrega (cada uma testável sozinha, só com aprovação do dono)
-1. **Base:** `Modo.economia` no menu (só sem limite); dinheiro; renda; Fábrica, Infraestrutura (alcance com mínimo de
-   255, visível no mapa) e Educação; IA investindo; salvo. **Sem dívida nem mercado.**
-2. **Dívida e juros:** empréstimo (1 min de renda, um por vez), 2 min a 20%, renovações a 40% e 60%, fim de jogo na 3ª falta.
+1. **Base:** `Modo.economia` no menu (só sem limite); dinheiro; renda; Fábrica, Infraestrutura (aviões mais rápidos) e
+   Educação; IA investindo; salvo. **Sem dívida nem mercado.** Motor pronto no ramo `economia-sim`; falta a tela.
+2. **Dívida e juros:** empréstimo (1 min de renda, um por vez), 2 min a 20%, renovações a 40% e 60%, fim de jogo na
+   3ª falta. Motor pronto no ramo; falta a tela.
 3. **Mercado mundial:** tabela de propostas do jogador e das IAs, com as regras de aliado, neutro e guerra.
 4. **Empréstimo entre países:** a decidir depois (sem calote, a "negociação do calote" do rascunho deixou de existir).
 5. **Extras (só se o dono quiser):** imposto de importação, eventos (crise/boom), povo visível, pontuação própria nos Recordes.
@@ -164,13 +158,11 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   painter, painel, campanha, pontuação), a conferir uma a uma.
 - **Melhorias do Realista:** o Economia não as usa. Os bits de `melhorias` ficam em zero (`defesaDe`, `tetoDe` e o voo
   continuam certos sem mudar); o botão ⬆ abre outro painel no Economia.
-- **Alcance:** filtrar **antes** de escolher origem e alvo, não só dentro do `enviar`:
-  - `alvoDaIA` e `planoDaIA`: só alvos e origens que alcançam;
-  - `_defender` (difícil): hoje marca que agiu sem conferir se saiu avião; com o filtro só no `enviar`, o difícil perderia a jogada;
-  - `pedirReforcos`: conta os aviões e trava o aliado por 30 s sem conferir; diria "enviou N" sem ter enviado;
-  - `distribuir` (modo automático): usa `_decolar` direto, não passa pelo `enviar`.
-  - Nome no código diferente de "alcance": já existe `kAlcanceVisao` (neblina, 330).
-- `EstadoTerritorio`: níveis de Fábrica, Infraestrutura e Educação (e o povo) em campos novos, zerados na conquista.
+- **Infraestrutura:** multiplica a velocidade do esquadrão em `_decolar` (o mesmo lugar do Aeroporto do Realista).
+- **Código do ramo:** `economia.dart` (parte de `partida.dart`, `extension RegrasEconomia`); no `partida.dart` só os
+  ganchos (renda no `avancar`, revolta na `_chegada`, derrota pela dívida no `_recontar`, Fábrica e Educação no
+  `_producaoEm`, investimento na `_jogadaIA`, velocidade no `_decolar`).
+- Níveis, povo, conta e dívida ficam em `EstadoEconomia` (não no `EstadoTerritorio`), zerados na conquista.
 - **Fim de jogo:** a derrota pela 3ª falta entra em `_recontar` (ou ao lado), com motivo próprio para a tela final.
 - **Jogo salvo:** o `deJson` lê o modo como "realista, senão Simples"; sem mudar isso, um jogo do Economia volta como
   Simples, sem erro. Campos novos (conta, dívida, faltas, níveis, povo, propostas do mercado) com padrão seguro.
@@ -179,18 +171,16 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 - **Recordes:** o `_registrarRecorde` da `JogoScreen` roda em toda partida fora de missão; pular o Economia. O ×1,25 da
   pontuação é só do Realista.
 - **Menu:** a neblina só liga quando `_modo == Modo.realista` (`menu_screen.dart`); no Economia, o passo 4 só com "Sem limite".
-- **Skills:** `economia` (renda, evoluções, alcance, dívida; criada com a fase 1) e `mercado` (propostas, valor justo,
-  regras de aliado, neutro e guerra; criada com a fase 3), cada uma na tabela do `AGENTS.md` §0; `modo-realista` ganha
-  aviso de que o Economia herda dele.
+- **Skills (criadas em 15/12/2026, no ramo):** `modo-economia` (renda, evoluções, dívida, simulação) e
+  `mercado-mundial` (propostas, valor justo, aliado, neutro e guerra), na tabela do `AGENTS.md` §0.
 
 ## 11. Testes e qualidade
-- Regras puras em `lib/game/` (sem tela), testes headless: renda, evolução, perda na conquista, alcance, salvo.
+- Regras puras em `lib/game/` (sem tela), testes headless em `economia_test.dart`: renda, evolução, Infraestrutura,
+  perda na conquista, dívida (falta o salvo).
 - **Dívida:** 100 → 120 → 168 → 268,80 → fim de jogo; teto de 1 min de renda; um empréstimo por vez; pagar antes;
   renovar por vontade conta como falta; IA na 3ª falta sai e deixa os países neutros.
 - **Mercado:** neutro não negocia aviões; em guerra não negocia; educação nunca; limite de 30 s e reserva da IA; aviões
   de troca no ar atacam se a aliança acaba.
-- **Alcance mínimo:** teste que confirma que, com 255, todos os países jogáveis ficam ligados. Brasil–Mali está a
-  254,6: se o mapa for regerado e uma ligação passar de 255, o teste falha.
 - Simulação IA×IA para acertar números (duelos e medição da duração da partida, como na v0.18.2).
 - **O Realista roda sem mudar:** a suíte atual inteira verde e o mesmo resultado nos duelos com a mesma semente.
 - O Economia reaproveita os testes do Realista no que herda (tipos, defesa, neblina, capital). Os de melhorias, da
@@ -212,8 +202,12 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
    com neutro, só por dinheiro e **sem aviões**.
 8. **Avião por dinheiro entre aliados: pode, com limite** (a IA só vende o que sobra; 30 s entre trocas) (15/12/2026).
 9. **Aviões de troca no ar quando a aliança acaba atacam**, como qualquer avião hoje (15/12/2026).
-10. **Alcance mínimo de 255** unidades de mapa, que mantém o mundo ligado (15/12/2026).
+10. **Sem alcance; a Infraestrutura acelera os aviões** (+25% por nível) (15/12/2026, depois das simulações; substitui
+    o alcance mínimo de 255).
 11. **Só partida sem limite de tempo**; Campanha, Desafio do dia e Recordes fora do Economia por enquanto.
+12. **Educação também dá +10% de aviões** por nível, além da renda (15/12/2026, depois das simulações).
+13. **Velocidade do jogo escolhida no NOVO JOGO**, para todos os modos, lembrando a última; o botão do topo continua
+    (15/12/2026; vai para o jogo antes do Economia).
 
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
@@ -225,22 +219,22 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 - propostas das IAs ficam na tabela do Mercado (o botão mostra quantas há), sem cartão; abrir o Mercado pausa o jogo;
 - renda com o mesmo multiplicador da produção (nível da IA e botão de produção);
 - países da troca de nível escolhidos sozinhos pelo jogo;
-- evoluções pelo botão ⬆ com o país marcado (o toque continua mandando aviões).
+- evoluções pelo botão ⬆ com o país marcado (o toque continua mandando aviões);
+- números acertados por simulação (§14): custos das evoluções em dobro do rascunho; na conquista o povo cai para 40%;
+  dinheiro inicial 0; IA investe 1 Fábrica : 1 Educação : 2 Infraestruturas; renda por tipo 1,5 / 1,0 / 0,5.
 
-## 13. Em aberto (para a auditoria e a simulação)
+## 13. Em aberto
 1. **Valor justo no mercado:** tabela de equivalência (avião ≈ dinheiro ≈ nível), quem põe o preço nas propostas, a
-   reserva de aviões que a IA guarda ao vender e o risco de o jogador explorar a IA pela margem de aceite.
-2. **Custos das evoluções** e quanto alcance cada nível de Infraestrutura soma.
-3. **Dinheiro inicial** e o menu "aviões bônus" (hoje 0/25/50/100): no Economia viram dinheiro inicial, aviões ou ambos?
-4. **Povo:** aparece em número ou fica só um multiplicador? Cresce até quê? Cai quando o território é atacado? Na
-   conquista (a revolta), o povo fica, cai ou zera?
-5. **Educação:** efeito lento e perdida na conquista; risco de nunca valer a pena. A simulação mede.
-6. **IA nos primeiros 30 s:** a trava `kGracaIA` bloqueia a jogada inteira, compras incluídas. Se o investimento da IA
-   ficar dentro da jogada, só o jogador investe no começo.
-7. **Balanceamento geral:** a economia pode deixar a partida lenta demais ou favorecer quem fica parado; a simulação
-   mede a duração, a vitória por nível e quantas partidas acabam pela dívida.
-8. **Interface:** Empréstimo, Mercado e o painel de evoluções numa tela que já tem muitos botões; avaliar o que vira menu.
-9. **Empréstimo entre países** (fase 4): continua, muda ou sai?
+   reserva de aviões que a IA guarda ao vender e o risco de o jogador explorar a IA pela margem de aceite (fase 3).
+2. **Aviões bônus do menu** (hoje 0/25/50/100): no Economia viram dinheiro inicial, aviões ou ambos? (Dinheiro
+   inicial de 120 não mudou nada na simulação.)
+3. **Povo:** aparece em número ou fica só um multiplicador interno (como no motor)?
+4. **Interface:** Empréstimo, Mercado e o painel de evoluções numa tela que já tem muitos botões; avaliar o que vira menu.
+5. **Empréstimo entre países** (fase 4): continua, muda ou sai?
+6. **Contra humano:** a simulação é só de IAs. Jogar a fase 1 dirá se a economia pesa para quem escolhe de propósito.
+
+Resolvidos pela simulação (§14): custos, Educação, povo na conquista, IA nos 30 s iniciais (com dinheiro inicial 0,
+ninguém junta o preço da evolução mais barata antes) e balanceamento geral.
 
 ## 14. Simulações (15/12/2026)
 **Como:** as regras das fases 1 e 2 rodam no motor, sem tela, no ramo `economia-sim` (skill `modo-economia`).
@@ -265,45 +259,55 @@ os números são direção, não valor exato. Tempo = segundos de jogo a 1×.
 - O alcance também **anula a economia**: com ele, investir empata com não investir. A IA difícil, que compra muita
   Infraestrutura, fecha a partida em ~9 min; a normal, não.
 
-### 14.2 Proposta testada
-Sem alcance; **Infraestrutura = aviões mais rápidos (+25% por nível)**; evoluções pelo **dobro** do rascunho (Fábrica
-120/240/480, Infraestrutura 80/160/320, Educação 100/200/400). 24 sementes:
+### 14.2 Regras finais (as do §3 e do §12; 24 sementes; o Realista de hoje para comparar)
+| Jogadores | Nível | Economia: mediana | Acabam ≤ 15 min | ≤ 30 min | Realista de hoje: mediana |
+|---|---|---|---|---|---|
+| 4 | normal | **13,0 min** | 13 | 18 | 22,6 min |
+| 6 | normal | **14,7 min** | 13 | 21 | 20,1 min |
+| 15 | normal | 22,9 min | 2 | 16 | > 30 min |
+| 6 | fácil | > 30 min | 0 | 0 | — |
+| 15 | fácil | > 30 min | 0 | 0 | — |
+| 6 | difícil | 7,5 min | 23 | 24 | — |
+| 15 | difícil | 11,8 min | 17 | 24 | — |
 
-| Jogadores | Nível | Mediana | Acabam ≤ 15 min | ≤ 30 min |
+- **A meta de 15 min fica para 4 a 6 jogadores normais.** Com 15 jogadores, 23 min de jogo a 1,5× de velocidade são
+  ~15 min de relógio. O fácil sozinho não termina: é IA fraca, e quem fecha a partida é o jogador.
+**Cada evolução (duelos de 48 partidas, 2 IAs, 15 min; "mundo" = parte do mundo dos dois que A tem no fim):**
+
+| Duelo (A × B) | Normal: A vence | Mundo de A | Difícil: A vence | Mundo de A |
 |---|---|---|---|---|
-| 4 | normal | **14,4 min** | 14 | 20 |
-| 6 | normal | 22,8 min | 9 | 18 |
-| 15 | normal | 19,5 min | 8 | 18 |
-| 6 | fácil | > 30 min | 0 | 1 |
-| 6 | difícil | 8,2 min | 23 | 24 |
-| 15 | difícil | 12,2 min | 20 | 24 |
+| só Infraestrutura × não investe | **33/48 (69%)** | **63%** | 27/48 (56%) | 56% |
+| equilibrada (1-1-2) × não investe | 26/48 (54%) | 52% | 30/48 (63%) | 63% |
+| só Educação × não investe | 26/48 (54%) | 51% | 27/48 (56%) | 56% |
+| só Fábrica × não investe | 25/48 (52%) | 51% | 29/48 (60%) | 60% |
+| Fábrica × Educação | 30/48 (63%) | 57% | — | — |
+| Fábrica × Infraestrutura | 25/48 (52%) | 52% | — | — |
+| Educação × Infraestrutura | 20/48 (42%) | 48% | — | — |
+| equilibrada × Fábrica / Educação / Infraestrutura | 25 / 24 / 24 de 48 | 54 / 49 / 50% | — | — |
 
-- **Investir pesa sem decidir sozinho:** equilibrada × não investe 17 a 7; só Infraestrutura × não investe 14 a 2 (16
-  sementes); só Fábrica 9 a 7; **só Educação 12 a 12**, e continua 12 a 12 com efeito de +80% e chegando em 30 s.
-- Preço ×1,5 em vez de ×2: 13 a 15 min de mediana com 4 a 6 jogadores, mas investir × não investir cai para 12 a 12.
-- Preço do rascunho (×1): a IA compra quase tudo (5 a 10 mil de gasto por IA em 30 min, ~30 Fábricas); a escolha não pesa.
+- Ruído: com 48 partidas, ±7 vitórias é acaso. **Só a Infraestrutura contra quem não investe está claramente acima do
+  acaso.** Avião mais rápido chega antes de a defesa reagir e nunca se perde; aviões a mais da Fábrica e da Educação
+  param no limite de 99 ou somem na revolta.
+- **Nenhuma estratégia domina a outra:** o mais desigual é Fábrica × Educação (63%). Escolher é escolha de verdade.
+- **Investir dá vantagem pequena entre IAs** (52% a 69%). Efeitos mais fortes (Fábrica +40%, Infraestrutura +35%,
+  Educação +15%), preço do rascunho e **Fábrica subindo o limite de 99** (+25 ou +50 por nível: 22 a 24 de 48, e a
+  partida de 6 jogadores ficou mais longa) **não** aumentaram a vantagem: entre IAs, o começo da partida pesa mais que
+  a economia. No difícil, que decide rápido (todas as partidas acabam em eliminação), investir pesa um pouco mais.
+- **Educação +10% de aviões** (decisão 12): sozinha × não investir 13 a 14 de 24 com 0%, 10%, 15% ou 20%. Não muda a
+  vantagem medida entre IAs, mas deixa a Educação igual às outras nos duelos diretos.
 
-### 14.3 Dívida, povo, começo
-- **Empréstimo é neutro:** a IA equilibrada com empréstimo × sem: 10 a 14 (fácil), 12 a 12 (normal), 13 a 11 (difícil).
-  É ferramenta, não obrigação.
-- **A regra da dívida é dura para quem perde país depois de pegar:** pagar pede guardar 1,2 min de renda em 2 min (72 s
-  da renda). Uma IA que só guardava nos últimos 30 s caía na 3ª falta: 9 de 14 IAs saíram pela dívida com 15 jogadores.
-  Com a IA prudente (guarda antes; só pega com 3 países ou mais e sem ataque a caminho), quase nenhuma sai.
-- **Povo na conquista** (6 jogadores): fica 100% → 22,3 min; 50% → 22,8 min; 20% → 11,2 min. Revolta forte encurta a
-  partida (conquistar dá menos dinheiro, e a economia segura menos a defesa).
-- **Começo:** com dinheiro inicial 0, em 30 s ninguém junta o preço da evolução mais barata, então a trava das IAs nos
-  30 s iniciais não pesa.
+### 14.3 Povo, dívida, começo, pesos da IA
+- **Povo que fica na conquista** (48 sementes): 30% e 40% dão a mesma duração (~14,5 min com 4 jogadores; 26 de 48
+  acabam em até 15 min); 50% sobe para ~20 min (19 de 48). Com 40% a economia pesa um pouco mais que com 30%. Ficou 40%.
+- **Empréstimo é neutro a levemente ruim para a IA:** equilibrada com × sem: 9 a 15 (fácil), 9 a 15 (normal), 14 a 10
+  (difícil). É ferramenta, não obrigação.
+- **A regra da dívida é dura para quem perde país depois de pegar:** pagar pede guardar 72 s da renda em 2 min. Uma IA
+  que só guardava nos últimos 30 s caía na 3ª falta (9 de 14 IAs saíram pela dívida com 15 jogadores). Com a IA
+  prudente, quase nenhuma sai (0 a 0,08 por partida). Para o jogador: aviso forte antes do último vencimento (§7).
+- **Começo:** dinheiro inicial 120 não mudou a vantagem nem a duração de forma clara; ficou 0.
+- **Pesos da IA equilibrada** (Fábrica-Educação-Infraestrutura): 2-1-1, 1-1-1, 1-1-2 e 1-0,5-3 empatam nos duelos;
+  mais Infraestrutura encurta a partida de 6 jogadores (20 → 13 a 18 min). Ficou 1-1-2.
 
-### 14.4 Recomendações (o dono decide)
-1. **Tirar o alcance** e fazer a **Infraestrutura acelerar os aviões** (+25% por nível). Ela continua útil e acelera em
-   vez de travar. Muda a decisão 10 e o §3.1.
-2. **Evoluções pelo dobro** do rascunho.
-3. **Educação:** sozinha não paga. Opções: aceitar como apoio da renda, como na IA equilibrada; somar +10% de produção
-   por nível; ou tirar.
-4. **Povo que fica na conquista: 30% a 50%** (20% encurta demais; 50% é o rascunho).
-5. **Empréstimo como está**, com a IA prudente e aviso forte antes do último vencimento.
-6. **Velocidade:** o botão de hoje (0,25× a 3×) já acelera tudo, a economia inclusive (tudo conta tempo de jogo).
-   Sugestão: escolher a velocidade também no NOVO JOGO, para todos os modos, lembrando a última. Com IAs normais a
-   partida dura ~14 a 23 min de jogo; a 1,5× são ~10 a 15 min de relógio.
-7. O fácil sozinho não termina (> 30 min): é o esperado de IA fraca; quem fecha a partida é o jogador.
-
+### 14.4 Velocidade (decisão 13)
+O botão de hoje (0,25× a 3×) acelera tudo, economia inclusive: renda, juros e prazos contam tempo de jogo. A escolha
+no NOVO JOGO vale para todos os modos e lembra a última.

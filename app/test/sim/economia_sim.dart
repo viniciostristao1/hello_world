@@ -6,6 +6,8 @@ import '../ajuda.dart';
 /// Simulações do modo Economia (skill `modo-economia` §3). Não é teste de regra: imprime medidas.
 /// Rodar UM grupo por vez (PROTOCOLO_VPS), por exemplo:
 ///   flutter test test/sim/economia_sim.dart --plain-name 'E1'
+/// As baterias com alcance (antes de o dono tirar o alcance) e a da Fábrica subindo o limite de 99 (descartada)
+/// estão no plano §14.
 ///
 /// Partida só de IAs: o jogador fica parado na Groenlândia com 9999 aviões (ninguém o toma) e a
 /// partida "acaba" quando sobra uma IA viva. Duelo: 2 IAs, posições trocadas a cada semente, vence
@@ -31,7 +33,12 @@ void main() {
   }) {
     final p = Partida.nova(
       mundo,
-      Config(adversarios: ias, semente: semente, dificuldade: nivel, modo: modo),
+      Config(
+        adversarios: ias,
+        semente: semente,
+        dificuldade: nivel,
+        modo: modo,
+      ),
     )..diplomaciaAtiva = false;
     if (par != null) p.eco!.p = par;
     if (todas != null) {
@@ -72,11 +79,8 @@ void main() {
     final e = p.eco;
     if (e != null) {
       final ias = p.faccoes - 1;
-      num soma(num Function(int f) g) => [
-        for (var f = 1; f <= ias; f++) g(f),
-      ].fold<num>(0, (a, b) => a + b);
-      r['semAlvo'] = soma((f) => e.semAlvo[f]);
-      r['faltouAlc'] = soma((f) => e.faltouAlcance[f]) / ias;
+      num soma(num Function(int f) g) =>
+          [for (var f = 1; f <= ias; f++) g(f)].fold<num>(0, (a, b) => a + b);
       r['gasto'] = soma((f) => e.gasto[f]) / ias;
       for (final ev in Evolucao.values) {
         r[ev.name] = soma((f) => e.compras[f][ev]!) / ias;
@@ -130,7 +134,6 @@ void main() {
     );
     if (rs.first.containsKey('gasto')) {
       b.write(
-        '|semAlvo ${media('semAlvo').toStringAsFixed(0)} faltouAlcance/IA ${media('faltouAlc').toStringAsFixed(0)}'
         '|gasto/IA ${media('gasto').toStringAsFixed(0)}'
         '|fab ${media('fabrica').toStringAsFixed(1)} inf ${media('infra').toStringAsFixed(1)}'
         ' edu ${media('educacao').toStringAsFixed(1)}'
@@ -154,7 +157,7 @@ void main() {
     Dificuldade nivel = Dificuldade.normal,
     ParametrosEconomia? par,
   }) {
-    var va = 0, ga = 0.0, gb = 0.0;
+    var va = 0, elim = 0, ga = 0.0, gb = 0.0, parte = 0.0;
     for (var s = 1; s <= jogos; s++) {
       final troca = s.isEven;
       final fa = troca ? 2 : 1, fb = troca ? 1 : 2;
@@ -167,7 +170,10 @@ void main() {
         p.avancar(passo);
         if (t > 31 && (!p.viva(1) || !p.viva(2))) break;
       }
-      if (p.dominio(fa) > p.dominio(fb)) va++;
+      final da = p.dominio(fa), db = p.dominio(fb);
+      if (da > db) va++;
+      if (!p.viva(1) || !p.viva(2)) elim++;
+      parte += da + db == 0 ? 0.5 : da / (da + db);
       ga += p.eco!.gasto[fa];
       gb += p.eco!.gasto[fb];
     }
@@ -175,209 +181,165 @@ void main() {
     print(
       'SIM|$nome|${a.name}${emprestimoA ? '' : '(sem empr.)'} x '
       '${b.name}${emprestimoB ? '' : '(sem empr.)'}|${nivel.name}'
-      '|A vence $va/$jogos|gasto A ${(ga / jogos).toStringAsFixed(0)} B ${(gb / jogos).toStringAsFixed(0)}',
+      '|A vence $va/$jogos|mundo de A ${(parte / jogos * 100).round()}%'
+      '|eliminação $elim/$jogos|gasto A ${(ga / jogos).toStringAsFixed(0)} B ${(gb / jogos).toStringAsFixed(0)}',
     );
   }
 
-  const semLimite = ParametrosEconomia(alcanceMinimo: 1e9);
+  const j = 24;
+  const n = EstrategiaIA.nada;
+  const eq = EstrategiaIA.equilibrada;
 
-  test('E1 alcance sem infraestrutura (ninguém investe)', () {
+  test('E1 duração: Realista de hoje x Economia, por nível', () {
     for (final ias in [3, 5, 14]) {
-      bateria('E1 Realista hoje', ias: ias, modo: Modo.realista);
-      bateria('E1 sem alcance', ias: ias, par: semLimite, todas: EstrategiaIA.nada);
-      bateria('E1 alcance 255', ias: ias, todas: EstrategiaIA.nada);
+      bateria('E1 Realista hoje', ias: ias, modo: Modo.realista, jogos: j);
+      bateria('E1 Economia', ias: ias, jogos: j);
+    }
+    for (final nv in [Dificuldade.facil, Dificuldade.dificil]) {
+      for (final ias in [5, 14]) {
+        bateria('E1 Economia', ias: ias, nivel: nv, jogos: j);
+      }
     }
   });
 
-  test('E2 economia completa (todas equilibradas, com empréstimo)', () {
-    for (final ias in [3, 5, 14]) {
-      bateria('E2 economia', ias: ias);
+  test('E2 duelos de estratégia', () {
+    for (final a in [
+      eq,
+      EstrategiaIA.fabrica,
+      EstrategiaIA.educacao,
+      EstrategiaIA.infra,
+    ]) {
+      duelo('E2', a: a, b: n, jogos: j);
     }
-  });
-
-  test('E3 duelos de estratégia', () {
-    const e = EstrategiaIA.equilibrada, n = EstrategiaIA.nada;
-    duelo('E3', a: e, b: n);
-    duelo('E3', a: EstrategiaIA.fabrica, b: n);
-    duelo('E3', a: EstrategiaIA.educacao, b: n);
-    duelo('E3', a: EstrategiaIA.infra, b: n);
-    duelo('E3', a: EstrategiaIA.fabrica, b: EstrategiaIA.educacao);
-    duelo('E3', a: EstrategiaIA.fabrica, b: EstrategiaIA.infra);
-    duelo('E3', a: EstrategiaIA.educacao, b: EstrategiaIA.infra);
-    duelo('E3', a: e, b: EstrategiaIA.fabrica);
-    duelo('E3', a: e, b: e, emprestimoB: false);
-  });
-
-  test('E4 empréstimo por nível (6 jogadores)', () {
+    duelo('E2', a: EstrategiaIA.fabrica, b: EstrategiaIA.educacao, jogos: j);
+    duelo('E2', a: EstrategiaIA.fabrica, b: EstrategiaIA.infra, jogos: j);
+    duelo('E2', a: EstrategiaIA.educacao, b: EstrategiaIA.infra, jogos: j);
+    duelo('E2', a: eq, b: EstrategiaIA.fabrica, jogos: j);
     for (final d in Dificuldade.values) {
-      bateria('E4 empréstimo', ias: 5, nivel: d);
+      duelo('E2', a: eq, b: eq, emprestimoB: false, nivel: d, jogos: j);
     }
   });
 
-  test('E6 variantes para 15 min', () {
-    const base = ParametrosEconomia();
-    final variantes = <String, ParametrosEconomia>{
-      'base': base,
-      'alcance 350': const ParametrosEconomia(alcanceMinimo: 350),
-      'alcance 450': const ParametrosEconomia(alcanceMinimo: 450),
-      'infra +120': const ParametrosEconomia(alcancePorInfra: 120),
-      'fabrica sobe teto +33': const ParametrosEconomia(tetoPorFabrica: 33),
-      'custos x3': const ParametrosEconomia(
-        custoFabrica: [180, 360, 720],
-        custoInfra: [120, 240, 480],
-        custoEducacao: [150, 300, 600],
-      ),
-      'teto+33 e custos x3': const ParametrosEconomia(
-        tetoPorFabrica: 33,
-        custoFabrica: [180, 360, 720],
-        custoInfra: [120, 240, 480],
-        custoEducacao: [150, 300, 600],
-      ),
-      'teto+33, infra+120, custos x3': const ParametrosEconomia(
-        tetoPorFabrica: 33,
-        alcancePorInfra: 120,
-        custoFabrica: [180, 360, 720],
-        custoInfra: [120, 240, 480],
-        custoEducacao: [150, 300, 600],
-      ),
-    };
-    for (final v in variantes.entries) {
-      for (final ias in [3, 5]) {
-        bateria('E6 ${v.key}', ias: ias, par: v.value);
-      }
-      duelo('E6 ${v.key}', a: EstrategiaIA.equilibrada, b: EstrategiaIA.nada, par: v.value);
-    }
-  });
-
-  test('E7 sem alcance com economia (o que a economia faz sozinha)', () {
-    for (final ias in [3, 5]) {
-      bateria('E7 sem alcance, nada', ias: ias, par: semLimite, todas: EstrategiaIA.nada);
-      bateria('E7 sem alcance, equilibrada', ias: ias, par: semLimite);
-    }
-    duelo('E7 sem alcance', a: EstrategiaIA.equilibrada, b: EstrategiaIA.nada, par: semLimite);
-    duelo('E7 sem alcance', a: EstrategiaIA.fabrica, b: EstrategiaIA.nada, par: semLimite);
-    duelo('E7 sem alcance, 1800 s', a: EstrategiaIA.equilibrada, b: EstrategiaIA.nada, par: semLimite, segundos: 1800);
-  });
-
-  test('E8 regra do alcance', () {
-    final variantes = <String, ParametrosEconomia>{
-      'sem alcance': semLimite,
-      'origem 255': const ParametrosEconomia(),
-      'origem 350': const ParametrosEconomia(alcanceMinimo: 350),
-      'origem 450': const ParametrosEconomia(alcanceMinimo: 450),
-      'fronteira 255': const ParametrosEconomia(alcanceDeFronteira: true),
-      'fronteira 255 infra+100': const ParametrosEconomia(
-        alcanceDeFronteira: true,
-        alcancePorInfra: 100,
-      ),
-    };
-    for (final v in variantes.entries) {
-      for (final ias in [3, 5, 14]) {
-        bateria('E8 ${v.key}', ias: ias, par: v.value);
-      }
-      bateria('E8 ${v.key} ninguem investe', ias: 5, par: v.value, todas: EstrategiaIA.nada);
-      duelo('E8 ${v.key}', a: EstrategiaIA.equilibrada, b: EstrategiaIA.nada, par: v.value);
-      duelo('E8 ${v.key}', a: EstrategiaIA.fabrica, b: EstrategiaIA.nada, par: v.value);
-      duelo('E8 ${v.key}', a: EstrategiaIA.educacao, b: EstrategiaIA.nada, par: v.value);
-    }
-  });
-
-  test('E9 infraestrutura acelera o voo', () {
-    final variantes = <String, ParametrosEconomia>{
-      'sem alcance, infra voo +25%': const ParametrosEconomia(
-        alcanceMinimo: 1e9,
-        velocidadePorInfra: 0.25,
-      ),
-      'sem alcance, infra voo +25%, custos x2': const ParametrosEconomia(
-        alcanceMinimo: 1e9,
-        velocidadePorInfra: 0.25,
-        custoFabrica: [120, 240, 480],
-        custoInfra: [80, 160, 320],
-        custoEducacao: [100, 200, 400],
-      ),
-      'fronteira 255, infra voo +25% e alcance': const ParametrosEconomia(
-        alcanceDeFronteira: true,
-        velocidadePorInfra: 0.25,
-      ),
-    };
-    for (final v in variantes.entries) {
-      for (final ias in [3, 5, 14]) {
-        bateria('E9 ${v.key}', ias: ias, par: v.value);
-      }
-      for (final e in [
-        EstrategiaIA.equilibrada,
-        EstrategiaIA.fabrica,
-        EstrategiaIA.educacao,
-        EstrategiaIA.infra,
-      ]) {
-        duelo('E9 ${v.key}', a: e, b: EstrategiaIA.nada, par: v.value);
-      }
-      duelo('E9 ${v.key}', a: EstrategiaIA.equilibrada, b: EstrategiaIA.equilibrada, emprestimoB: false, par: v.value);
-    }
-  });
-
-  test('E10 proposta: sem alcance, infra acelera, custos x2', () {
-    const a = ParametrosEconomia(
-      alcanceMinimo: 1e9,
-      velocidadePorInfra: 0.25,
-      custoFabrica: [120, 240, 480],
-      custoInfra: [80, 160, 320],
-      custoEducacao: [100, 200, 400],
-    );
-    const eduForte = ParametrosEconomia(
-      alcanceMinimo: 1e9,
-      velocidadePorInfra: 0.25,
-      custoFabrica: [120, 240, 480],
-      custoInfra: [80, 160, 320],
-      custoEducacao: [100, 200, 400],
-      rendaPorEducacao: 0.8,
-      rampaEducacao: 30,
-    );
-    const custo15 = ParametrosEconomia(
-      alcanceMinimo: 1e9,
-      velocidadePorInfra: 0.25,
-      custoFabrica: [90, 180, 360],
-      custoInfra: [60, 120, 240],
-      custoEducacao: [75, 150, 300],
-    );
-    for (final ias in [3, 5, 14]) {
-      bateria('E10 proposta', ias: ias, par: a, jogos: 24);
-    }
-    bateria('E10 proposta', ias: 5, par: a, nivel: Dificuldade.facil, jogos: 24);
-    bateria('E10 proposta', ias: 5, par: a, nivel: Dificuldade.dificil, jogos: 24);
-    bateria('E10 proposta', ias: 14, par: a, nivel: Dificuldade.dificil, jogos: 24);
-    for (final f in [1.0, 0.2]) {
-      bateria('E10 proposta, povo fica ${(f * 100).round()}%', ias: 5, jogos: 24,
-          par: ParametrosEconomia(
-            alcanceMinimo: 1e9,
-            velocidadePorInfra: 0.25,
-            custoFabrica: const [120, 240, 480],
-            custoInfra: const [80, 160, 320],
-            custoEducacao: const [100, 200, 400],
-            povoNaConquista: f,
-          ));
-    }
-    duelo('E10 proposta', a: EstrategiaIA.equilibrada, b: EstrategiaIA.nada, par: a, jogos: 24);
-    duelo('E10 proposta', a: EstrategiaIA.educacao, b: EstrategiaIA.nada, par: a, jogos: 24);
-    duelo('E10 educacao forte', a: EstrategiaIA.educacao, b: EstrategiaIA.nada, par: eduForte, jogos: 24);
-    duelo('E10 educacao forte', a: EstrategiaIA.equilibrada, b: EstrategiaIA.nada, par: eduForte, jogos: 24);
-    duelo('E10 custos x1,5', a: EstrategiaIA.equilibrada, b: EstrategiaIA.nada, par: custo15, jogos: 24);
-    for (final ias in [3, 5]) {
-      bateria('E10 custos x1,5', ias: ias, par: custo15, jogos: 24);
-    }
-    for (final d in Dificuldade.values) {
-      duelo('E10 proposta', a: EstrategiaIA.equilibrada, b: EstrategiaIA.equilibrada,
-          emprestimoB: false, par: a, jogos: 24, nivel: d);
-    }
-  });
-
-  test('E5 povo na conquista', () {
-    for (final f in [1.0, 0.5, 0.2]) {
-      bateria(
-        'E5 povo fica ${(f * 100).round()}%',
-        ias: 5,
-        par: ParametrosEconomia(povoNaConquista: f),
+  test('E3 Educação: quanto de produção', () {
+    for (final pe in [0.0, 0.10, 0.15, 0.20]) {
+      final par = ParametrosEconomia(producaoPorEducacao: pe);
+      final nome = 'E3 educação +${(pe * 100).round()}% aviões';
+      duelo(nome, a: EstrategiaIA.educacao, b: n, par: par, jogos: j);
+      duelo(
+        nome,
+        a: EstrategiaIA.educacao,
+        b: EstrategiaIA.fabrica,
+        par: par,
+        jogos: j,
       );
+      duelo(nome, a: eq, b: n, par: par, jogos: j);
+    }
+  });
+
+  test('E4 povo que fica na conquista', () {
+    for (final f in [1.0, 0.5, 0.3, 0.2]) {
+      final par = ParametrosEconomia(povoNaConquista: f);
+      for (final ias in [3, 5]) {
+        bateria(
+          'E4 povo fica ${(f * 100).round()}%',
+          ias: ias,
+          par: par,
+          jogos: j,
+        );
+      }
+    }
+  });
+
+  test('E5 força dos efeitos (48 sementes)', () {
+    final variantes = <String, ParametrosEconomia>{
+      'padrão': const ParametrosEconomia(),
+      'preço do rascunho': const ParametrosEconomia(
+        custoFabrica: [60, 120, 240],
+        custoInfra: [40, 80, 160],
+        custoEducacao: [50, 100, 200],
+      ),
+      'efeitos fortes (fáb 40%, infra 35%, edu 15%)': const ParametrosEconomia(
+        producaoPorFabrica: 0.40,
+        velocidadePorInfra: 0.35,
+        producaoPorEducacao: 0.15,
+      ),
+    };
+    for (final v in variantes.entries) {
+      duelo('E5 ${v.key}', a: eq, b: n, par: v.value, jogos: 48);
+      duelo(
+        'E5 ${v.key}',
+        a: EstrategiaIA.educacao,
+        b: n,
+        par: v.value,
+        jogos: 48,
+      );
+      bateria('E5 ${v.key}', ias: 5, par: v.value, jogos: 24);
+    }
+  });
+
+  test('E6 povo x peso da economia (48 sementes)', () {
+    final variantes = <String, ParametrosEconomia>{
+      'povo 30%': const ParametrosEconomia(povoNaConquista: 0.3),
+      'povo 40%': const ParametrosEconomia(povoNaConquista: 0.4),
+      'povo 50%': const ParametrosEconomia(povoNaConquista: 0.5),
+      'povo 30%, começa com 120': const ParametrosEconomia(
+        povoNaConquista: 0.3,
+        dinheiroInicial: 120,
+      ),
+    };
+    for (final v in variantes.entries) {
+      duelo('E6 ${v.key}', a: eq, b: n, par: v.value, jogos: 48);
+      duelo(
+        'E6 ${v.key}',
+        a: EstrategiaIA.infra,
+        b: n,
+        par: v.value,
+        jogos: 48,
+      );
+      for (final ias in [3, 5]) {
+        bateria('E6 ${v.key}', ias: ias, par: v.value, jogos: 48);
+      }
+    }
+  });
+
+  test('E7 pesos da IA equilibrada (48 sementes)', () {
+    final variantes = <String, ParametrosEconomia>{
+      'pesos 2-1-1 (fáb-edu-infra)': const ParametrosEconomia(
+        pesosIA: (fabrica: 2, educacao: 1, infra: 1),
+      ),
+      'pesos 1-1-1': const ParametrosEconomia(
+        pesosIA: (fabrica: 1, educacao: 1, infra: 1),
+      ),
+      'pesos 1-1-2 (padrão)': const ParametrosEconomia(),
+      'pesos 1-0,5-3': const ParametrosEconomia(
+        pesosIA: (fabrica: 1, educacao: 0.5, infra: 3),
+      ),
+    };
+    for (final v in variantes.entries) {
+      duelo('E7 ${v.key}', a: eq, b: n, par: v.value, jogos: 48);
+      duelo(
+        'E7 ${v.key}',
+        a: eq,
+        b: EstrategiaIA.infra,
+        par: v.value,
+        jogos: 48,
+      );
+      bateria('E7 ${v.key}', ias: 5, par: v.value, jogos: 48);
+    }
+  });
+
+  test('E8 relatório: cada evolução (48 sementes)', () {
+    const f = EstrategiaIA.fabrica,
+        e = EstrategiaIA.educacao,
+        i = EstrategiaIA.infra;
+    for (final a in [eq, f, e, i]) {
+      duelo('E8', a: a, b: n, jogos: 48);
+    }
+    for (final (a, b) in [(f, e), (f, i), (e, i), (eq, f), (eq, e), (eq, i)]) {
+      duelo('E8', a: a, b: b, jogos: 48);
+    }
+    for (final a in [eq, f, e, i]) {
+      duelo('E8', a: a, b: n, jogos: 48, nivel: Dificuldade.dificil);
     }
   });
 }

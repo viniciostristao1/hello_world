@@ -7,8 +7,11 @@ part of 'partida.dart';
 /// Evoluções de um território no Economia (as melhorias do Realista não existem aqui).
 enum Evolucao {
   fabrica('Fábrica', 'mais aviões e um pouco de dinheiro'),
-  infra('Infraestrutura', 'aviões voam mais longe'),
-  educacao('Educação', 'o povo rende mais (efeito lento)');
+  infra('Infraestrutura', 'aviões que saem daqui voam mais rápido'),
+  educacao(
+    'Educação',
+    'mais dinheiro e um pouco mais de aviões (efeito lento)',
+  );
 
   const Evolucao(this.nome, this.efeito);
 
@@ -22,22 +25,19 @@ enum EstrategiaIA { equilibrada, nada, fabrica, educacao, infra }
 /// Números do modo Economia. Pontos de partida acertados por simulação (`test/sim/economia_sim.dart`).
 class ParametrosEconomia {
   const ParametrosEconomia({
-    this.alcanceMinimo = 255,
-    this.alcancePorInfra = 70,
-    this.alcanceDeFronteira = false,
-    this.velocidadePorInfra = 0,
+    this.velocidadePorInfra = 0.25,
     this.rendaPotencia = 1.5,
     this.rendaComum = 1.0,
     this.rendaRemoto = 0.5,
     this.producaoPorFabrica = 0.25,
-    this.tetoPorFabrica = 0,
     this.rendaPorFabrica = 0.2,
     this.rendaPorEducacao = 0.35,
+    this.producaoPorEducacao = 0.10,
     this.rampaEducacao = 60,
-    this.custoFabrica = const [60, 120, 240],
-    this.custoInfra = const [40, 80, 160],
-    this.custoEducacao = const [50, 100, 200],
-    this.povoNaConquista = 0.5,
+    this.custoFabrica = const [120, 240, 480],
+    this.custoInfra = const [80, 160, 320],
+    this.custoEducacao = const [100, 200, 400],
+    this.povoNaConquista = 0.4,
     this.recuperacaoPovo = 1 / 90,
     this.dinheiroInicial = 0,
     this.prazoDivida = 120,
@@ -46,20 +46,11 @@ class ParametrosEconomia {
     this.faltasFimDeJogo = 3,
     this.minutosDeRenda = 1,
     this.iaUsaEmprestimo = true,
-    this.iaInvesteNaGraca = false,
+    this.pesosIA = const (fabrica: 1, educacao: 1, infra: 2),
   });
 
-  /// Alcance de um país sem Infraestrutura, em unidades de mapa entre as âncoras (decisão do dono:
-  /// 255 é o mínimo que deixa o mundo ligado; Brasil–Mali está a 254,6).
-  final double alcanceMinimo;
-  final double alcancePorInfra;
-
-  /// Alcance de fronteira: o alvo precisa estar ao alcance de ALGUM país seu, e então qualquer país
-  /// seu pode mandar aviões (eles cruzam o seu território). Sem isso, cada origem precisa alcançar o
-  /// alvo sozinha. Para país seu, sempre alcança.
-  final bool alcanceDeFronteira;
-
   /// Cada nível de Infraestrutura deixa os aviões que saem do país tanto mais rápidos (0,25 = +25%).
+  /// Não há alcance: o dono tirou (15/12/2026) porque travava a partida (plano §14).
   final double velocidadePorInfra;
 
   /// Dinheiro por segundo de um país com povo cheio, sem educação nem fábrica, por tipo.
@@ -71,20 +62,21 @@ class ParametrosEconomia {
   final double producaoPorFabrica;
   final double rendaPorFabrica;
 
-  /// Cada nível de Fábrica sobe o limite de aviões do país (99) em tanto (0 = não sobe).
-  final double tetoPorFabrica;
-
-  /// Cada nível de Educação multiplica a renda do país por (1 + isto), chegando aos poucos em
-  /// [rampaEducacao] segundos.
+  /// Cada nível de Educação multiplica a renda do país por (1 + [rendaPorEducacao]) e soma
+  /// [producaoPorEducacao] à produção de aviões (decisão do dono, 15/12/2026: +10%), chegando aos
+  /// poucos em [rampaEducacao] segundos.
   final double rendaPorEducacao;
+  final double producaoPorEducacao;
   final double rampaEducacao;
 
-  /// Custo de cada nível, em ordem (o tamanho da lista é o nível máximo).
+  /// Custo de cada nível, em ordem (o tamanho da lista é o nível máximo). O dobro do rascunho: pelo
+  /// preço do rascunho a IA comprava quase tudo e escolher não pesava (plano §14).
   final List<int> custoFabrica;
   final List<int> custoInfra;
   final List<int> custoEducacao;
 
   /// Fração do povo que fica quando o país é conquistado (a revolta) e quanto volta por segundo.
+  /// 40%: a partida fica tão curta quanto com 30% e a economia pesa um pouco mais (plano §14).
   final double povoNaConquista;
   final double recuperacaoPovo;
 
@@ -98,9 +90,12 @@ class ParametrosEconomia {
   final int faltasFimDeJogo;
   final double minutosDeRenda;
 
-  /// Simulação: a IA pega empréstimo para investir; a IA investe nos 30 s em que ainda não ataca.
+  /// Simulação: a IA pega empréstimo para investir.
   final bool iaUsaEmprestimo;
-  final bool iaInvesteNaGraca;
+
+  /// Quanto a IA equilibrada compra de cada evolução (proporção; compra a mais atrasada). Mais
+  /// Infraestrutura: é a evolução que mais pesa sozinha e encurta a partida (plano §14).
+  final ({double fabrica, double educacao, double infra}) pesosIA;
 
   List<int> custos(Evolucao e) => switch (e) {
     Evolucao.fabrica => custoFabrica,
@@ -143,12 +138,13 @@ class EstadoEconomia {
       educacaoEfetiva = List.filled(territorios, 0.0),
       povo = List.filled(territorios, 1.0),
       gasto = List.filled(faccoes, 0.0),
-      compras = List.generate(faccoes, (_) => {for (final e in Evolucao.values) e: 0}),
+      compras = List.generate(
+        faccoes,
+        (_) => {for (final e in Evolucao.values) e: 0},
+      ),
       emprestimos = List.filled(faccoes, 0),
       faltasTotais = List.filled(faccoes, 0),
-      faliuEm = List.filled(faccoes, null),
-      semAlvo = List.filled(faccoes, 0),
-      faltouAlcance = List.filled(faccoes, 0);
+      faliuEm = List.filled(faccoes, null);
 
   ParametrosEconomia p = const ParametrosEconomia();
 
@@ -175,18 +171,6 @@ class EstadoEconomia {
   final List<int> faltasTotais;
   final List<double?> faliuEm;
 
-  /// Jogadas de IA sem alvo nenhum por causa do alcance.
-  final List<int> semAlvo;
-
-  /// Ataques que a IA deixou de fazer só porque as bases estavam longe (o total venceria).
-  final List<int> faltouAlcance;
-
-  /// Último alvo que faltou alcance para atacar, e quando (a IA compra Infraestrutura para ele).
-  final Map<int, (int alvo, double em)> alvoLonge = {};
-
-  /// Quando a IA ficou sem alvo nenhum por causa do alcance pela última vez.
-  final Map<int, double> semAlvoEm = {};
-
   /// O jogador saiu do jogo pela 3ª falta.
   bool jogadorFaliu = false;
 
@@ -212,32 +196,6 @@ class EstadoEconomia {
 /// Regras do Economia dentro da `Partida` (acessam o estado privado; ver `partida.dart`).
 extension RegrasEconomia on Partida {
   EstadoEconomia get _eco => eco!;
-
-  /// Alcance dos aviões que saem de [i] (mínimo mais a Infraestrutura).
-  double alcanceDe(int i) =>
-      _eco.p.alcanceMinimo +
-      _eco.p.alcancePorInfra * _eco.nivel(Evolucao.infra, i);
-
-  double _dist(int a, int b) =>
-      (mundo.territorios[a].ancora - mundo.territorios[b].ancora).distance;
-
-  /// Um avião de [origem] chega a [destino]? Fora do Economia, sempre.
-  bool alcanca(int origem, int destino) {
-    if (!economia) return true;
-    if (!_eco.p.alcanceDeFronteira) {
-      return _dist(origem, destino) <= alcanceDe(origem);
-    }
-    final f = estado[origem].dono;
-    return estado[destino].dono == f || _naFronteira(f, destino);
-  }
-
-  /// Algum país de [f] alcança [destino] (regra do alcance de fronteira)?
-  bool _naFronteira(int f, int destino) {
-    for (final k in mundo.jogaveis) {
-      if (estado[k].dono == f && _dist(k, destino) <= alcanceDe(k)) return true;
-    }
-    return false;
-  }
 
   /// Dinheiro por segundo do território [i] para o dono dele. Segue o mesmo multiplicador da produção
   /// de aviões (nível da IA e botão de produção), como os aviões.
@@ -266,9 +224,11 @@ extension RegrasEconomia on Partida {
   double _fatorVoo(int i) =>
       1 + _eco.p.velocidadePorInfra * _eco.nivel(Evolucao.infra, i);
 
-  /// Fator da Fábrica na produção de aviões de [i].
-  double _fatorFabrica(int i) =>
-      1 + _eco.p.producaoPorFabrica * _eco.nivel(Evolucao.fabrica, i);
+  /// Fator da Fábrica e da Educação (que chega aos poucos) na produção de aviões de [i].
+  double _fatorProducao(int i) =>
+      1 +
+      _eco.p.producaoPorFabrica * _eco.nivel(Evolucao.fabrica, i) +
+      _eco.p.producaoPorEducacao * _eco.educacaoEfetiva[i];
 
   /// Compra o próximo nível de [e] em [i] para [f]. Devolve se comprou.
   bool evoluir(int i, Evolucao e, int f) {
@@ -317,10 +277,15 @@ extension RegrasEconomia on Partida {
       final d = estado[i].dono;
       if (d == kNeutro) continue;
       e.dinheiro[d] += rendaEm(i) * dt;
-      if (e.povo[i] < 1) e.povo[i] = math.min(1, e.povo[i] + e.p.recuperacaoPovo * dt);
+      if (e.povo[i] < 1) {
+        e.povo[i] = math.min(1, e.povo[i] + e.p.recuperacaoPovo * dt);
+      }
       final alvo = e.nivel(Evolucao.educacao, i).toDouble();
       if (e.educacaoEfetiva[i] < alvo) {
-        e.educacaoEfetiva[i] = math.min(alvo, e.educacaoEfetiva[i] + dt / e.p.rampaEducacao);
+        e.educacaoEfetiva[i] = math.min(
+          alvo,
+          e.educacaoEfetiva[i] + dt / e.p.rampaEducacao,
+        );
       }
     }
     for (var f = 0; f < faccoes; f++) {
@@ -365,16 +330,6 @@ extension RegrasEconomia on Partida {
     esquadroes.removeWhere((s) => s.dono == f);
   }
 
-  /// Territórios que não são de [f] nem de aliados e que algum país de [f] alcança.
-  int _alvosAlcancaveis(int f, List<int> meus) {
-    var n = 0;
-    for (final j in _palco) {
-      if (aliados(f, estado[j].dono)) continue;
-      if (meus.any((o) => alcanca(o, j))) n++;
-    }
-    return n;
-  }
-
   /// Quanto [f] guarda para a dívida: o devido, a partir de quando falta [janela] para vencer. O
   /// difícil guarda desde que pega (120 s), o normal nos últimos 90 s, o fácil nos últimos 75 s
   /// (pagar pede 1,2 min de renda em 2 min: guardando menos que 72 s de renda, não paga).
@@ -387,87 +342,6 @@ extension RegrasEconomia on Partida {
       Dificuldade.dificil => double.infinity,
     };
     return d.vence - tempo <= janela ? d.devido : 0;
-  }
-
-  /// Ataque da IA no Economia: os alvos que alguma origem alcança, na nota de `alvoDaIA`, e tenta
-  /// os 4 melhores até um em que as origens que alcançam vençam a defesa mais a margem (com alcance,
-  /// insistir só no melhor deixava a IA parada). [meus] vem do maior para o menor.
-  ({int alvo, List<int> fontes})? _planoEco(int f, List<int> meus) {
-    final n = nivel(f);
-    final origens = n.multiOrigem
-        ? [
-            for (final i in meus)
-              if (estado[i].inteiras >= 3 && !(n.defende && _hostilIndo(f, i) > 0)) i,
-          ]
-        : [meus.first];
-    if (origens.isEmpty) return null;
-    final base = mundo.territorios[meus.first].ancora;
-    final notas = <(double, int)>[];
-    var bloqueado = false;
-    final fronteira = _eco.p.alcanceDeFronteira;
-    for (final j in _palco) {
-      final dono = estado[j].dono;
-      if (aliados(f, dono)) continue;
-      if (fronteira
-          ? !meus.any((k) => _dist(k, j) <= alcanceDe(k))
-          : !origens.any((o) => alcanca(o, j))) {
-        bloqueado = true;
-        continue;
-      }
-      final dist = (mundo.territorios[j].ancora - base).distance;
-      var pts =
-          estado[j].tropas * defesaDe(j) +
-          dist / 50 +
-          _rng.nextDouble() * n.ruido -
-          (tipo(j).producao - 1) * 8;
-      if (dono != kNeutro) {
-        if (emGuerra(f, dono)) {
-          pts -= 20;
-        } else if (_aliadoDeInimigo(f, dono)) {
-          pts -= 8;
-        }
-        if (n.defende && _agrideDe(dono, f)) pts -= 12;
-      }
-      notas.add((pts, j));
-    }
-    if (notas.isEmpty) {
-      if (bloqueado) {
-        _eco.semAlvo[f]++;
-        _eco.semAlvoEm[f] = tempo;
-      }
-      return null;
-    }
-    notas.sort((a, b) => a.$1.compareTo(b.$1));
-    final total = origens.fold(0, (s, i) => s + estado[i].inteiras);
-    for (var k = 0; k < math.min(4, notas.length); k++) {
-      final alvo = notas[k].$2;
-      final pAlvo = mundo.territorios[alvo].ancora;
-      final fontes = [
-        for (final i in origens)
-          if (fronteira || alcanca(i, alvo)) i,
-      ]..sort(
-          (a, b) => (mundo.territorios[a].ancora - pAlvo).distance.compareTo(
-            (mundo.territorios[b].ancora - pAlvo).distance,
-          ),
-        );
-      final precisa = estado[alvo].tropas * defesaDe(alvo) + n.margem;
-      final usar = <int>[];
-      var soma = 0.0;
-      for (final i in fontes) {
-        usar.add(i);
-        soma += estado[i].inteiras;
-        if (soma > precisa) break;
-      }
-      if (soma > precisa) return (alvo: alvo, fontes: usar);
-      if (k == 0 && total > precisa) _faltouAlcance(f, alvo);
-    }
-    return null;
-  }
-
-  /// A IA [f] queria atacar [alvo] e o total dos aviões venceria, mas as bases que alcançam não.
-  void _faltouAlcance(int f, int alvo) {
-    _eco.faltouAlcance[f]++;
-    _eco.alvoLonge[f] = (alvo, tempo);
   }
 
   /// A IA [f] escolhe uma evolução pela estratégia dela e compra (pegando empréstimo se precisa e
@@ -502,7 +376,11 @@ extension RegrasEconomia on Partida {
   }
 
   (int, Evolucao)? _escolhaIA(int f, EstrategiaIA est, List<int> meus) {
-    int? melhor(Evolucao ev, double Function(int) nota, {bool Function(int)? so}) {
+    int? melhor(
+      Evolucao ev,
+      double Function(int) nota, {
+      bool Function(int)? so,
+    }) {
       int? m;
       var mn = -double.infinity;
       for (final i in meus) {
@@ -524,42 +402,11 @@ extension RegrasEconomia on Partida {
       so: (i) => estado[i].tropas < tetoDe(i) - 10,
     );
     // Educação: no país que mais rende e não está sendo atacado (a conquista apaga tudo).
-    int? educacao() => melhor(
-      Evolucao.educacao,
-      rendaEm,
-      so: (i) => _hostilIndo(f, i) == 0,
-    );
-    // Infraestrutura: na maior base que, com mais um nível, alcança o último alvo que ficou longe;
-    // sem alvo longe recente, na maior base (é de onde saem os ataques).
-    final longe = _eco.alvoLonge[f];
-    final alvoLonge = longe != null && tempo - longe.$2 < 30 ? longe.$1 : null;
-    int? infra() {
-      if (alvoLonge != null) {
-        final perto = melhor(
-          Evolucao.infra,
-          (i) => estado[i].tropas,
-          so: (i) =>
-              !alcanca(i, alvoLonge) &&
-              (mundo.territorios[i].ancora - mundo.territorios[alvoLonge].ancora)
-                      .distance <=
-                  alcanceDe(i) + _eco.p.alcancePorInfra,
-        );
-        if (perto != null) return perto;
-      }
-      return melhor(Evolucao.infra, (i) => estado[i].tropas);
-    }
+    int? educacao() =>
+        melhor(Evolucao.educacao, rendaEm, so: (i) => _hostilIndo(f, i) == 0);
+    // Infraestrutura: na maior base (é de onde saem os ataques).
+    int? infra() => melhor(Evolucao.infra, (i) => estado[i].tropas);
 
-    final travada =
-        _alvosAlcancaveis(f, meus) == 0 ||
-        tempo - (_eco.semAlvoEm[f] ?? -100) < 30;
-    // travada: Infraestrutura no país seu mais perto de um alvo (é a fronteira que precisa ir longe)
-    int? infraNaBeira() => melhor(Evolucao.infra, (i) {
-      var m = double.infinity;
-      for (final j in _palco) {
-        if (!aliados(f, estado[j].dono)) m = math.min(m, _dist(i, j));
-      }
-      return -m;
-    });
     switch (est) {
       case EstrategiaIA.nada:
         return null;
@@ -573,21 +420,13 @@ extension RegrasEconomia on Partida {
         final i = infra();
         return i == null ? null : (i, Evolucao.infra);
       case EstrategiaIA.equilibrada:
-        if (travada) {
-          final i = infraNaBeira();
-          if (i != null) return (i, Evolucao.infra);
-        }
-        if (alvoLonge != null) {
-          final i = infra();
-          if (i != null) return (i, Evolucao.infra);
-        }
-        // pesos: 2 fábricas para cada educação (a educação só dá dinheiro; a fábrica vira aviões) e,
-        // quando a Infraestrutura acelera o voo, 1 para ela; compra o tipo mais atrasado no peso
+        // compra o tipo mais atrasado na proporção de `pesosIA`
         final c = _eco.compras[f];
+        final w = _eco.p.pesosIA;
         final opcoes = <(Evolucao, int?, double)>[
-          (Evolucao.fabrica, fabrica(), 2),
-          (Evolucao.educacao, educacao(), 1),
-          if (_eco.p.velocidadePorInfra > 0) (Evolucao.infra, infra(), 1),
+          (Evolucao.fabrica, fabrica(), w.fabrica),
+          (Evolucao.educacao, educacao(), w.educacao),
+          (Evolucao.infra, infra(), w.infra),
         ];
         (Evolucao, int)? escolhida;
         var menor = double.infinity;
