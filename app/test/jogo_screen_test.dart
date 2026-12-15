@@ -1,5 +1,7 @@
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
+import 'package:conquista_mundo/features/jogo/estilo_jogo.dart';
+import 'package:conquista_mundo/features/jogo/relogio_sessao.dart';
 import 'package:conquista_mundo/models/continente.dart';
 import 'package:conquista_mundo/theme/cores.dart';
 import 'package:conquista_mundo/game/partida.dart';
@@ -8,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:conquista_mundo/services/recordes.dart';
 import 'package:conquista_mundo/services/som.dart';
+import 'package:conquista_mundo/services/tempo_sessao.dart';
 import 'package:conquista_mundo/services/velocidade_salva.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -146,7 +149,7 @@ void main() {
   );
 
   testWidgets(
-    'o menu de velocidade oferece 0,25× 0,5× 1× 1,5× 2× 3× e a escolha muda o ritmo da produção',
+    'o painel Ritmo (um botão só no topo) oferece 0,25× 0,5× 1× 1,5× 2× 3× e a escolha muda o ritmo da produção',
     (tester) async {
       final s = await abrir(tester);
       await comecarEm(tester, s, bra);
@@ -160,24 +163,41 @@ void main() {
         return s.partida.estado[bra].tropas - antes;
       }
 
-      Future<void> escolher(String rotulo) async {
-        await tester.tap(find.byKey(const Key('velocidade')));
+      Future<void> abrirRitmo() async {
+        await tester.tap(find.byKey(const Key('ritmo')));
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.text('Velocidade do jogo: $rotulo').last);
+      }
+
+      Future<void> fecharRitmo() async {
+        await tester.tap(find.byIcon(Icons.close).last);
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
       }
 
       final normal = await ganhoEm1s();
-      await tester.tap(find.byKey(const Key('velocidade')));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
+      await abrirRitmo();
+      expect(find.byKey(const Key('painel_ritmo')), findsOneWidget);
       for (final r in ['0,25×', '0,5×', '1×', '1,5×', '2×', '3×']) {
-        expect(find.text('Velocidade do jogo: $r'), findsWidgets, reason: r);
+        expect(find.byKey(Key('velocidade_$r')), findsOneWidget, reason: r);
       }
-      await tester.tap(find.text('Velocidade do jogo: 3×').last);
+      for (final r in ['0,25×', '0,5×', '1×', '1,5×', '2,5×']) {
+        expect(find.byKey(Key('producao_$r')), findsOneWidget, reason: r);
+      }
+      await tester.tap(find.byKey(const Key('velocidade_3×')));
       await tester.pump(const Duration(milliseconds: 300));
       expect(s.velocidade, 3);
+      expect(
+        find.byKey(const Key('painel_ritmo')),
+        findsOneWidget,
+        reason: 'escolher não fecha: dá para mudar as duas',
+      );
+      await fecharRitmo();
+      expect(find.byKey(const Key('painel_ritmo')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('rotulo_velocidade'))).data,
+        '3×',
+      );
       final sp = await SharedPreferences.getInstance();
       expect(
         sp.getDouble(VelocidadeSalva.chave),
@@ -186,7 +206,10 @@ void main() {
       );
       expect(await ganhoEm1s(), closeTo(normal * 3, 0.3));
 
-      await escolher('0,25×');
+      await abrirRitmo();
+      await tester.tap(find.byKey(const Key('velocidade_0,25×')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await fecharRitmo();
       expect(s.velocidade, 0.25);
       expect(await ganhoEm1s(), closeTo(normal * 0.25, 0.1));
     },
@@ -197,10 +220,7 @@ void main() {
   ) async {
     final s = await abrir(tester);
     await comecarEm(tester, s, bra);
-    expect(
-      tester.getTopLeft(find.byKey(const Key('velocidade'))).dy,
-      lessThan(80),
-    );
+    expect(tester.getTopLeft(find.byKey(const Key('ritmo'))).dy, lessThan(80));
   });
 
   Future<JogoScreenState> comPartida(WidgetTester tester) async {
@@ -259,10 +279,16 @@ void main() {
   );
 
   testWidgets(
-    'cada rival sozinho é "Neutro" e tem os botões Aliar-se e Guerra na própria linha (sem diálogo)',
+    'placar: cada rival sozinho é "Neutro" e tem os botões Aliar-se e Guerra na própria linha; você aparece na lista',
     (tester) async {
       final s = await comPartida(tester);
       await abrirPainel(tester);
+      expect(find.byKey(const Key('jogador_0')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('estado_0'))).data,
+        'Você',
+      );
+      expect(find.byKey(const Key('aliar_0')), findsNothing);
       for (var f = 1; f <= 3; f++) {
         expect(find.byKey(Key('estado_$f')), findsOneWidget);
         expect(
@@ -273,7 +299,11 @@ void main() {
         expect(find.byKey(Key('guerra_$f')), findsOneWidget);
       }
       expect(
-        find.byKey(const Key('reforcos')),
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('reforcos'),
+        ),
         findsNothing,
         reason: 'sem aliados, sem pedir reforços',
       );
@@ -285,16 +315,53 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
         'Em guerra',
       );
+      // já em guerra: o botão Guerra fica no lugar, apagado, e tocado explica (botões fixos)
+      expect(find.byKey(const Key('guerra_1')), findsOneWidget);
       expect(
-        find.byKey(const Key('guerra_1')),
-        findsNothing,
-        reason: 'já em guerra: o botão Guerra some',
+        tester
+            .widget<Opacity>(
+              find
+                  .ancestor(
+                    of: find.byKey(const Key('guerra_1')),
+                    matching: find.byType(Opacity),
+                  )
+                  .first,
+            )
+            .opacity,
+        lessThan(1),
+      );
+      await tester.tap(find.byKey(const Key('guerra_1')));
+      await bomba(tester);
+      expect(
+        find.textContaining('Você já está em guerra com Azuis'),
+        findsOneWidget,
       );
       expect(
         find.byKey(const Key('aliar_1')),
         findsOneWidget,
         reason: 'dá para propor aliança a quem está em guerra',
       );
+    },
+  );
+
+  testWidgets(
+    'placar: as linhas vão do maior para o menor em territórios, você incluído',
+    (tester) async {
+      final s = await comPartida(tester);
+      final p = s.partida;
+      var dados = 0;
+      for (final i in p.mundo.jogaveis) {
+        if (p.estado[i].dono == kNeutro && dados < 3) {
+          p.estado[i].dono = 2;
+          dados++;
+        }
+      }
+      p.avancar(0.05);
+      expect(p.contagem[2], greaterThan(p.contagem[kJogador]));
+      await abrirPainel(tester);
+      final y2 = tester.getTopLeft(find.byKey(const Key('jogador_2'))).dy;
+      final y0 = tester.getTopLeft(find.byKey(const Key('jogador_0'))).dy;
+      expect(y2, lessThan(y0), reason: 'quem tem mais países fica em cima');
     },
   );
 
@@ -312,7 +379,7 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
         'Aliado',
       );
-      expect(find.byKey(const Key('reforcos')), findsOneWidget);
+      expect(find.byKey(const Key('reforcos_1')), findsOneWidget);
 
       s.partida.estado[bra].tropas = 1;
       s.partida.exigeAvioesForcado =
@@ -345,8 +412,7 @@ void main() {
       expect(s.partida.membrosAlianca(kJogador), {kJogador, 1});
       expect(s.partida.cabeAlianca(kJogador, 3), isTrue, reason: 'vaga livre');
       await abrirPainel(tester);
-      // v0.21.2: o eliminado aparece apagado no rodapé "Eliminados", fora dos grupos
-      expect(find.byKey(const Key('grupo_2')), findsNothing);
+      // v0.21.2: o eliminado aparece apagado no rodapé "Eliminados", sem botões
       expect(
         find.descendant(
           of: find.byKey(const Key('eliminados')),
@@ -355,6 +421,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('eliminado'), findsOneWidget);
+      expect(find.byKey(const Key('guerra_2')), findsNothing);
+      expect(find.byKey(const Key('reforcos_2')), findsNothing);
     },
   );
 
@@ -380,22 +448,24 @@ void main() {
       expect(p.viva(1), isTrue, reason: 'aviões no ar');
       await abrirPainel(tester);
       expect(find.byKey(const Key('fora_1')), findsOneWidget);
-      expect(find.text('sem território: só aviões no ar'), findsOneWidget);
+      expect(find.text('só aviões no ar'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
         'Sem território',
       );
+      // fixo e apagado: tocado, explica em vez de pedir
+      await tester.tap(find.byKey(const Key('reforcos_1')));
+      await bomba(tester);
+      expect(find.textContaining('não tem mais território'), findsOneWidget);
       expect(
-        tester
-            .widget<OutlinedButton>(find.byKey(const Key('reforcos')))
-            .onPressed,
-        isNull,
+        p.esquadroes.where((e) => e.dono == 1 && e.destino == bra),
+        isEmpty,
       );
     },
   );
 
   testWidgets(
-    'os aliados aparecem lado a lado, em colunas na mesma linha, com um só "Aliado" e um só botão Reforços',
+    'os aliados ficam marcados pela borda verde, cada um com Reforços e Guerra; Guerra num aliado rompe a aliança toda',
     (tester) async {
       final s = await comPartida(tester);
       s.partida.estado[bra].tropas = 99;
@@ -403,28 +473,27 @@ void main() {
       expect(s.partida.propor(kJogador, 1), RespostaAlianca.aceitou);
       expect(s.partida.propor(kJogador, 2), RespostaAlianca.aceitou);
       await abrirPainel(tester);
-      final a = tester.getTopLeft(find.byKey(const Key('jogador_1')));
-      final b = tester.getTopLeft(find.byKey(const Key('jogador_2')));
-      expect(a.dy, closeTo(b.dy, 1), reason: 'na mesma linha');
-      expect(
-        b.dx,
-        greaterThan(a.dx + 60),
-        reason: 'uma coluna depois da outra',
-      );
-      expect(find.text('Aliado'), findsOneWidget);
-      expect(find.byKey(const Key('reforcos')), findsOneWidget);
-      expect(find.byKey(const Key('aliar_1')), findsNothing);
-      expect(
-        find.byKey(const Key('guerra_1')),
-        findsOneWidget,
-        reason: 'aliado também tem Guerra: é como se rompe a aliança',
-      );
-      // o terceiro rival continua sozinho na linha dele
+      for (final f in [1, 2]) {
+        final linha = tester.widget<Container>(find.byKey(Key('jogador_$f')));
+        final borda = (linha.decoration! as BoxDecoration).border! as Border;
+        expect(borda.left.color, kVerde, reason: 'aliado $f');
+        expect(
+          tester.widget<Text>(find.byKey(Key('estado_$f'))).data,
+          'Aliado',
+        );
+        expect(find.byKey(Key('reforcos_$f')), findsOneWidget);
+        expect(find.byKey(Key('aliar_$f')), findsNothing);
+        expect(find.byKey(Key('guerra_$f')), findsOneWidget);
+      }
+      // o terceiro rival continua sozinho, sem borda
       expect(find.byKey(const Key('aliar_3')), findsOneWidget);
+      final l3 = tester.widget<Container>(find.byKey(const Key('jogador_3')));
+      expect(
+        ((l3.decoration! as BoxDecoration).border! as Border).left.color,
+        Colors.transparent,
+      );
       expect(s.partida.membrosAlianca(kJogador), {kJogador, 1, 2});
-      expect(find.textContaining('Sua aliança'), findsNothing);
-      expect(find.textContaining('Aliar-se: em'), findsNothing);
-      // Guerra num aliado rompe a aliança com os dois (a linha toda)
+      // Guerra num aliado rompe a aliança com os dois
       await tester.tap(find.byKey(const Key('guerra_1')));
       await bomba(tester);
       expect(s.partida.aliados(kJogador, 1), isFalse);
@@ -438,7 +507,7 @@ void main() {
   );
 
   testWidgets(
-    'uma aliança de rivais aparece junta, em colunas, como "Inimigo", com Aliar-se e Guerra para os dois de uma vez',
+    'uma aliança de rivais fica marcada pela mesma borda, como "Inimigo", com Aliar-se e Guerra para os dois de uma vez',
     (tester) async {
       final s = await comPartida(tester);
       s.partida.exigeAvioesForcado = 0;
@@ -447,13 +516,22 @@ void main() {
       }
       expect(s.partida.propor(2, 3), RespostaAlianca.aceitou);
       await abrirPainel(tester);
-      final a = tester.getTopLeft(find.byKey(const Key('jogador_2')));
-      final b = tester.getTopLeft(find.byKey(const Key('jogador_3')));
-      expect(a.dy, closeTo(b.dy, 1));
-      expect(
-        tester.widget<Text>(find.byKey(const Key('estado_2'))).data,
-        'Inimigo',
-      );
+      Color borda(int f) =>
+          ((tester.widget<Container>(find.byKey(Key('jogador_$f'))).decoration!
+                          as BoxDecoration)
+                      .border!
+                  as Border)
+              .left
+              .color;
+      expect(borda(2), borda(3));
+      expect(borda(2), isNot(Colors.transparent));
+      expect(borda(2), isNot(kVerde));
+      for (final f in [2, 3]) {
+        expect(
+          tester.widget<Text>(find.byKey(Key('estado_$f'))).data,
+          'Inimigo',
+        );
+      }
       expect(
         tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
         'Neutro',
@@ -485,7 +563,7 @@ void main() {
         if (s.partida.estado[i].dono == 1) s.partida.estado[i].tropas = 60;
       }
       await abrirPainel(tester);
-      await tester.tap(find.byKey(const Key('reforcos')));
+      await tester.tap(find.byKey(const Key('reforcos_1')));
       await bomba(tester);
       expect(find.textContaining('Azuis mandaram'), findsOneWidget);
       final voando = s.partida.esquadroes.where((e) => e.dono == 1).toList();
@@ -495,7 +573,7 @@ void main() {
         isTrue,
         reason: 'o território mais fraco do jogador',
       );
-      await tester.tap(find.byKey(const Key('reforcos')));
+      await tester.tap(find.byKey(const Key('reforcos_1')));
       await bomba(tester);
       expect(find.textContaining('já ajudaram há pouco'), findsOneWidget);
     },
@@ -670,7 +748,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(s.selecao, {bra});
       expect(s.partida.esquadroes, isEmpty, reason: 'segurar não divide');
-      expect(find.byType(PopupMenuItem<double>), findsNothing);
+      expect(find.byKey(const Key('painel_ritmo')), findsNothing);
       expect(find.textContaining('manda só 50%'), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
     },
@@ -697,19 +775,133 @@ void main() {
   );
 
   testWidgets(
-    'a velocidade dos aviões novos muda pelo botão do topo, no jogo',
+    'cronômetro da sessão: coração no canto de baixo à direita, e conta também com o jogo pausado',
     (tester) async {
+      var agora = DateTime(2026, 12, 15, 10);
+      TempoSessao.agora = () => agora;
+      TempoSessao.zerar();
+      addTearDown(() {
+        TempoSessao.agora = DateTime.now;
+        TempoSessao.zerar();
+      });
       final s = await comPartida(tester);
-      expect(s.partida.producaoVivo, 1);
-      await tester.tap(find.byKey(const Key('producao')));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Aviões novos: 2,5×').last);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(s.partida.producaoVivo, 2.5);
+      final relogio = find.byKey(const Key('relogio_sessao'));
+      expect(tester.widget<Text>(relogio).data, '0:00');
+      final canto = tester.getRect(find.byKey(const Key('coracao')));
+      expect(canto.right, closeTo(800 - 10, 1));
+      expect(canto.bottom, closeTo(400 - 6, 1));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('coracao')),
+          matching: find.byType(CoracaoEcg),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('pausar')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.pausado, isTrue);
+      agora = agora.add(const Duration(minutes: 1, seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<Text>(relogio).data, '1:05');
+      expect(
+        s.jogado,
+        lessThan(1),
+        reason: 'o tempo da partida para; o da sessão não',
+      );
     },
   );
+
+  testWidgets(
+    'tempo de jogo: o coração programa 5 min com a hora de Brasília; avisa "Falta 1 minuto" e, no fim, só avisa (o jogo não para)',
+    (tester) async {
+      // 23:00 UTC = 20:00 em Brasília
+      var agora = DateTime.utc(2026, 12, 15, 23);
+      TempoSessao.agora = () => agora;
+      TempoSessao.zerar();
+      addTearDown(() {
+        TempoSessao.agora = DateTime.now;
+        TempoSessao.zerar();
+      });
+      final s = await comPartida(tester);
+      await tester.tap(find.byKey(const Key('coracao')));
+      await bomba(tester);
+      expect(s.pausado, isFalse, reason: 'a janela do coração não pausa');
+      expect(find.text('até 20:05'), findsOneWidget);
+      expect(
+        find.text('Escolha os minutos para ver a que horas termina.'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.descendant(
+                of: find.byKey(const Key('avisar_tempo')),
+                matching: find.byWidgetPredicate((w) => w is FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+        reason: 'sem minutos escolhidos, AVISAR fica apagado',
+      );
+      await tester.tap(find.byKey(const Key('meta_5')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('termina_as'))).data,
+        'Termina às 20:05 (horário de Brasília)',
+      );
+      await tester.tap(find.byKey(const Key('avisar_tempo')));
+      await bomba(tester);
+      expect(TempoSessao.falta, const Duration(minutes: 5));
+      expect(
+        tester.widget<Text>(find.byKey(const Key('falta_meta'))).data,
+        'faltam 5:00',
+      );
+      expect(find.byKey(const Key('falta_1_min')), findsNothing);
+
+      agora = agora.add(const Duration(minutes: 4, seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('falta_1_min')), findsOneWidget);
+      expect(find.text('Falta 1 minuto'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('contagem_final'))).data,
+        '0:59',
+      );
+      expect(find.text('termina às 20:05'), findsOneWidget);
+
+      agora = agora.add(const Duration(minutes: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('falta_1_min')), findsNothing);
+      expect(find.byKey(const Key('tempo_terminou')), findsOneWidget);
+      expect(find.text('Terminou seu tempo'), findsOneWidget);
+      expect(find.text('Bom descanso!'), findsOneWidget);
+      expect(s.pausado, isFalse, reason: 'só um aviso: o jogo não para');
+      final t0 = s.partida.tempo;
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(s.partida.tempo, greaterThan(t0));
+      await tester.tap(find.byKey(const Key('fechar_aviso_tempo')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('tempo_terminou')), findsNothing);
+      expect(TempoSessao.falta, isNull);
+    },
+  );
+
+  testWidgets('a velocidade dos aviões novos muda pelo painel Ritmo, no jogo', (
+    tester,
+  ) async {
+    final s = await comPartida(tester);
+    expect(s.partida.producaoVivo, 1);
+    await tester.tap(find.byKey(const Key('ritmo')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('producao_2,5×')));
+    await bomba(tester);
+    expect(s.partida.producaoVivo, 2.5);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await bomba(tester);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('rotulo_producao'))).data,
+      '2,5×',
+    );
+  });
 
   testWidgets('o resumo do fim da partida tem o gráfico e a duração', (
     tester,
@@ -1457,8 +1649,8 @@ void main() {
         'melhorar',
         'continentes',
         'jogadores',
-        'velocidade',
-        'producao',
+        'ritmo',
+        'coracao',
         'pausar',
       ]) {
         expect(find.byKey(Key(k)), findsOneWidget, reason: k);
@@ -1500,8 +1692,8 @@ void main() {
         'melhorar',
         'continentes',
         'jogadores',
-        'velocidade',
-        'producao',
+        'ritmo',
+        'coracao',
         'pausar',
         'caixa',
         'mercado',
@@ -1616,7 +1808,10 @@ void main() {
       await comecarEm(tester, s, bra);
       await tester.tap(find.byKey(const Key('salvar_jogo')));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('O desafio do dia não se salva: vale uma tentativa só'), findsOneWidget);
+      expect(
+        find.text('O desafio do dia não se salva: vale uma tentativa só'),
+        findsOneWidget,
+      );
       expect(await tester.runAsync(JogosSalvos.carregar), isEmpty);
     },
   );

@@ -23,6 +23,8 @@ import 'como_jogar_economia.dart';
 import 'continentes_bar.dart';
 import 'jogadores_panel.dart';
 import 'mapa_painter.dart';
+import 'estilo_jogo.dart';
+import 'relogio_sessao.dart';
 
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
 const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
@@ -576,12 +578,11 @@ class JogoScreenState extends State<JogoScreen>
           return Badge(
             isLabelVisible: n > 0,
             label: Text('$n'),
+            backgroundColor: kLaranja,
+            textColor: kTinta,
             child: IconButton.filled(
               key: const Key('mercado'),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white70,
-                foregroundColor: Cores.texto,
-              ),
+              style: estiloBotaoTopo(),
               onPressed: partida.acabou ? null : abrirMercado,
               icon: const Icon(Icons.storefront),
               tooltip: 'Mercado',
@@ -607,6 +608,45 @@ class JogoScreenState extends State<JogoScreen>
     await showDialog<void>(
       context: context,
       builder: (_) => _BancoDialog(partida: partida),
+    );
+    if (mounted) setState(() {});
+  }
+
+  /// O coração do canto: quanto tempo você joga e o aviso de tempo de jogo. Não pausa o jogo.
+  Future<void> abrirTempoDeJogo() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => const TempoDeJogoDialog(),
+    );
+    if (mounted) setState(() {});
+  }
+
+  /// Ritmo (V-A, v0.24.0): a velocidade do jogo e a dos aviões novos num painel só, embaixo do
+  /// botão do topo. Não pausa o jogo; tocar fora fecha.
+  Future<void> abrirRitmo() async {
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Fechar',
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 150),
+      pageBuilder: (ctx, _, _) => SafeArea(
+        child: Align(
+          alignment: Alignment.topRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 62, 10, 8),
+            child: _PainelRitmo(
+              velocidade: () => velocidade,
+              producao: () => partida.producaoVivo,
+              aoVelocidade: (v) {
+                setState(() => velocidade = v);
+                VelocidadeSalva.guardar(v);
+              },
+              aoProducao: (v) => setState(() => partida.producaoVivo = v),
+            ),
+          ),
+        ),
+      ),
     );
     if (mounted) setState(() {});
   }
@@ -761,11 +801,9 @@ class JogoScreenState extends State<JogoScreen>
                     padding: const EdgeInsets.all(8),
                     child: Row(
                       children: [
+                        // topo escuro (v0.24.0), no estilo das janelas novas
                         IconButton.filled(
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white70,
-                            foregroundColor: Cores.texto,
-                          ),
+                          style: estiloBotaoTopo(),
                           onPressed: () => Navigator.of(context).maybePop(),
                           icon: const Icon(Icons.arrow_back),
                           tooltip: 'Menu',
@@ -792,14 +830,7 @@ class JogoScreenState extends State<JogoScreen>
                         if (partida.iniciada) ...[
                           IconButton.filled(
                             key: const Key('automatico'),
-                            style: IconButton.styleFrom(
-                              backgroundColor: automatico
-                                  ? Cores.texto
-                                  : Colors.white70,
-                              foregroundColor: automatico
-                                  ? Colors.white
-                                  : Cores.texto,
-                            ),
+                            style: estiloBotaoTopo(ativo: automatico),
                             onPressed: _alternarAutomatico,
                             icon: const Icon(Icons.call_split),
                             tooltip: automatico
@@ -815,14 +846,19 @@ class JogoScreenState extends State<JogoScreen>
                             !partida.acabou) ...[
                           IconButton.filled(
                             key: const Key('melhorar'),
-                            style: IconButton.styleFrom(
-                              backgroundColor: _selecao.length == 1
-                                  ? const Color(0xFFFFD84D)
-                                  : Colors.white38,
-                              foregroundColor: _selecao.length == 1
-                                  ? Cores.texto
-                                  : Colors.black38,
-                            ),
+                            style: _selecao.length == 1
+                                ? IconButton.styleFrom(
+                                    backgroundColor: const Color(0xFFFFD84D),
+                                    foregroundColor: Cores.texto,
+                                    side: const BorderSide(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
+                                  )
+                                : estiloBotaoTopo().copyWith(
+                                    foregroundColor:
+                                        const WidgetStatePropertyAll(kB54),
+                                  ),
                             onPressed: _selecao.length == 1
                                 ? (partida.economia
                                       ? abrirEvolucoes
@@ -843,12 +879,7 @@ class JogoScreenState extends State<JogoScreen>
                         if (partida.regiao == null) ...[
                           IconButton.filled(
                             key: const Key('continentes'),
-                            style: IconButton.styleFrom(
-                              backgroundColor: barraContinentes
-                                  ? Colors.white
-                                  : Colors.white70,
-                              foregroundColor: Cores.texto,
-                            ),
+                            style: estiloBotaoTopo(ativo: barraContinentes),
                             onPressed: () => setState(
                               () => barraContinentes = !barraContinentes,
                             ),
@@ -866,10 +897,7 @@ class JogoScreenState extends State<JogoScreen>
                           ),
                           child: IconButton.filled(
                             key: const Key('jogadores'),
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.white70,
-                              foregroundColor: Cores.texto,
-                            ),
+                            style: estiloBotaoTopo(),
                             onPressed: partida.iniciada ? abrirJogadores : null,
                             icon: const Icon(Icons.groups),
                             tooltip: 'Jogadores',
@@ -880,115 +908,64 @@ class JogoScreenState extends State<JogoScreen>
                           _Relogio(partida: partida, repaint: _quadro),
                           const SizedBox(width: 8),
                         ],
-                        PopupMenuButton<double>(
-                          key: const Key('velocidade'),
-                          tooltip: 'Velocidade do jogo',
-                          initialValue: velocidade,
-                          onSelected: (v) {
-                            setState(() => velocidade = v);
-                            VelocidadeSalva.guardar(v);
-                          },
-                          itemBuilder: (_) => [
-                            for (final v in kVelocidades)
-                              PopupMenuItem(
-                                value: v,
-                                child: Text(
-                                  'Velocidade do jogo: ${rotuloVelocidade(v)}',
-                                ),
-                              ),
-                          ],
-                          child: Container(
-                            constraints: const BoxConstraints(
-                              minWidth: 64,
-                              minHeight: 48,
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: Colors.white70,
-                              shape: BoxShape.rectangle,
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(24),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.speed,
-                                  size: 20,
-                                  color: Cores.texto,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  rotuloVelocidade(velocidade),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 16,
-                                    color: Cores.texto,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        // V-A (v0.24.0): um botão só, com a velocidade do jogo e a dos aviões
+                        // novos; tocado, abre o painel Ritmo
+                        Material(
+                          color: kHudFundo,
+                          shape: const StadiumBorder(
+                            side: BorderSide(color: kB24, width: 1.5),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        PopupMenuButton<double>(
-                          key: const Key('producao'),
-                          tooltip: 'Velocidade dos aviões novos',
-                          initialValue: partida.producaoVivo,
-                          onSelected: (v) =>
-                              setState(() => partida.producaoVivo = v),
-                          itemBuilder: (_) => [
-                            for (final v in kProducoes)
-                              PopupMenuItem(
-                                value: v,
-                                child: Text(
-                                  'Aviões novos: ${rotuloVelocidade(v)}',
-                                ),
+                          child: InkWell(
+                            key: const Key('ritmo'),
+                            customBorder: const StadiumBorder(),
+                            onTap: abrirRitmo,
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
                               ),
-                          ],
-                          child: Container(
-                            constraints: const BoxConstraints(
-                              minWidth: 64,
-                              minHeight: 48,
-                            ),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: Colors.white70,
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(24),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.flight_takeoff,
-                                  size: 18,
-                                  color: Cores.texto,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  rotuloVelocidade(partida.producaoVivo),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 16,
-                                    color: Cores.texto,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.speed,
+                                    size: 20,
+                                    color: Colors.white,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    rotuloVelocidade(velocidade),
+                                    key: const Key('rotulo_velocidade'),
+                                    style: estiloJogo(15),
+                                  ),
+                                  Container(
+                                    width: 1.5,
+                                    height: 20,
+                                    color: kB24,
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.flight_takeoff,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    rotuloVelocidade(partida.producaoVivo),
+                                    key: const Key('rotulo_producao'),
+                                    style: estiloJogo(15),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         IconButton.filled(
                           key: const Key('pausar'),
-                          style: IconButton.styleFrom(
-                            backgroundColor: Colors.white70,
-                            foregroundColor: Cores.texto,
-                          ),
+                          style: estiloBotaoTopo(),
                           onPressed: () => setState(() => _pausado = !_pausado),
                           icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
                           tooltip: _pausado ? 'Continuar' : 'Pausar',
@@ -1058,11 +1035,6 @@ class JogoScreenState extends State<JogoScreen>
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                right: 10,
-                bottom: 4 + (barraContinentes ? ContinentesBar.altura : 0),
-                child: _AlertaAtaque(partida: partida, repaint: _quadro),
               ),
               // o convite fica no canto de baixo, pequeno: o mapa (com os territórios de quem convida
               // pulsando) continua à vista
@@ -1179,6 +1151,17 @@ class JogoScreenState extends State<JogoScreen>
                     ),
                   ),
                 ),
+              // canto de baixo à direita (v0.24.0): o coração com o cronômetro da sessão (tocado,
+              // programa o tempo de jogo), os avisos desse tempo e, logo acima do coração, os
+              // segundos dos ataques que vêm para você
+              Positioned(
+                right: 10,
+                bottom: 6 + (barraContinentes ? ContinentesBar.altura : 0),
+                child: CantoSessao(
+                  aoTocar: abrirTempoDeJogo,
+                  meio: _AlertaAtaque(partida: partida, repaint: _quadro),
+                ),
+              ),
               if (partida.acabou)
                 _FimDeJogo(
                   venceu: partida.resultado == Resultado.vitoria,
@@ -1688,19 +1671,148 @@ class _Relogio extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: r <= 30 ? const Color(0xFFFFB4A8) : Colors.white70,
+          color: r <= 30 ? const Color(0xFF8B1E1E) : kHudFundo,
           borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: r <= 30 ? kVermelho : kB24, width: 1.5),
         ),
         child: Text(
           '${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}',
-          style: const TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 16,
-            color: Cores.texto,
-          ),
+          style: estiloJogo(16),
         ),
       );
     },
+  );
+}
+
+/// Painel Ritmo (V-A, v0.24.0): as duas velocidades em pílulas, cada uma com uma frase do que faz.
+/// Escolher não fecha (dá para mudar as duas); o ✕ ou um toque fora fecham.
+class _PainelRitmo extends StatefulWidget {
+  const _PainelRitmo({
+    required this.velocidade,
+    required this.producao,
+    required this.aoVelocidade,
+    required this.aoProducao,
+  });
+
+  final double Function() velocidade;
+  final double Function() producao;
+  final ValueChanged<double> aoVelocidade;
+  final ValueChanged<double> aoProducao;
+
+  @override
+  State<_PainelRitmo> createState() => _PainelRitmoState();
+}
+
+class _PainelRitmoState extends State<_PainelRitmo> {
+  Widget _linha({
+    required String prefixo,
+    required IconData icone,
+    required Color cor,
+    required String nome,
+    required String dica,
+    required List<double> valores,
+    required double atual,
+    required ValueChanged<double> aoEscolher,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          quadradoJogo(icone, cor, lado: 26),
+          const SizedBox(width: 8),
+          Text(nome, style: estiloJogo(15)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              dica,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: estiloJogo(11.5, cor: kB70, peso: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          for (var i = 0; i < valores.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: PilulaJogo(
+                key: Key('${prefixo}_${rotuloVelocidade(valores[i])}'),
+                texto: rotuloVelocidade(valores[i]),
+                escolhida: valores[i] == atual,
+                aoTocar: () => setState(() => aoEscolher(valores[i])),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Material(
+    key: const Key('painel_ritmo'),
+    color: kNoiteJanela,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: const BorderSide(color: kB24, width: 2),
+    ),
+    elevation: 0,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 470,
+        maxHeight: MediaQuery.sizeOf(context).height - 80,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 10, 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                quadradoJogo(Icons.speed, kAzul),
+                const SizedBox(width: 10),
+                Text('Ritmo', style: estiloJogo(20)),
+                const Spacer(),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: IconButton.styleFrom(
+                    backgroundColor: kB12,
+                    foregroundColor: kB70,
+                  ),
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Fechar',
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            _linha(
+              prefixo: 'velocidade',
+              icone: Icons.speed,
+              cor: kAzul,
+              nome: 'Jogo',
+              dica: 'tudo acelera: aviões, voo e rivais',
+              valores: kVelocidades,
+              atual: widget.velocidade(),
+              aoEscolher: widget.aoVelocidade,
+            ),
+            const SizedBox(height: 14),
+            _linha(
+              prefixo: 'producao',
+              icone: Icons.flight_takeoff,
+              cor: kVerde,
+              nome: 'Aviões novos',
+              dica: 'só a produção, para todos',
+              valores: kProducoes,
+              atual: widget.producao(),
+              aoEscolher: widget.aoProducao,
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
@@ -1983,8 +2095,10 @@ class _Caixa extends StatelessWidget {
       final ultima = d != null && d.faltas >= e.p.faltasFimDeJogo - 1;
       final pisca = ultima && (partida.tempo * 2).floor().isEven;
       return Material(
-        color: pisca ? const Color(0xFFFF8A80) : Colors.white70,
-        shape: const StadiumBorder(),
+        color: pisca ? const Color(0xFF8B1E1E) : kHudFundo,
+        shape: StadiumBorder(
+          side: BorderSide(color: ultima ? kVermelho : kB24, width: 1.5),
+        ),
         child: InkWell(
           key: const Key('caixa'),
           customBorder: const StadiumBorder(),
@@ -2001,23 +2115,27 @@ class _Caixa extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${_dinheiro(e.dinheiro[kJogador])}  +${_umaCasa(partida.rendaDe(kJogador))}/s',
-                      key: const Key('dinheiro'),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                        color: Cores.texto,
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: _dinheiro(e.dinheiro[kJogador])),
+                          TextSpan(
+                            text: '  +${_umaCasa(partida.rendaDe(kJogador))}/s',
+                            style: estiloJogo(13, cor: kVerdeClaro),
+                          ),
+                        ],
                       ),
+                      key: const Key('dinheiro'),
+                      style: estiloJogo(15),
                     ),
                     if (d != null)
                       Text(
                         'Deve ${_dinheiro(d.devido)} · ${_mmss(d.vence - partida.tempo)}',
                         key: const Key('divida'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 11,
-                          color: ultima ? const Color(0xFF8B0000) : Cores.texto,
+                        style: estiloJogo(
+                          11,
+                          cor: ultima ? const Color(0xFFFF8A80) : kLaranja,
+                          peso: FontWeight.w800,
                         ),
                       ),
                   ],
@@ -2319,6 +2437,160 @@ class _BancoDialog extends StatefulWidget {
 class _BancoDialogState extends State<_BancoDialog> {
   String? _mensagem;
 
+  /// O cartão dourado (B-B, v0.24.0): o saldo, ou quanto deve, com o seu emblema.
+  Widget _cartao(Partida p, Divida? d) {
+    final e = p.eco!;
+    const escuro = Color(0xFF3A2A00);
+    return Container(
+      key: const Key('cartao_banco'),
+      width: 250,
+      height: 156,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF2C14E), Color(0xFFB8860B), Color(0xFF7A5A0B)],
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'HELLO BANK',
+                style: estiloJogo(12, cor: escuro, espaco: 2.4),
+              ),
+              const Spacer(),
+              const Icon(Icons.contactless, color: escuro, size: 20),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: 34,
+            height: 25,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8D9A0),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: const Color(0xFF9C7A1E)),
+            ),
+          ),
+          const Spacer(),
+          Text(
+            d == null
+                ? _dinheiro(e.dinheiro[kJogador])
+                : 'DEVE ${_dinheiro(d.devido)}',
+            maxLines: 1,
+            style: estiloJogo(
+              d == null ? 32 : 26,
+              cor: d == null ? kTinta : const Color(0xFF7A0E0E),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  d == null
+                      ? '+${_umaCasa(p.rendaDe(kJogador))} por segundo'
+                      : 'você tem ${_dinheiro(e.dinheiro[kJogador])} · +${_umaCasa(p.rendaDe(kJogador))}/s',
+                  maxLines: 1,
+                  style: estiloJogo(12, cor: escuro, peso: FontWeight.w800),
+                ),
+              ),
+              EmblemaIcone(kJogador, tamanho: 24),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A linha do prazo: do momento em que pegou até o vencimento.
+  Widget _linhaPrazo(double feito, String esquerda, Widget direita) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        height: 20,
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Container(
+              height: 8,
+              decoration: BoxDecoration(
+                color: kB12,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            FractionallySizedBox(
+              widthFactor: feito.clamp(0.03, 1.0),
+              child: Container(
+                height: 8,
+                decoration: BoxDecoration(
+                  color: kLaranja,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: kNoite,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: kLaranja, width: 3),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      Row(
+        children: [
+          Text(
+            esquerda,
+            style: estiloJogo(11, cor: kB54, peso: FontWeight.w700),
+          ),
+          const Spacer(),
+          direita,
+        ],
+      ),
+    ],
+  );
+
+  /// As chances antes de o jogo acabar: um coração por falta que ainda cabe.
+  Widget _coracoes(int faltas, int limite, String texto, {Key? chave}) => Row(
+    children: [
+      for (var i = 0; i < limite; i++)
+        Padding(
+          padding: const EdgeInsets.only(right: 2),
+          child: Icon(
+            i < limite - faltas ? Icons.favorite : Icons.favorite_border,
+            color: const Color(0xFFFF6B6B),
+            size: 20,
+          ),
+        ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          texto,
+          key: chave,
+          style: estiloJogo(11.5, cor: kB70, peso: FontWeight.w600),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = widget.partida, e = p.eco!;
@@ -2326,102 +2598,163 @@ class _BancoDialogState extends State<_BancoDialog> {
     final limite = p.limiteEmprestimo(kJogador);
     final juros = (e.p.jurosIniciais * 100).round();
     final prazo = _mmss(e.p.prazoDivida);
-    // os botões ficam nas ações do diálogo, sempre à vista: na tela deitada do celular (~360 de
-    // altura) o texto rola e um botão dentro dele ficaria escondido
-    return AlertDialog(
-      title: const Text('Banco'),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} (+${_umaCasa(p.rendaDe(kJogador))} por segundo)',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+    final faltasMax = e.p.faltasFimDeJogo;
+    final pode = limite >= 1 && !p.acabou;
+    final direita = <Widget>[
+      if (d == null) ...[
+        rotuloJogo('PEGAR EMPRESTADO'),
+        const SizedBox(height: 8),
+        Opacity(
+          opacity: pode ? 1 : 0.4,
+          child: Material(
+            color: kVerde.withValues(alpha: 0.16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: kVerde, width: 2),
+            ),
+            child: InkWell(
+              key: const Key('pegar_emprestimo'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: pode
+                  ? () => setState(() {
+                      final v = p.pegarEmprestimo(kJogador);
+                      _mensagem =
+                          'Você pegou ${_dinheiro(v)}. Deve ${_dinheiro(e.divida[kJogador]!.devido)} em $prazo.';
+                    })
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.add_circle, color: kVerdeClaro, size: 28),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            limite < 1
+                                ? 'Sem renda'
+                                : 'PEGAR ${_dinheiro(limite)}',
+                            style: estiloJogo(19),
+                          ),
+                          Text(
+                            limite < 1
+                                ? 'sem dinheiro por segundo, o banco não empresta'
+                                : 'devolve ${_dinheiro((limite * (1 + e.p.jurosIniciais)).ceilToDouble())} em $prazo · juros de $juros%',
+                            style: estiloJogo(
+                              11.5,
+                              cor: kB70,
+                              peso: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 6),
-              if (d == null)
-                Text(
-                  'Empréstimo de até 1 minuto da sua renda, a $juros%, para pagar em $prazo; um por vez. '
-                  'Sem dinheiro no vencimento, renova com juros maiores (40%, depois 60%); a 3ª falta termina o jogo.',
-                  style: const TextStyle(fontSize: 13),
-                )
-              else ...[
-                Text(
-                  'Dívida: ${_dinheiro(d.devido)} · vence em ${_mmss(d.vence - p.tempo)}',
-                  key: const Key('banco_divida'),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  d.renovar
-                      ? 'Vai renovar no vencimento, mesmo com dinheiro: conta como falta.'
-                      : d.faltas >= e.p.faltasFimDeJogo - 1
-                      ? 'Última chance: não pagar no vencimento termina o jogo.'
-                      : d.faltas > 0
-                      ? '${d.faltas}ª falta: sem dinheiro no próximo vencimento, os juros sobem de novo.'
-                      : 'No vencimento, paga sozinho se houver dinheiro.',
-                  key: d.renovar ? const Key('vai_renovar') : null,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: d.renovar ? const Color(0xFF8B0000) : null,
-                  ),
-                ),
-              ],
-              if (_mensagem != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    _mensagem!,
-                    key: const Key('banco_msg'),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
-      ),
-      actions: [
-        if (d == null)
-          FilledButton(
-            key: const Key('pegar_emprestimo'),
-            onPressed: limite < 1 || p.acabou
-                ? null
-                : () => setState(() {
-                    final v = p.pegarEmprestimo(kJogador);
-                    _mensagem =
-                        'Você pegou ${_dinheiro(v)}. Deve ${_dinheiro(e.divida[kJogador]!.devido)} em $prazo.';
-                  }),
-            child: Text(
-              limite < 1
-                  ? 'Sem renda'
-                  : 'Pegar ${_dinheiro(limite)} (devolve ${_dinheiro((limite * (1 + e.p.jurosIniciais)).ceilToDouble())})',
+        const SizedBox(height: 10),
+        _linhaPrazo(
+          0,
+          'agora',
+          Text(
+            prazo,
+            style: estiloJogo(11, cor: kB70, peso: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 6),
+        _coracoes(
+          0,
+          faltasMax,
+          'Um por vez. Sem dinheiro no prazo, renova: 40%, depois 60%. Na $faltasMaxª falta, o jogo acaba.',
+        ),
+      ] else ...[
+        rotuloJogo('VENCIMENTO'),
+        const SizedBox(height: 6),
+        _linhaPrazo(
+          1 - (d.vence - p.tempo) / e.p.prazoDivida,
+          'pegou',
+          Text(
+            'vence em ${_mmss(d.vence - p.tempo)}',
+            key: const Key('banco_divida'),
+            style: estiloJogo(11.5, cor: kB70, peso: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _coracoes(
+          d.faltas,
+          faltasMax,
+          d.renovar
+              ? 'Vai renovar no vencimento, mesmo com dinheiro: conta como falta.'
+              : d.faltas >= faltasMax - 1
+              ? 'Última chance: não pagar no vencimento termina o jogo.'
+              : d.faltas > 0
+              ? '${d.faltas}ª falta: sem dinheiro no próximo vencimento, os juros sobem de novo.'
+              : 'No vencimento, paga sozinho se houver dinheiro.',
+          chave: d.renovar ? const Key('vai_renovar') : null,
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            BotaoJogo(
+              key: const Key('pagar_divida'),
+              texto: 'PAGAR AGORA',
+              icone: Icons.check_circle,
+              altura: 42,
+              aoTocar: e.dinheiro[kJogador] >= d.devido
+                  ? () => setState(() {
+                      p.pagarDivida(kJogador);
+                      _mensagem = 'Dívida paga!';
+                    })
+                  : null,
             ),
-          )
-        else ...[
-          OutlinedButton(
-            key: const Key('renovar_divida'),
-            onPressed: () =>
-                setState(() => p.pedirRenovacao(kJogador, !d.renovar)),
-            child: Text(d.renovar ? 'Não renovar' : 'Renovar'),
-          ),
-          FilledButton(
-            key: const Key('pagar_divida'),
-            onPressed: e.dinheiro[kJogador] >= d.devido
-                ? () => setState(() {
-                    p.pagarDivida(kJogador);
-                    _mensagem = 'Dívida paga!';
-                  })
-                : null,
-            child: const Text('Pagar agora'),
-          ),
-        ],
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Fechar'),
+            BotaoJogo(
+              key: const Key('renovar_divida'),
+              texto: d.renovar ? 'Não renovar' : 'Renovar',
+              icone: Icons.autorenew,
+              cor: d.renovar ? const Color(0xFFFF8A80) : kB70,
+              contorno: true,
+              altura: 42,
+              aoTocar: () =>
+                  setState(() => p.pedirRenovacao(kJogador, !d.renovar)),
+            ),
+          ],
         ),
       ],
+      if (_mensagem != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            _mensagem!,
+            key: const Key('banco_msg'),
+            style: estiloJogo(13, cor: kVerdeClaro, peso: FontWeight.w800),
+          ),
+        ),
+    ];
+    return JanelaJogo(
+      icone: Icons.account_balance,
+      cor: kOuro,
+      titulo: 'Banco',
+      largura: 660,
+      corpo: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _cartao(p, d),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: direita,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

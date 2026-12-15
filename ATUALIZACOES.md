@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.24.0 — 2026-12-15
+- **Janelas do jogo no estilo novo (as que você escolheu):** o topo do jogo ficou escuro. A velocidade do jogo e a dos aviões novos viraram um botão só, que abre o painel Ritmo com as duas em pílulas (V-A). O Banco tem o cartão dourado, a linha do prazo e corações para as chances (B-B). Os Jogadores viraram placar: você na lista, barra de territórios, aliança marcada na borda e botões redondos de aliar (ou reforços) e guerra (J-B).
+- **Coração no canto de baixo à direita:** mostra há quanto tempo você está jogando desde que abriu o jogo (pausas contam; abrir de novo zera). Tocando nele, você escolhe quanto quer jogar (5 a 60 min) e vê a hora de Brasília em que acaba. No último minuto aparece "Falta 1 minuto" com a contagem grande; no fim, só o aviso "Terminou seu tempo. Bom descanso!" (o jogo não para).
+
 ## v0.23.0 — 2026-12-15
 - **Menu novo (o layout B que você escolheu):** no início, uma lista à esquerda, como menu de videogame, e o título grande sobre o mapa. Cada item já diz o que importa: o Retomar com os minutos e quanto do mundo é seu, quantos jogos salvos há, as estrelas da campanha (9/21), as regras do desafio de hoje e o seu melhor recorde. O som virou um botão redondo no canto.
 - **NOVO JOGO em 4 passos com figuras:** (1) o modo em três cartazes, (2) quantos jogadores e o nível, com quando os rivais começam, (3) a sua cor e os aviões bônus, (4) neblina, duração e velocidade, e JOGAR. A coluna da esquerda mostra o que você já escolheu; tocar num passo volta até ele. O voltar do celular volta um passo em vez de fechar o jogo. O que não vale no modo escolhido fica apagado, com o motivo: a neblina no Simples, 10 min e Relâmpago no Economia.
@@ -72,6 +76,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Aviões que se cruzam se anulam:** se dois países inimigos mandam aviões um contra o outro, os grupos se encontram no ar e o menor some; só o saldo do maior segue e ataca. Chega de dois países trocando de dono sem parar. Aliados não se anulam.
 - **Botão de velocidade com explicação:** ícone de velocímetro e, no menu, "Velocidade do jogo: 1×" (como "Aviões novos" no botão do avião).
 - **Menu inicial:** CAMPANHA, DESAFIO DO DIA e RECORDES ficam numa linha só (o texto encolhe se faltar largura).
-
-## v0.18.0 — 2026-12-14
-- **Modo automático:** botão novo no topo da tela do jogo (fica escuro quando ligado). Com ele ligado, toque num país seu e os aviões dele se dividem sozinhos ao meio entre os **2 países seus com menos aviões**. Bom para quando você tem muitos países e alguns com aviões demais. Arrastar continua igual; para usar as melhorias com o automático ligado, segure o dedo no país.

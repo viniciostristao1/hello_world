@@ -71,7 +71,7 @@ void main() {
       await bomba(tester);
       expect(eco.divida[kJogador], isNull);
       expect(find.text('Dívida paga!'), findsOneWidget);
-      await tester.tap(find.text('Fechar'));
+      await tester.tap(find.byIcon(Icons.close).last);
       await bomba(tester);
       expect(find.byKey(const Key('divida')), findsNothing);
     },
@@ -178,7 +178,8 @@ void main() {
       expect(find.textContaining('Evoluções:'), findsOneWidget);
       expect(find.textContaining('Fortaleza'), findsNothing);
       expect(find.byKey(const Key('dinheiro_1')), findsOneWidget);
-      expect(find.textContaining('\$321'), findsOneWidget);
+      // no placar (J-B, v0.24.0) o $ é um ícone ao lado do número
+      expect(find.textContaining('321 +'), findsOneWidget);
     },
   );
 

@@ -42,7 +42,7 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - Passo 3 do NOVO JOGO: aparece "Sem neblina / Com neblina" quando o modo é Realista (`Config.neblina`; no Simples é ignorada).
 - Regra (`Partida.numeroVisivel`, alcance `kAlcanceVisao` = 330 unidades de mapa): o número de aviões de um país que não é seu nem de aliado só aparece se algum país seu ou de aliado está ao alcance; senão **não mostra valor nenhum** (sem "?"; decisão do dono, v0.15.1). A cor do dono continua visível; esquadrões em voo continuam visíveis. No painel Jogadores, a linha de aviões dos rivais some.
 - Decisão minha: o alcance (330) e o que fica escondido (só o número). A IA não é afetada pela neblina.
-- A velocidade dos aviões novos (produção) saiu do menu e virou botão no topo do jogo (`producao`, `Partida.producaoVivo`, muda a qualquer hora e vai no jogo salvo).
+- A velocidade dos aviões novos (produção) saiu do menu e fica no painel Ritmo do topo do jogo (botão `ritmo`, pílulas `producao_X×`, `Partida.producaoVivo`, muda a qualquer hora e vai no jogo salvo).
 
 ## 2. Diplomacia no realista
 - **Não há tratado de paz nem punição por traição** (o dono tirou, 14/12/2026, para não complicar). Relações: aliado, neutro, inimigo; guerra declarada faz a IA atacar esse inimigo de preferência (`diplomacia-aliancas`).

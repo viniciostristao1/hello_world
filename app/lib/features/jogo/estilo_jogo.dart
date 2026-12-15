@@ -1,0 +1,241 @@
+import 'package:flutter/material.dart';
+
+/// Cores e peças do estilo escuro das janelas do jogo (v0.24.0), o mesmo do menu novo (layout B):
+/// azul-noite, laranja na escolha e verde na ação. Escolhido pelo dono em 15/12/2026 (V-A, B-B, J-B).
+const Color kNoite = Color(0xFF0B1F3A);
+const Color kNoiteJanela = Color(0xF20B1F3A);
+const Color kHudFundo = Color(0xE00B1F3A);
+const Color kHudAtivo = Color(0xFF173A66);
+const Color kLaranja = Color(0xFFFFB020);
+const Color kVerde = Color(0xFF2FBF71);
+const Color kVerdeClaro = Color(0xFF7CE38B);
+const Color kAzul = Color(0xFF2F7BEA);
+const Color kAzulAlianca = Color(0xFF4C8DFF);
+const Color kOuro = Color(0xFFD99A00);
+const Color kVermelho = Color(0xFFE5484D);
+const Color kTinta = Color(0xFF2B1A00);
+const Color kB70 = Color(0xB3FFFFFF);
+const Color kB54 = Color(0x8AFFFFFF);
+const Color kB24 = Color(0x3DFFFFFF);
+const Color kB12 = Color(0x1FFFFFFF);
+const Color kB08 = Color(0x14FFFFFF);
+
+TextStyle estiloJogo(
+  double tamanho, {
+  Color cor = Colors.white,
+  FontWeight peso = FontWeight.w900,
+  double espaco = 0,
+}) => TextStyle(
+  fontSize: tamanho,
+  color: cor,
+  fontWeight: peso,
+  letterSpacing: espaco,
+  height: 1.15,
+);
+
+/// Rótulo pequeno em maiúsculas espaçadas ("PEGAR EMPRESTADO").
+Widget rotuloJogo(String t) => Text(
+  t,
+  style: estiloJogo(11, cor: kB70, peso: FontWeight.w800, espaco: 2),
+);
+
+/// Quadradinho colorido com o ícone da janela.
+Widget quadradoJogo(IconData icone, Color cor, {double lado = 30}) => Container(
+  width: lado,
+  height: lado,
+  decoration: BoxDecoration(
+    color: cor,
+    borderRadius: BorderRadius.circular(lado * 0.28),
+  ),
+  child: Icon(icone, color: Colors.white, size: lado * 0.64),
+);
+
+/// Botão redondo e escuro do topo do jogo; [ativo] = ligado (borda laranja).
+ButtonStyle estiloBotaoTopo({bool ativo = false}) => IconButton.styleFrom(
+  backgroundColor: ativo ? kHudAtivo : kHudFundo,
+  foregroundColor: Colors.white,
+  disabledBackgroundColor: kHudFundo,
+  disabledForegroundColor: kB54,
+  side: BorderSide(color: ativo ? kLaranja : kB24, width: ativo ? 2 : 1.5),
+);
+
+/// Pílula de escolha: laranja quando escolhida.
+class PilulaJogo extends StatelessWidget {
+  const PilulaJogo({
+    super.key,
+    required this.texto,
+    required this.escolhida,
+    required this.aoTocar,
+    this.altura = 38,
+    this.embaixo,
+  });
+
+  final String texto;
+  final bool escolhida;
+  final VoidCallback? aoTocar;
+  final double altura;
+
+  /// Segunda linha, pequena (a hora em que termina, no tempo de jogo).
+  final String? embaixo;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: escolhida ? kLaranja : const Color(0x26FFFFFF),
+    shape: StadiumBorder(
+      side: BorderSide(color: escolhida ? Colors.white : kB24, width: 2),
+    ),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: aoTocar,
+      child: Container(
+        height: altura,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              texto,
+              maxLines: 1,
+              style: estiloJogo(14, cor: escolhida ? kTinta : Colors.white),
+            ),
+            if (embaixo != null)
+              Text(
+                embaixo!,
+                maxLines: 1,
+                style: estiloJogo(
+                  10.5,
+                  cor: escolhida ? kTinta : kB70,
+                  peso: FontWeight.w700,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Botão grande e cheio de uma ação (PAGAR AGORA, AVISAR…).
+class BotaoJogo extends StatelessWidget {
+  const BotaoJogo({
+    super.key,
+    required this.texto,
+    required this.icone,
+    required this.aoTocar,
+    this.cor = kVerde,
+    this.contorno = false,
+    this.altura = 44,
+  });
+
+  final String texto;
+  final IconData icone;
+  final VoidCallback? aoTocar;
+  final Color cor;
+  final bool contorno;
+  final double altura;
+
+  @override
+  Widget build(BuildContext context) {
+    final frente = contorno ? cor : Colors.white;
+    final estilo = estiloJogo(altura * 0.34, cor: frente, espaco: 0.8);
+    final fonte = Theme.of(context).textTheme.labelLarge?.fontFamily;
+    final forma = StadiumBorder(
+      side: contorno ? BorderSide(color: cor, width: 2) : BorderSide.none,
+    );
+    return FilledButton.icon(
+      onPressed: aoTocar,
+      style: FilledButton.styleFrom(
+        backgroundColor: contorno ? Colors.transparent : cor,
+        foregroundColor: frente,
+        disabledBackgroundColor: contorno
+            ? Colors.transparent
+            : cor.withValues(alpha: 0.35),
+        disabledForegroundColor: kB54,
+        minimumSize: Size(0, altura),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        shape: forma,
+        elevation: 0,
+        textStyle: estilo.copyWith(fontFamily: fonte),
+      ),
+      icon: Icon(icone, size: altura * 0.5),
+      label: Text(texto),
+    );
+  }
+}
+
+/// Janela escura do jogo: título com o ícone colorido, ✕ para fechar e o [corpo].
+class JanelaJogo extends StatelessWidget {
+  const JanelaJogo({
+    super.key,
+    required this.icone,
+    required this.cor,
+    required this.titulo,
+    required this.corpo,
+    this.extra,
+    this.largura = 640,
+    this.rodape,
+  });
+
+  final IconData icone;
+  final Color cor;
+  final String titulo;
+  final Widget corpo;
+
+  /// Ao lado do título (legenda curta).
+  final Widget? extra;
+  final double largura;
+
+  /// Fica sempre à vista, embaixo do corpo (que rola).
+  final Widget? rodape;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: kNoiteJanela,
+    surfaceTintColor: Colors.transparent,
+    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: const BorderSide(color: kB24, width: 2),
+    ),
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: largura,
+        maxHeight: MediaQuery.sizeOf(context).height - 20,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 10, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                quadradoJogo(icone, cor),
+                const SizedBox(width: 10),
+                Text(titulo, style: estiloJogo(20)),
+                if (extra != null) ...[
+                  const SizedBox(width: 12),
+                  Expanded(child: extra!),
+                ] else
+                  const Spacer(),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: IconButton.styleFrom(
+                    backgroundColor: kB12,
+                    foregroundColor: kB70,
+                  ),
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Fechar',
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Flexible(child: SingleChildScrollView(child: corpo)),
+            if (rodape != null) ...[const SizedBox(height: 10), rodape!],
+          ],
+        ),
+      ),
+    ),
+  );
+}

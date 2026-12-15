@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.24.0 (janelas escuras do jogo e cronômetro)
+- **Causa:** o dono escolheu V-A, B-B e J-B na galeria das janelas do jogo e pediu o cronômetro da sessão (coração com eletrocardiograma), com tempo de jogo programado, hora de Brasília e aviso sem encerrar.
+- **Mudou:** `estilo_jogo.dart` (peças das janelas escuras), `_PainelRitmo` e topo escuro em `jogo_screen.dart`, `_BancoDialog` reescrito, `jogadores_panel.dart` em placar, `services/tempo_sessao.dart` e `relogio_sessao.dart`. Testes do painel e da velocidade seguiram o layout novo; +11 testes.
+- **Lição:** `AppLifecycleListener` dá assert em salto de estado (paused → resumed sem inactive) e, guardado num serviço estático, derrubou um teste antigo que simula o salto. Para ouvir o ciclo do app fora de um widget, um `WidgetsBindingObserver` simples.
+- **Lição:** o `IconButton` do Material 3 tem tamanho mínimo de 40 a 48 px mesmo com `constraints`; botão redondo de 34 px pede `fixedSize`, `minimumSize` e `tapTargetSize: shrinkWrap` no `styleFrom` (a linha do placar estourou 24 px).
+- **Lição:** `elevation` num `Material` vira anel preto grosso no PNG headless (de novo, como o botão verde do menu); nas janelas escuras, elevação 0. E no `Stack` o que vem depois fica por cima: o aviso do canto tem de vir depois das faixas do meio de baixo.
+
 ## 2026-12-15 — v0.23.0 (menu no layout B)
 - **Causa:** o dono escolheu o B da galeria pelo print ("quero esse estilo") e perguntou se as demais opções ficariam no mesmo estilo.
 - **Mudou:** `menu_screen.dart` reescrito. Saíram `_Painel`, `_Pequeno`, `_BotaoRetomar` e o "1/4". Entraram:
@@ -82,9 +89,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Causa:** dois países mandando tudo um contra o outro chegavam cada um ao país vazio do outro e trocavam de dono sem fim.
 - **Mudou:** `Partida._cruzamentos` (esquadrões inimigos no mesmo par de países em sentidos contrários, com `progresso` somando 1 ou mais, anulam o menor; `Esquadrao.quantidade` virou mutável); botão `velocidade` com `Icons.speed` e itens "Velocidade do jogo: X"; `_Pequeno` com `FittedBox`.
 - **Lição:** em teste de menu da velocidade, o texto agora tem prefixo; `FittedBox(scaleDown)` + `softWrap:false` evita quebrar botão de uma linha. Não visto em aparelho.
-
-## 2026-12-14 — v0.18.0 (modo automático)
-- **Causa:** o dono pediu um botão no topo que, ligado, faz o toque num país seu dividir os aviões dele entre os 2 seus com menos ("ajuda em momentos com muitos territórios e alguns com aviões demais").
-- **Mudou:** `Partida.distribuir` (e `_decolar`, que o `enviar` também usa); `JogoScreenState.automatico`, botão `automatico`, faixa de 4 s; teste do topo em 640×360 com todos os botões.
-- **Decisões minhas:** "menos aviões" conta os seus já a caminho (senão tocar de novo enche os mesmos dois); o ímpar vai ao mais fraco; com o automático ligado, segurar continua marcando (é a porta para o ⬆ de melhorias).
-- **Tropeço:** a faixa contava o `dt` do jogo, limitado a 0,05 s por quadro, e no teste (um `pump` de 5 s) não sumia; tempo de tela se mede com o tempo real do quadro.

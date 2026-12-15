@@ -15,7 +15,7 @@ Fonte da verdade: `AGENTS.md` §2 (Lógica central → Diplomacia) e `ARQUITETUR
 ## 1. As regras vigentes e de onde vieram
 Pedido literal do dono (13/12/2026), marcado **[dono]**; o que foi decisão minha vem marcado **[minha]** e deve ser confirmado se virar discussão.
 
-1. **[dono]** O painel Jogadores lista os jogadores; cada linha tem os botões na própria linha (sem diálogo): **Reforços** ao lado de "Aliado", **Guerra** ao lado de "Neutro" e "Inimigo" (inimigo = jogador numa aliança de outros) e, **[minha]**, também **Aliar-se** nessas linhas e **Guerra** nos aliados (rompe a aliança). Aliados e blocos aparecem lado a lado, em colunas. Abrir o painel pausa o jogo e ele continua pausado ao fechar.
+1. **[dono]** O painel Jogadores lista os jogadores; cada linha tem os botões na própria linha (sem diálogo): **Reforços** ao lado de "Aliado", **Guerra** ao lado de "Neutro" e "Inimigo" (inimigo = jogador numa aliança de outros) e, **[minha]**, também **Aliar-se** nessas linhas e **Guerra** nos aliados (rompe a aliança). Desde a v0.24.0 o painel é um placar (uma linha por jogador, você incluído; aliança = borda da linha; botões redondos fixos `aliar_f`/`reforcos_f` e `guerra_f` que valem para o grupo todo). Abrir o painel pausa o jogo e ele continua pausado ao fechar.
 1a. **[dono]** **Reforços:** o aliado manda aviões parados ao território do jogador que mais precisa (ver `Partida.pedirReforcos`; 50/40/30% por nível, espera de 30 s por aliado, **[minha]**).
 2. **[dono]** Uma aliança tem **no máximo 3 jogadores** (`kMaxAlianca`).
 3. **[dono]** Aliar-se: a IA decide pelos **aviões**. No **difícil**, em 80% das vezes ela só aceita se o proponente tiver mais aviões que ela; nos outros níveis a exigência é menor (**[minha]**: fácil 40%, normal 60%).

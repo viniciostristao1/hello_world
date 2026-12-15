@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../game/partida.dart';
 import '../../theme/cores.dart';
 import 'desenho.dart';
+import 'estilo_jogo.dart';
 
 String nomeDe(int f) => Cores.nome(f);
 
@@ -89,8 +90,11 @@ class _Grupo {
   int get representante => membros.first;
 }
 
-/// Painel "Jogadores": cada linha é um jogador (ou uma aliança, com os membros em colunas), com o
-/// estado dele em relação ao jogador e os botões: Reforços (aliados), Aliar-se e Guerra (os demais).
+/// Painel "Jogadores" como placar (J-B, escolhido pelo dono em 15/12/2026): uma linha por jogador,
+/// você incluído, do maior para o menor em territórios. As alianças ficam marcadas na borda da
+/// linha (verde: as suas; laranja, rosa ou ciano: as dos rivais). Cada linha tem dois botões
+/// redondos fixos: Aliar-se (ou Reforços, num aliado) e Guerra. As ações valem para o grupo todo:
+/// aliar-se pede à aliança inteira, Guerra vale para todos os membros dela.
 class JogadoresPanel extends StatefulWidget {
   const JogadoresPanel({super.key, required this.partida});
 
@@ -134,10 +138,10 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
   /// v0.21.2: "deveria ficar marcado mais fraco, demonstrando que não joga mais").
   bool _fora(int f) => p.contagem[f] == 0;
 
-  /// Aliado (da aliança do jogador), em guerra, inimigo (numa aliança de outros) ou neutro; o grupo
-  /// todo sem território: "Sem território".
-  String _estado(_Grupo g) {
-    if (g.membros.every(_fora)) return 'Sem território';
+  /// Aliado (da aliança do jogador), em guerra, inimigo (numa aliança de outros) ou neutro; sem
+  /// território, "Sem território".
+  String _estado(int f, _Grupo g) {
+    if (_fora(f)) return 'Sem território';
     if (g.meu) return 'Aliado';
     if (g.membros.any((m) => p.emGuerra(kJogador, m))) return 'Em guerra';
     return g.membros.length > 1 ? 'Inimigo' : 'Neutro';
@@ -176,173 +180,400 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     };
   });
 
+  void _explicar(String texto) => setState(() => _mensagem = texto);
+
+  static const _coresAliancas = [
+    Color(0xFFFF8A3D),
+    Color(0xFFFF6FB5),
+    Color(0xFF3DD6E0),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final grupos = _grupos();
+    final grupoDe = <int, _Grupo>{
+      for (final g in grupos)
+        for (final m in g.membros) m: g,
+    };
+    var outra = 0;
+    final borda = <int, Color>{};
+    for (final g in grupos) {
+      if (g.meu) {
+        for (final m in g.membros) {
+          borda[m] = kVerde;
+        }
+      } else if (g.membros.length > 1) {
+        final c = _coresAliancas[outra++ % _coresAliancas.length];
+        for (final m in g.membros) {
+          borda[m] = c;
+        }
+      }
+    }
+    final vivos = [
+      for (var f = 0; f < p.faccoes; f++)
+        if (f == kJogador || p.viva(f)) f,
+    ]..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
     final mortos = [
       for (var f = 1; f < p.faccoes; f++)
         if (!p.viva(f)) f,
     ];
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 820,
-          maxHeight: MediaQuery.of(context).size.height - 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final maior = vivos.isEmpty
+        ? 1
+        : vivos.map((f) => p.contagem[f]).reduce((a, b) => a > b ? a : b);
+    return JanelaJogo(
+      icone: Icons.leaderboard,
+      cor: kAzul,
+      titulo: 'Jogadores',
+      largura: 880,
+      extra: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Jogadores',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
+            _traco(kVerde),
+            Text('seus aliados', style: _legenda),
+            const SizedBox(width: 10),
+            _traco(_coresAliancas.first),
+            Text('aliança deles', style: _legenda),
+            const SizedBox(width: 14),
+            const Icon(Icons.handshake, color: kAzulAlianca, size: 15),
+            Text(' aliar', style: _legenda),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.local_fire_department,
+              color: Color(0xFFFF6B6B),
+              size: 15,
             ),
-            if (_mensagem != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-                child: Text(
-                  _mensagem!,
-                  key: const Key('mensagem'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                children: [
-                  for (final g in grupos) _linha(g),
-                  if (p.realista || p.economia) _legendaTipos(),
-                  if (mortos.isNotEmpty)
-                    Padding(
-                      key: const Key('eliminados'),
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Eliminados',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: Colors.black45,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 22,
-                            runSpacing: 6,
-                            children: [for (final m in mortos) _coluna(m)],
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            Text(' guerra', style: _legenda),
+            const SizedBox(width: 8),
+            const Icon(Icons.volunteer_activism, color: kVerdeClaro, size: 15),
+            Text(' reforços', style: _legenda),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _linha(_Grupo g) {
-    final estado = _estado(g);
-    final cor = switch (estado) {
-      'Aliado' => Colors.green.shade700,
-      'Em paz' => Colors.blue.shade700,
-      'Em guerra' || 'Inimigo' => Colors.red.shade700,
-      _ => Colors.black54,
-    };
-    final emGuerraComTodos = g.membros.every((m) => p.emGuerra(kJogador, m));
-    // grupo todo sem território: botões ficam, apagados (regra dos botões fixos)
-    final ativo = !g.membros.every(_fora);
-    return Padding(
-      key: Key('grupo_${g.representante}'),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      corpo: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Wrap(
-              spacing: 22,
-              runSpacing: 6,
-              children: [for (final m in g.membros) _coluna(m)],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                estado,
-                key: Key('estado_${g.representante}'),
-                style: TextStyle(fontWeight: FontWeight.w800, color: cor),
+          if (_mensagem != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+              child: Text(
+                _mensagem!,
+                key: const Key('mensagem'),
+                style: estiloJogo(13, cor: kLaranja, peso: FontWeight.w800),
               ),
-              const SizedBox(height: 2),
-              Wrap(
-                spacing: 6,
+            ),
+          _cabecalho(),
+          for (var i = 0; i < vivos.length; i++)
+            _linha(i + 1, vivos[i], grupoDe[vivos[i]], borda[vivos[i]], maior),
+          if (mortos.isNotEmpty)
+            Padding(
+              key: const Key('eliminados'),
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (g.meu) ...[
-                    OutlinedButton(
-                      key: const Key('reforcos'),
-                      style: _estiloBotao(Colors.green.shade700),
-                      onPressed: ativo ? _reforcos : null,
-                      child: const Text('Reforços'),
-                    ),
-                    OutlinedButton(
-                      key: Key('guerra_${g.representante}'),
-                      style: _estiloBotao(Colors.red.shade700),
-                      onPressed: ativo ? () => _guerra(g) : null,
-                      child: const Text('Guerra'),
-                    ),
-                  ] else ...[
-                    OutlinedButton(
-                      key: Key('aliar_${g.representante}'),
-                      style: _estiloBotao(Colors.blue.shade700),
-                      onPressed: ativo ? () => _aliar(g) : null,
-                      child: const Text('Aliar-se'),
-                    ),
-                    if (!emGuerraComTodos)
-                      OutlinedButton(
-                        key: Key('guerra_${g.representante}'),
-                        style: _estiloBotao(Colors.red.shade700),
-                        onPressed: ativo ? () => _guerra(g) : null,
-                        child: const Text('Guerra'),
-                      ),
-                  ],
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 4),
+                    child: rotuloJogo('ELIMINADOS'),
+                  ),
+                  for (final m in mortos) _linha(null, m, null, null, maior),
                 ],
               ),
-            ],
-          ),
+            ),
+          if (p.realista || p.economia) _legendaTipos(),
         ],
       ),
     );
   }
 
-  static ButtonStyle _estiloBotao(Color cor) => OutlinedButton.styleFrom(
-    foregroundColor: cor,
-    side: BorderSide(color: cor),
-    visualDensity: VisualDensity.compact,
-    padding: const EdgeInsets.symmetric(horizontal: 10),
-    minimumSize: const Size(0, 34),
+  static final _legenda = estiloJogo(11.5, cor: kB70, peso: FontWeight.w700);
+
+  Widget _traco(Color c) => Container(
+    width: 12,
+    height: 4,
+    margin: const EdgeInsets.only(right: 4),
+    color: c,
   );
+
+  bool get _dinheiroVisivel => p.economia;
+
+  Widget _cabecalho() => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 2, 8, 4),
+    child: Row(
+      children: [
+        const SizedBox(width: 20 + 24 + 8),
+        SizedBox(width: 96, child: rotuloJogo('JOGADOR')),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: rotuloJogo('TERRITÓRIOS'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(width: 62, child: rotuloJogo('AVIÕES')),
+        if (_dinheiroVisivel)
+          SizedBox(width: 96, child: rotuloJogo('DINHEIRO')),
+        SizedBox(width: 104, child: rotuloJogo('RELAÇÃO')),
+        const SizedBox(width: 78),
+      ],
+    ),
+  );
+
+  /// Uma linha do placar: posição, emblema, nome, territórios (barra), aviões, dinheiro (Economia),
+  /// a relação e os dois botões. [pos] nulo: eliminado.
+  Widget _linha(int? pos, int f, _Grupo? g, Color? borda, int maior) {
+    final eu = f == kJogador;
+    final fora = _fora(f);
+    final visivel = eu || !p.neblina || p.aliados(kJogador, f);
+    final estado = eu
+        ? 'Você'
+        : pos == null
+        ? 'Eliminado'
+        : _estado(f, g!);
+    final linha = Container(
+      key: Key('jogador_$f'),
+      height: 40,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(left: 8, right: 4),
+      decoration: BoxDecoration(
+        color: eu ? const Color(0x33FFB020) : kB08,
+        borderRadius: BorderRadius.circular(10),
+        border: Border(
+          left: BorderSide(color: borda ?? Colors.transparent, width: 4),
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: Text(
+              pos == null ? '' : '$pos',
+              style: estiloJogo(13, cor: kB54),
+            ),
+          ),
+          EmblemaIcone(f, tamanho: 24),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 96,
+            child: Text(
+              nomeDe(f),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: estiloJogo(13.5),
+            ),
+          ),
+          Expanded(
+            child: fora
+                ? Text(
+                    p.viva(f) ? 'só aviões no ar' : 'eliminado',
+                    maxLines: 1,
+                    style: estiloJogo(12, cor: kB70, peso: FontWeight.w700),
+                  )
+                : _barra(p.contagem[f], maior, Cores.cor(f)),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 62,
+            child: _dado(
+              Icons.flight,
+              p.viva(f) && visivel ? '${p.forca(f).round()}' : '?',
+            ),
+          ),
+          if (_dinheiroVisivel)
+            SizedBox(
+              width: 96,
+              child: p.viva(f) && visivel
+                  ? KeyedSubtree(
+                      key: Key('dinheiro_$f'),
+                      child: _dado(
+                        Icons.attach_money,
+                        '${p.eco!.dinheiro[f].floor()} +${p.rendaDe(f).toStringAsFixed(1).replaceAll('.', ',')}/s',
+                        cor: const Color(0xFFFFD54F),
+                      ),
+                    )
+                  : _dado(
+                      Icons.attach_money,
+                      '?',
+                      cor: const Color(0xFFFFD54F),
+                    ),
+            ),
+          SizedBox(
+            width: 104,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(fit: BoxFit.scaleDown, child: _chip(estado, f)),
+            ),
+          ),
+          SizedBox(
+            width: 78,
+            child: eu || pos == null || g == null
+                ? null
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: _botoes(f, g),
+                  ),
+          ),
+        ],
+      ),
+    );
+    return fora || pos == null
+        ? Opacity(key: Key('fora_$f'), opacity: 0.4, child: linha)
+        : linha;
+  }
+
+  /// Os dois botões fixos da linha. Apagados quando não valem; tocados, explicam (regra dos botões
+  /// fixos).
+  List<Widget> _botoes(int f, _Grupo g) {
+    final ativo = !g.membros.every(_fora);
+    final nomes = _nomes(g.membros);
+    VoidCallback? se(bool vale, VoidCallback acao, String porque) =>
+        vale ? acao : () => _explicar(porque);
+    final semTerritorio = '$nomes não tem mais território: não joga mais.';
+    if (g.meu) {
+      return [
+        _redondo(
+          Key('reforcos_$f'),
+          Icons.volunteer_activism,
+          kVerde,
+          'Pedir reforços',
+          apagado: !ativo,
+          aoTocar: se(ativo, _reforcos, semTerritorio),
+        ),
+        const SizedBox(width: 6),
+        _redondo(
+          Key('guerra_$f'),
+          Icons.local_fire_department,
+          kVermelho,
+          'Romper e declarar guerra',
+          apagado: !ativo,
+          aoTocar: se(ativo, () => _guerra(g), semTerritorio),
+        ),
+      ];
+    }
+    final emGuerraComTodos = g.membros.every((m) => p.emGuerra(kJogador, m));
+    return [
+      _redondo(
+        Key('aliar_$f'),
+        Icons.handshake,
+        kAzulAlianca,
+        'Aliar-se',
+        apagado: !ativo,
+        aoTocar: se(ativo, () => _aliar(g), semTerritorio),
+      ),
+      const SizedBox(width: 6),
+      _redondo(
+        Key('guerra_$f'),
+        Icons.local_fire_department,
+        kVermelho,
+        'Guerra',
+        apagado: !ativo || emGuerraComTodos,
+        aoTocar: !ativo
+            ? () => _explicar(semTerritorio)
+            : emGuerraComTodos
+            ? () => _explicar('Você já está em guerra com $nomes.')
+            : () => _guerra(g),
+      ),
+    ];
+  }
+
+  Widget _redondo(
+    Key chave,
+    IconData icone,
+    Color cor,
+    String dica, {
+    required bool apagado,
+    required VoidCallback? aoTocar,
+  }) => Opacity(
+    opacity: apagado ? 0.35 : 1,
+    child: IconButton(
+      key: chave,
+      onPressed: aoTocar,
+      tooltip: dica,
+      style: IconButton.styleFrom(
+        backgroundColor: cor.withValues(alpha: 0.2),
+        side: BorderSide(color: cor, width: 1.5),
+        fixedSize: const Size(34, 34),
+        minimumSize: const Size(34, 34),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icone, size: 18, color: Color.lerp(cor, Colors.white, 0.3)),
+    ),
+  );
+
+  Widget _barra(int n, int maior, Color cor) => Row(
+    children: [
+      Expanded(
+        child: Stack(
+          children: [
+            Container(
+              height: 10,
+              decoration: BoxDecoration(
+                color: kB08,
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+            FractionallySizedBox(
+              widthFactor: maior == 0 ? 0 : n / maior,
+              child: Container(
+                height: 10,
+                decoration: BoxDecoration(
+                  color: cor,
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(width: 6),
+      SizedBox(
+        width: 22,
+        child: Text('$n', textAlign: TextAlign.right, style: estiloJogo(12.5)),
+      ),
+    ],
+  );
+
+  Widget _dado(IconData icone, String texto, {Color cor = kB70}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icone, color: cor, size: 14),
+      const SizedBox(width: 3),
+      Flexible(
+        child: Text(
+          texto,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: estiloJogo(12, peso: FontWeight.w800),
+        ),
+      ),
+    ],
+  );
+
+  Widget _chip(String estado, int f) {
+    final c = switch (estado) {
+      'Aliado' => kVerde,
+      'Em guerra' => kVermelho,
+      'Inimigo' => const Color(0xFFFF8A3D),
+      'Você' => kLaranja,
+      _ => const Color(0xFF8193A8),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: c, width: 1.5),
+      ),
+      child: Text(
+        estado,
+        key: Key('estado_$f'),
+        style: estiloJogo(11, cor: Color.lerp(c, Colors.white, 0.35)!),
+      ),
+    );
+  }
 
   /// Legenda do Realista e do Economia: os tipos (com os países de cada um) e as melhorias (Realista)
   /// ou as evoluções (Economia).
@@ -367,60 +598,11 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     ];
     return Padding(
       key: const Key('legenda_tipos'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
       child: Text(
         linhas.join('\n'),
-        style: const TextStyle(fontSize: 12, color: Colors.black54),
+        style: estiloJogo(12, cor: kB70, peso: FontWeight.w500),
       ),
     );
   }
-
-  /// Uma coluna de jogador: ícone ao lado de nome, territórios e aviões. Sem território, apagada:
-  /// "sem território: só aviões no ar" enquanto tem avião voando (pode ainda tomar um país), e
-  /// "eliminado" depois.
-  Widget _coluna(int f) {
-    final fora = _fora(f);
-    final coluna = _colunaCheia(f);
-    return fora
-        ? Opacity(key: Key('fora_$f'), opacity: 0.4, child: coluna)
-        : coluna;
-  }
-
-  Widget _colunaCheia(int f) => Row(
-    key: Key('jogador_$f'),
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      EmblemaIcone(f, tamanho: 34),
-      const SizedBox(width: 8),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            nomeDe(f),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-          ),
-          Text(
-            !_fora(f)
-                ? '${p.contagem[f]} territórios'
-                : p.viva(f)
-                ? 'sem território: só aviões no ar'
-                : 'eliminado',
-            style: const TextStyle(fontSize: 12.5, color: Colors.black87),
-          ),
-          if (p.viva(f) && (!p.neblina || p.aliados(kJogador, f)))
-            Text(
-              '${p.forca(f).round()} aviões',
-              style: const TextStyle(fontSize: 12.5, color: Colors.black87),
-            ),
-          if (p.economia && p.viva(f) && (!p.neblina || p.aliados(kJogador, f)))
-            Text(
-              '\$${p.eco!.dinheiro[f].floor()} (+${p.rendaDe(f).toStringAsFixed(1).replaceAll('.', ',')}/s)',
-              key: Key('dinheiro_$f'),
-              style: const TextStyle(fontSize: 12.5, color: Colors.black87),
-            ),
-        ],
-      ),
-    ],
-  );
 }
