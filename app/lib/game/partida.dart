@@ -9,6 +9,8 @@ import 'tipos.dart';
 
 export 'tipos.dart';
 
+part 'economia.dart';
+
 /// Dono de um território sem facção.
 const int kNeutro = -1;
 
@@ -347,8 +349,19 @@ class Partida {
 
   bool get realista => config.modo == Modo.realista;
 
-  /// Neblina de guerra ligada (só vale no modo realista).
-  bool get neblina => realista && config.neblina;
+  /// Modo Economia (nasce do Realista: tipos, neblina e número com defesa; sem as melhorias).
+  bool get economia => config.modo == Modo.economia;
+
+  /// Tipos de território, neblina e número com defesa: Realista e Economia.
+  bool get _herdaTipos => realista || economia;
+
+  /// Economia da partida (nula fora do modo Economia).
+  late final EstadoEconomia? eco = economia
+      ? EstadoEconomia(faccoes, estado.length)
+      : null;
+
+  /// Neblina de guerra ligada (só vale no Realista e no Economia).
+  bool get neblina => _herdaTipos && config.neblina;
 
   /// Alcance da visão com neblina, em unidades de mapa (o mapa tem ~1781 de largura).
   static const double kAlcanceVisao = 330;
@@ -372,7 +385,8 @@ class Partida {
   }
 
   /// Tipo do território [i]: no modo clássico todos são planície (nada muda).
-  TipoTerritorio tipo(int i) => realista ? _tipos[i] : TipoTerritorio.comum;
+  TipoTerritorio tipo(int i) =>
+      _herdaTipos ? _tipos[i] : TipoTerritorio.comum;
 
   /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza. É o que multiplica a tropa de
   /// quem é atacado (e o que o mapa mostra como número do alvo).
@@ -389,7 +403,10 @@ class Partida {
 
   /// Limite de aviões do território [i] (99, ou 150 com Depósito).
   double tetoDe(int i) =>
-      estado[i].tem(Melhoria.deposito) ? kTetoComDeposito : kTetoProducao;
+      (estado[i].tem(Melhoria.deposito) ? kTetoComDeposito : kTetoProducao) +
+      (economia
+          ? eco!.p.tetoPorFabrica * eco!.nivel(Evolucao.fabrica, i)
+          : 0);
 
   /// Quantas das três primeiras melhorias o território [i] já tem.
   int _compradas(int i) => [
@@ -571,6 +588,11 @@ class Partida {
       _relogioIA[f] = nivel(f).intervaloIA * (1 + _rng.nextDouble());
       _relogioDiplo[f] = _rng.nextDouble() * config.dificuldade.diploMax;
     }
+    if (economia) {
+      for (var f = 0; f < faccoes; f++) {
+        eco!.dinheiro[f] = eco!.p.dinheiroInicial;
+      }
+    }
     iniciada = true;
     _recontar();
   }
@@ -598,6 +620,7 @@ class Partida {
       if (o == destino) continue;
       final e = estado[o];
       if (e.dono != dono || e.inteiras < 1) continue;
+      if (economia && !alcanca(o, destino)) continue;
       final q = fracao >= 1
           ? e.inteiras
           : math.max(1, (e.inteiras * fracao).floor());
@@ -626,7 +649,10 @@ class Partida {
     final meus =
         [
           for (final i in _palco)
-            if (i != origem && estado[i].dono == dono) i,
+            if (i != origem &&
+                estado[i].dono == dono &&
+                (!economia || alcanca(origem, i)))
+              i,
         ]..sort((a, b) {
           final c = forca(a).compareTo(forca(b));
           return c != 0 ? c : a.compareTo(b);
@@ -656,9 +682,11 @@ class Partida {
         quantidade: quantidade,
         de: mundo.territorios[origem].ancora,
         para: mundo.territorios[destino].ancora,
-        velocidade: e.tem(Melhoria.aeroporto)
-            ? kVelocidadeAviao * kBonusAeroporto
-            : kVelocidadeAviao,
+        velocidade:
+            (e.tem(Melhoria.aeroporto)
+                ? kVelocidadeAviao * kBonusAeroporto
+                : kVelocidadeAviao) *
+            (economia ? _fatorVoo(origem) : 1.0),
       ),
     );
   }
@@ -710,6 +738,18 @@ class Partida {
         _chegada(s);
       }
     }
+    if (economia) {
+      _economiaAvancar(dt);
+      if (iaAtiva && tempo < kGracaIA && eco!.p.iaInvesteNaGraca) {
+        for (var f = 1; f < faccoes; f++) {
+          _relogioIA[f] -= dt;
+          if (_relogioIA[f] <= 0) {
+            _relogioIA[f] += nivel(f).intervaloIA * (0.7 + 0.6 * _rng.nextDouble());
+            _investirIA(f);
+          }
+        }
+      }
+    }
     for (var f = 1; iaAtiva && tempo >= kGracaIA && f < faccoes; f++) {
       _relogioIA[f] -= dt;
       if (_relogioIA[f] <= 0) {
@@ -752,6 +792,7 @@ class Partida {
         ..tropas = s.quantidade - defesa
         ..melhorias = 0
         ..mudouEm = tempo;
+      if (economia) eco!.revolta(s.destino);
     } else {
       e.tropas = (defesa - s.quantidade) / m;
     }
@@ -795,6 +836,10 @@ class Partida {
       if (d != kNeutro) c[d]++;
     }
     contagem = c;
+    if (eco?.jogadorFaliu ?? false) {
+      resultado = Resultado.derrota;
+      return;
+    }
     // alianças são dinâmicas: quem foi eliminado sai delas e libera a vaga
     for (final g in aliancas.toList()) {
       g.removeWhere((m) => m != kJogador && !viva(m));
@@ -943,7 +988,7 @@ class Partida {
 
   /// A IA [f] aliada trai um aliado mais fraco (só no modo realista, raramente).
   bool _traicaoDaIA(int f) {
-    if (!realista || nivel(f).chanceTraicao <= 0) return false;
+    if (!_herdaTipos || nivel(f).chanceTraicao <= 0) return false;
     final vitimas = [
       for (final m in membrosAlianca(f))
         if (m != f && viva(m) && forca(f) > forca(m) * 1.2) m,
@@ -1039,7 +1084,7 @@ class Partida {
 
   /// Territórios do aliado [a] que mandariam aviões: os mais cheios e sem ataque a caminho, até somar
   /// a fração `reforcoAliado` do nível sobre todos os aviões parados dele. Vazio se sobra pouco (<8).
-  List<int> _fontesDeReforco(int a) {
+  List<int> _fontesDeReforco(int a, int destino) {
     var total = 0;
     for (final i in mundo.jogaveis) {
       if (estado[i].dono == a) total += estado[i].inteiras;
@@ -1050,7 +1095,8 @@ class Partida {
       for (final i in mundo.jogaveis)
         if (estado[i].dono == a &&
             estado[i].inteiras >= 6 &&
-            _hostilIndo(a, i) == 0)
+            _hostilIndo(a, i) == 0 &&
+            (!economia || alcanca(i, destino)))
           i,
     ]..sort((x, y) => estado[y].tropas.compareTo(estado[x].tropas));
     final usar = <int>[];
@@ -1106,7 +1152,7 @@ class Partida {
         espera = math.max(espera, w);
         continue;
       }
-      final fontes = _fontesDeReforco(a);
+      final fontes = _fontesDeReforco(a, destino);
       if (fontes.isEmpty) continue;
       final qtd = fontes.fold<int>(0, (s, i) => s + estado[i].inteiras);
       enviar(fontes, destino, a);
@@ -1137,7 +1183,8 @@ class Partida {
   double _producaoEm(int i) =>
       _producaoDe(estado[i].dono) *
       tipo(i).producao *
-      (estado[i].tem(Melhoria.porto) ? 1.5 : 1.0);
+      (estado[i].tem(Melhoria.porto) ? 1.5 : 1.0) *
+      (economia ? _fatorFabrica(i) : 1.0);
 
   double _producaoDe(int dono) {
     if (dono == kNeutro) return 0;
@@ -1197,11 +1244,25 @@ class Partida {
     if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     final base = mundo.territorios[meus.first].ancora;
+    // Economia: só vale alvo que uma origem possível alcança (o fácil só ataca da maior base)
+    final origens = !economia
+        ? null
+        : n.multiOrigem
+        ? [
+            for (final i in meus)
+              if (estado[i].inteiras >= 3) i,
+          ]
+        : [meus.first];
+    var bloqueado = false;
     int? alvo;
     var melhor = double.infinity;
     for (final j in _palco) {
       final dono = estado[j].dono;
       if (aliados(f, dono)) continue;
+      if (origens != null && !origens.any((o) => alcanca(o, j))) {
+        bloqueado = true;
+        continue;
+      }
       final dist = (mundo.territorios[j].ancora - base).distance;
       var pts =
           estado[j].tropas * defesaDe(j) +
@@ -1221,6 +1282,10 @@ class Partida {
         alvo = j;
       }
     }
+    if (alvo == null && bloqueado) {
+      eco!.semAlvo[f]++;
+      eco!.semAlvoEm[f] = tempo;
+    }
     return alvo;
   }
 
@@ -1236,6 +1301,7 @@ class Partida {
     if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     if (estado[meus.first].inteiras < 6) return null;
+    if (economia) return _planoEco(f, meus);
     final alvo = alvoDaIA(f);
     if (alvo == null) return null;
 
@@ -1244,7 +1310,8 @@ class Partida {
         [
           for (final i in meus)
             if (estado[i].inteiras >= 3 &&
-                !(n.defende && _hostilIndo(f, i) > 0))
+                !(n.defende && _hostilIndo(f, i) > 0) &&
+                (!economia || alcanca(i, alvo)))
               i,
         ]..sort(
           (a, b) => (mundo.territorios[a].ancora - pAlvo).distance.compareTo(
@@ -1282,6 +1349,7 @@ class Partida {
     if (realista && _rng.nextDouble() < n.chanceMelhorar && _melhorarIA(f)) {
       return;
     }
+    if (economia && _rng.nextDouble() < n.chanceMelhorar) _investirIA(f);
     final plano = planoDaIA(f);
     if (plano != null) enviar(plano.fontes, plano.alvo, f);
   }
@@ -1342,6 +1410,7 @@ class Partida {
                   estado[j].dono == f &&
                   estado[j].inteiras >= 3 &&
                   _hostilIndo(f, j) == 0 &&
+                  (!economia || alcanca(j, i)) &&
                   (mundo.territorios[j].ancora - mundo.territorios[i].ancora)
                               .distance /
                           kVelocidadeAviao <
@@ -1421,7 +1490,7 @@ class Partida {
         bonusAvioes: (j['bon'] as int?) ?? 0,
         producao: ((j['prod'] as num?) ?? 1).toDouble(),
         cor: (j['cor'] as int?) ?? 0,
-        modo: j['modo'] == 'realista' ? Modo.realista : Modo.classico,
+        modo: Modo.values.asNameMap()[j['modo']] ?? Modo.classico,
         limite: ((j['lim'] as num?) ?? 0).toDouble(),
         desafio: j['des'] as String?,
         neblina: j['neb'] == true,

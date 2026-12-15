@@ -2,8 +2,10 @@
 ///
 /// - clássico: todos os territórios iguais (o jogo de sempre);
 /// - realista: cada território tem um **tipo** (Potência, Comum ou Remoto) fixo por país, que muda
-///   quanto produz e quão difícil é conquistar (ver a skill `modo-realista`).
-enum Modo { classico, realista }
+///   quanto produz e quão difícil é conquistar (ver a skill `modo-realista`);
+/// - economia: nasce do realista (tipos, neblina), com dinheiro, evoluções, alcance e dívida (skill
+///   `modo-economia`; ainda sem tela, só no ramo de simulação).
+enum Modo { classico, realista, economia }
 
 /// Tipo de território no modo realista. `producao` multiplica os aviões novos por segundo; `defesa`
 /// multiplica a tropa de quem é atacado (cada atacante só derruba `1/defesa` defensor). A tela mostra

@@ -69,7 +69,7 @@ void main() {
             p.estado[i].tropas = 10;
           }
           p.avancar(10);
-          final f = modo == Modo.realista ? p.tipo(bra).producao : 1.0;
+          final f = modo == Modo.classico ? 1.0 : p.tipo(bra).producao;
           expect(
             p.estado[bra].tropas - 10,
             closeTo(10 * f, 0.01),
