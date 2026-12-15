@@ -196,8 +196,8 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   3ª falta da dívida.
 - A economia só decide **quem chega lá**. As regras da v0.18.3 continuam valendo no Economia: capital defende ×3 (era ×2; v0.21.2) e as
   IAs só jogam após 30 s (a trava bloqueia a jogada inteira, compras incluídas; com dinheiro inicial 0 não pesa: §14).
-- **Só partida sem limite de tempo** (decisão do dono): no Economia, o passo 4 do NOVO JOGO não oferece 10 min nem
-  Relâmpago. Campanha e Desafio do dia ficam fora; **nos Recordes entra desde a v0.20.0**, com o ×1,25 do Realista.
+- **Só partida sem limite de tempo** (decisão do dono): no Economia, o passo 4 do NOVO JOGO deixa 10 min e
+  Relâmpago apagados (v0.23.0; antes nem apareciam). Campanha e Desafio do dia ficam fora; **nos Recordes entra desde a v0.20.0**, com o ×1,25 do Realista.
 
 ## 7. Interface
 - **Dinheiro e Mercado na linha do topo**, ao lado do voltar, quando a tela tem ≥ 720 de largura útil
@@ -219,8 +219,8 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   (`como_jogar_economia.dart`, `minutosParaSePagar`); os conselhos são texto fixo, a acertar se o equilíbrio mudar.
 - Abrir o painel de evoluções ou o Mercado pausa o jogo, como o painel de melhorias do Realista hoje.
 - Avisos curtos: dívida paga, renovada, última chance (regra dos avisos da v0.18.2: no máximo 2 de uma vez).
-- Menu NOVO JOGO: no passo 3, três opções: Simples / Realista / Economia; no Economia, a neblina como no Realista; no
-  passo 4, só "Sem limite".
+- Menu NOVO JOGO (ordem da v0.23.0): no passo 1, três cartazes: Simples / Realista / Economia; no passo 4, a neblina
+  como no Realista e só "Sem limite" aceso.
 
 ## 8. IAs
 - Investem na jogada, com a chance de melhorar do nível (fácil 25%, normal 50%, difícil 90%), na proporção de 1
@@ -262,7 +262,7 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   IA do Realista e invalida os duelos já medidos.
 - **Recordes:** o `_registrarRecorde` da `JogoScreen` roda em toda partida fora de missão, Economia incluído desde a
   v0.20.0; o ×1,25 da pontuação vale para o Realista e o Economia.
-- **Menu:** a neblina só liga quando `_modo == Modo.realista` (`menu_screen.dart`); no Economia, o passo 4 só com "Sem limite".
+- **Menu:** a neblina vale no Realista e no Economia (`_modo != Modo.classico`, `menu_screen.dart`); no Economia, o passo 4 só com "Sem limite" aceso.
 - **Skills (criadas em 15/12/2026, no ramo):** `modo-economia` (renda, evoluções, dívida, simulação) e
   `mercado-mundial` (propostas, valor justo, aliado, neutro e guerra), na tabela do `AGENTS.md` §0.
 

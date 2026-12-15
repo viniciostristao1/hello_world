@@ -5,7 +5,7 @@ description: Conduz mudanças no modo Realista do Hello World: os 3 tipos de ter
 
 # Modo Realista — Hello World
 
-Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib/game/partida.dart` (defesa). O dono pediu (14/12/2026) dois modos escolhidos **antes** de começar (passo 3 do NOVO JOGO): **Simples** (`Modo.classico`: territórios iguais, o jogo de sempre) e **Realista** (`Modo.realista`). Nada do realista pode vazar para o simples: todo recurso passa por `realista` ou por `tipo(i)`, que devolve Comum no simples.
+Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib/game/partida.dart` (defesa). O dono pediu (14/12/2026) dois modos escolhidos **antes** de começar (passo 1 do NOVO JOGO desde a v0.23.0): **Simples** (`Modo.classico`: territórios iguais, o jogo de sempre) e **Realista** (`Modo.realista`). Nada do realista pode vazar para o simples: todo recurso passa por `realista` ou por `tipo(i)`, que devolve Comum no simples.
 
 ## 0. Portão
 - Os números abaixo são decisão do dono (ele pediu "com muito cuidado"). Mudar um pede o OK dele, com o valor atual e o novo.

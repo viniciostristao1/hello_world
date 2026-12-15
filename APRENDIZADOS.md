@@ -2,6 +2,20 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.23.0 (menu no layout B)
+- **Causa:** o dono escolheu o B da galeria pelo print ("quero esse estilo") e perguntou se as demais opções ficariam no mesmo estilo.
+- **Mudou:** `menu_screen.dart` reescrito. Saíram `_Painel`, `_Pequeno`, `_BotaoRetomar` e o "1/4". Entraram:
+  - `_ItemMenu` com `_Selo` e `_Estrelas`;
+  - `_Etapas`/`_Etapa`, `_CartazModo`, `_Circulo`, `_Grupo`, `_CartaoNivel`, `_LinhaAjuste` e `_BotaoVerde`;
+  - `_Escala`, `_temaJanela` e `_perguntar`, e um `PopScope` para o voltar do Android.
+  - Os passos foram reordenados (modo primeiro). Neblina e duração ficam apagadas, sem sumir.
+  - Os testes do menu seguiram a ordem nova, mais um de estrelas, recorde e voltar do Android.
+- **Lição:**
+  - `ButtonStyle.textStyle` não herda a fonte do tema: na prévia o rótulo do botão saiu em quadradinhos. Pôr a `fontFamily` do tema junto.
+  - Para encolher em tela pequena sem faixas vazias, a área desenhada tem o formato da tela (largura/escala × altura/escala), não um mínimo fixo nas duas direções.
+  - Na fonte de teste, cada letra ocupa 1 em: uma lista numa janela de 360 de altura rola, e o teste tem de `ensureVisible` antes de tocar.
+  - A arte do menu na prévia entrou com `precacheImage` dentro de `runAsync` sobre a própria tela.
+
 ## 2026-12-15 — v0.22.0 (salvar jogo e JOGOS SALVOS; 3 layouts do menu em PNG)
 - **Causa:** o dono pediu um disquete ao lado do ? para salvar o jogo e, no início, um lugar para buscar um jogo salvo numa lista; e 3 layouts novos para os botões do menu e as perguntas do NOVO JOGO.
 - **Mudou:** `services/jogos_salvos.dart` (`JogosSalvos`, `JogoGuardado`, até 20, `tipo` e `quando` para a lista); `JogoScreenState._paraSalvar` (o mesmo mapa do Retomar) e `salvarJogo`; o disquete no canto de baixo com o ? numa `Row`; faixas e convite afastados do canto; progresso da missão à direita do disquete; no menu, `_Pequeno` JOGOS SALVOS, `_jogosSalvos` e `_JogosSalvosDialog`. Os 3 layouts estão só na galeria (§7), sem código.

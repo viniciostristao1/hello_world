@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.23.0 — 2026-12-15
+- **Menu novo (o layout B que você escolheu):** no início, uma lista à esquerda, como menu de videogame, e o título grande sobre o mapa. Cada item já diz o que importa: o Retomar com os minutos e quanto do mundo é seu, quantos jogos salvos há, as estrelas da campanha (9/21), as regras do desafio de hoje e o seu melhor recorde. O som virou um botão redondo no canto.
+- **NOVO JOGO em 4 passos com figuras:** (1) o modo em três cartazes, (2) quantos jogadores e o nível, com quando os rivais começam, (3) a sua cor e os aviões bônus, (4) neblina, duração e velocidade, e JOGAR. A coluna da esquerda mostra o que você já escolheu; tocar num passo volta até ele. O voltar do celular volta um passo em vez de fechar o jogo. O que não vale no modo escolhido fica apagado, com o motivo: a neblina no Simples, 10 min e Relâmpago no Economia.
+- **Janelas do menu no mesmo estilo:** Campanha, Recordes, Jogos salvos e as perguntas agora são azul-escuras, com o ícone colorido no título.
+
 ## v0.22.0 — 2026-12-15
 - **Salvar o jogo:** no mapa, ao lado do ? (canto de baixo, à esquerda), o botão de disquete guarda o jogo daquele momento. Cada toque é uma cópia nova; cabem 20, e passou disso o mais antigo sai. O desafio do dia não se salva (vale uma tentativa).
 - **JOGOS SALVOS no menu:** abaixo de Campanha, Desafio do dia e Recordes, com o número de jogos guardados. A lista mostra o tipo de jogo, quando foi salvo, os minutos jogados e quanto do mundo era seu. Tocar abre o jogo pausado; a lixeira apaga (pede um 2º toque). O RETOMAR continua igual, com o jogo em andamento.

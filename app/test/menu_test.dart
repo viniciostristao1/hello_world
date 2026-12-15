@@ -2,12 +2,15 @@ import 'dart:convert';
 
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/features/menu/menu_screen.dart';
+import 'package:conquista_mundo/game/campanha.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/models/mundo.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:conquista_mundo/services/jogos_salvos.dart';
+import 'package:conquista_mundo/services/progresso_campanha.dart';
 import 'package:conquista_mundo/services/recordes.dart';
 import 'package:conquista_mundo/services/velocidade_salva.dart';
+import 'package:conquista_mundo/theme/cores.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,7 +62,17 @@ void main() {
       expect(find.text('HELLO'), findsWidgets);
       await tester.tap(find.byKey(const Key('novo_jogo')));
       await tester.pump(const Duration(milliseconds: 200));
-      // passo 1: jogadores e nível
+      // passo 1 (layout B do dono, v0.23.0): o modo, em três cartazes com a explicação
+      for (final m in Modo.values) {
+        expect(find.byKey(Key('modo_${m.name}')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('jogadores_4')), findsNothing);
+      await tester.tap(find.byKey(const Key('modo_realista')));
+      await tester.pump();
+      expect(find.textContaining('3 tipos'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      // passo 2: jogadores e nível
       for (final n in [2, 3, 4, 6, 9, 12, 15]) {
         expect(find.byKey(Key('jogadores_$n')), findsOneWidget);
       }
@@ -70,9 +83,10 @@ void main() {
       await tester.tap(find.byKey(const Key('jogadores_15')));
       await tester.tap(find.byKey(const Key('nivel_dificil')));
       await tester.pump();
+      expect(find.text('você e 14 rivais'), findsOneWidget);
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
-      // passo 2: cor/ícone e bônus
+      // passo 3: cor/ícone e bônus
       expect(find.byKey(const Key('cor_14')), findsOneWidget);
       for (final b in [0, 25, 50, 100]) {
         expect(find.byKey(Key('bonus_$b')), findsOneWidget);
@@ -80,22 +94,33 @@ void main() {
       await tester.tap(find.byKey(const Key('cor_7')));
       await tester.tap(find.byKey(const Key('bonus_50')));
       await tester.pump();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('nome_cor'))).data,
+        Cores.nomesFaccoes[7],
+      );
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
-      // passo 3: modo de jogo (a velocidade dos aviões novos agora fica no topo do jogo)
+      // a coluna da esquerda mostra o que já foi escolhido
+      for (final (k, t) in [
+        (1, 'Realista'),
+        (2, '15 jogadores · Difícil'),
+        (3, '${Cores.nomesFaccoes[7]} · +50 aviões'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(Key('etapa_$k')),
+            matching: find.text(t),
+          ),
+          findsOneWidget,
+        );
+      }
+      // passo 4: neblina, duração e velocidade (a dos aviões novos fica no topo do jogo)
       expect(find.byKey(const Key('producao_2.5')), findsNothing);
-      expect(find.byKey(const Key('neblina_sim')), findsNothing);
-      await tester.tap(find.byKey(const Key('modo_realista')));
-      await tester.pump();
-      expect(find.textContaining('3 tipos'), findsOneWidget);
       // neblina sem "?" (decisão do dono, v0.15.1): o texto do menu não pode prometer o "?"
       expect(find.textContaining('"?"'), findsNothing);
-      expect(find.textContaining('fica escondido'), findsOneWidget);
+      expect(find.textContaining('ficam escondidos'), findsOneWidget);
       await tester.tap(find.byKey(const Key('neblina_sim')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('proximo')));
-      await tester.pump(const Duration(milliseconds: 200));
-      // passo 4: duração e velocidade do jogo (pedido do dono, 15/12/2026)
       for (final d in [0, 600, 300]) {
         expect(find.byKey(Key('duracao_$d')), findsOneWidget);
       }
@@ -136,36 +161,54 @@ void main() {
     },
   );
 
+  /// Opacidade da pílula de escolha [k]: 0,4 = apagada (não vale no modo escolhido).
+  double opacidade(WidgetTester tester, String k) => tester
+      .widget<Opacity>(
+        find
+            .descendant(of: find.byKey(Key(k)), matching: find.byType(Opacity))
+            .first,
+      )
+      .opacity;
+
+  Future<void> irAoPasso(WidgetTester tester, int n) async {
+    await tester.tap(find.byKey(Key('etapa_$n')));
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+
   testWidgets(
-    'Economia no passo 3: tem neblina, o passo 4 só oferece "Sem limite" e a partida sai sem limite',
+    'passo Ritmo: no Simples a neblina fica à vista e apagada; no Economia só vale "Sem limite" e a '
+    'partida sai sem limite',
     (tester) async {
       await abrir(tester);
       await tester.tap(find.byKey(const Key('novo_jogo')));
       await tester.pump(const Duration(milliseconds: 200));
-      for (var k = 0; k < 2; k++) {
-        await tester.tap(find.byKey(const Key('proximo')));
-        await tester.pump(const Duration(milliseconds: 200));
-      }
+      // Simples: a neblina não some (pedido do dono: botão não some), fica apagada com o motivo
+      await irAoPasso(tester, 4);
+      expect(opacidade(tester, 'neblina_sim'), 0.4);
+      expect(find.text('Só nos modos Realista e Economia.'), findsOneWidget);
       // escolhe um limite no Realista e depois troca para o Economia
+      await irAoPasso(tester, 1);
       await tester.tap(find.byKey(const Key('modo_realista')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('proximo')));
-      await tester.pump(const Duration(milliseconds: 200));
+      await irAoPasso(tester, 4);
+      expect(opacidade(tester, 'neblina_sim'), 1);
       await tester.tap(find.byKey(const Key('duracao_300')));
-      await tester.tap(find.byKey(const Key('voltar')));
-      await tester.pump(const Duration(milliseconds: 200));
+      await irAoPasso(tester, 1);
       await tester.tap(find.byKey(const Key('modo_economia')));
       await tester.pump();
       expect(
         find.textContaining('Fábrica, Infraestrutura e Educação'),
         findsOneWidget,
       );
+      await irAoPasso(tester, 4);
       await tester.tap(find.byKey(const Key('neblina_sim')));
-      await tester.tap(find.byKey(const Key('proximo')));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.byKey(const Key('duracao_0')), findsOneWidget);
-      expect(find.byKey(const Key('duracao_300')), findsNothing);
-      expect(find.byKey(const Key('duracao_600')), findsNothing);
+      await tester.pump();
+      expect(opacidade(tester, 'duracao_0'), 1);
+      expect(opacidade(tester, 'duracao_300'), 0.4);
+      expect(opacidade(tester, 'duracao_600'), 0.4);
+      expect(
+        find.text('No Economia a partida é sem limite de tempo.'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const Key('jogar')));
       await tester.pump(const Duration(milliseconds: 100));
@@ -215,6 +258,62 @@ void main() {
     await abrir(tester);
     expect(find.byKey(const Key('retomar')), findsNothing);
   });
+
+  testWidgets(
+    'o início mostra as estrelas da campanha e o melhor recorde; o voltar do Android volta um passo',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        ProgressoCampanha.chave: jsonEncode([3, 2, 0, 0, 0, 0, 0]),
+      });
+      await tester.runAsync(
+        () => Recordes.registrar(
+          Recorde(
+            pontos: 1234,
+            data: DateTime(2026, 12, 15),
+            vitoria: true,
+            nivel: 'normal',
+            jogadores: 4,
+            modo: 'classico',
+            segundos: 300,
+          ),
+        ),
+      );
+      await abrir(tester);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byKey(const Key('estrelas_campanha')),
+                matching: find.byType(Text),
+              ),
+            )
+            .data,
+        '5/${3 * kMissoes.length}',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('melhor_recorde'))).data,
+        'melhor: 1.234 pontos',
+      );
+      expect(
+        find.textContaining('use o disquete'),
+        findsOneWidget,
+        reason: 'sem jogos salvos, o item explica como salvar',
+      );
+      await tester.tap(find.byKey(const Key('novo_jogo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(const Key('jogadores_4')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        find.byKey(const Key('modo_classico')),
+        findsOneWidget,
+        reason: 'voltou ao passo 1 em vez de fechar o app',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'com jogo salvo o cartão Retomar mostra os minutos jogados e o percentual do mundo',
@@ -355,7 +454,17 @@ void main() {
       });
       await tester.pumpWidget(const SizedBox());
       await abrir(tester);
-      expect(find.text('JOGOS SALVOS · 2'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: find.byKey(const Key('n_jogos_salvos')),
+                matching: find.byType(Text),
+              ),
+            )
+            .data,
+        '2',
+      );
       await tester.tap(find.byKey(const Key('jogos_salvos')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Simples · Normal · 6 jogadores'), findsNWidgets(2));
@@ -368,8 +477,12 @@ void main() {
         findsOneWidget,
         reason: 'o de outro mapa fica apagado',
       );
-      // apagar pede um 2º toque
+      // apagar pede um 2º toque (a lista rola: com a fonte de teste, as linhas ficam longas)
+      await tester.ensureVisible(find.byKey(Key('apagar_$velho')));
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.byKey(Key('apagar_$velho')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.ensureVisible(find.byKey(Key('confirmar_apagar_$velho')));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.byKey(Key('confirmar_apagar_$velho')));
       await tester.pump(const Duration(milliseconds: 200));

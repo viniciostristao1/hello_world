@@ -17,9 +17,92 @@ import '../jogo/como_jogar_economia.dart';
 import '../jogo/jogadores_panel.dart' show EmblemaIcone;
 import '../jogo/jogo_screen.dart';
 
+// Menu no layout B escolhido pelo dono (v0.23.0): no início, uma lista à esquerda (como menu de
+// videogame) e o título sobre o mapa; o NOVO JOGO em 4 passos com os passos numa coluna à esquerda.
 const Color _laranja = Color(0xFFFFB020);
 const Color _verde = Color(0xFF2FBF71);
-const Color _painel = Color(0x99071A33);
+const Color _azul = Color(0xFF2F7BEA);
+const Color _roxo = Color(0xFF7E57C2);
+const Color _ouro = Color(0xFFD99A00);
+const Color _tijolo = Color(0xFFE5602B);
+
+/// Fundo das janelas do menu (Campanha, Recordes, Jogos salvos e as perguntas).
+const Color _noite = Color(0xFF0B1F3A);
+
+/// Texto escuro sobre o laranja da escolha marcada.
+const Color _tinta = Color(0xFF2B1A00);
+const Color _b70 = Color(0xB3FFFFFF);
+const Color _b54 = Color(0x8AFFFFFF);
+const Color _b24 = Color(0x3DFFFFFF);
+const Color _b12 = Color(0x1FFFFFFF);
+const Color _b08 = Color(0x14FFFFFF);
+
+TextStyle _est(
+  double tamanho, {
+  Color cor = Colors.white,
+  FontWeight peso = FontWeight.w900,
+  double espaco = 0,
+}) => TextStyle(
+  fontSize: tamanho,
+  color: cor,
+  fontWeight: peso,
+  letterSpacing: espaco,
+  height: 1.15,
+);
+
+/// 1240 → "1.240".
+String _milhar(int n) {
+  final s = n.abs().toString();
+  final b = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
+const _nomesModo = {
+  Modo.classico: 'Simples',
+  Modo.realista: 'Realista',
+  Modo.economia: 'Economia',
+};
+
+/// Tema escuro das janelas do menu, no azul do painel (o mesmo estilo da lista do início).
+ThemeData _temaJanela(BuildContext context) {
+  final cores =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3F7FD6),
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: _laranja,
+        onPrimary: _tinta,
+        surface: _noite,
+        surfaceContainerHigh: _noite,
+        onSurface: Colors.white,
+        onSurfaceVariant: _b70,
+      );
+  return ThemeData(
+    colorScheme: cores,
+    fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+    dialogTheme: DialogThemeData(
+      backgroundColor: _noite,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: _b24, width: 2),
+      ),
+    ),
+  );
+}
+
+/// Título das janelas: o quadradinho colorido com o ícone, como na lista do início.
+Widget _tituloJanela(IconData icone, Color cor, String texto) => Row(
+  children: [
+    _Quadrado(icone: icone, cor: cor, lado: 30),
+    const SizedBox(width: 10),
+    Flexible(child: Text(texto, style: _est(20))),
+  ],
+);
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -33,21 +116,21 @@ class _MenuScreenState extends State<MenuScreen> {
   Mundo? _mundo;
   int _jogadores = 4; // total, contando você (até 15)
 
-  /// Passo do NOVO JOGO: 0 = início (Retomar / Novo jogo), 1 a 3 = as escolhas, duas por vez.
+  /// Passo do NOVO JOGO: 0 = início; 1 modo, 2 rivais, 3 você, 4 ritmo (e JOGAR).
   int _passo = 0;
 
   /// Cor e emblema do jogador (0 a 14).
   int _cor = 0;
   Modo _modo = Modo.classico;
 
-  /// Neblina de guerra (só no Realista).
+  /// Neblina de guerra (só no Realista e no Economia).
   bool _neblina = false;
 
   /// Duração da partida em segundos de jogo (0 = sem limite; 300 = Relâmpago).
   double _limite = 0;
   Dificuldade _dificuldade = Dificuldade.normal;
 
-  /// Aviões a mais no país inicial (10, 20, 30 ou 50).
+  /// Aviões a mais no país inicial (0, 25, 50 ou 100).
   int _bonus = 25;
 
   /// Velocidade do jogo com que a partida começa (uma das `kVelocidades`; lembra a última).
@@ -58,6 +141,12 @@ class _MenuScreenState extends State<MenuScreen> {
 
   /// Quantos jogos o jogador guardou pelo disquete (botão JOGOS SALVOS).
   int _guardados = 0;
+
+  /// Estrelas de cada missão da campanha (o item CAMPANHA mostra a soma).
+  List<int> _estrelas = List.filled(kMissoes.length, 0);
+
+  /// Melhor pontuação da tabela de recordes (nula sem partidas).
+  int? _melhor;
 
   @override
   void initState() {
@@ -87,13 +176,18 @@ class _MenuScreenState extends State<MenuScreen> {
     if (mounted) setState(() => _salvo = null);
   }
 
+  /// Relê o que o início mostra: o jogo do Retomar, os jogos salvos, as estrelas e o recorde.
   Future<void> _recarregarSalvo() async {
     final s = await JogoSalvo.carregar();
     final g = await JogosSalvos.carregar();
+    final e = await ProgressoCampanha.carregar();
+    final r = await Recordes.carregar();
     if (!mounted) return;
     setState(() {
       _salvo = s;
       _guardados = g.length;
+      _estrelas = e;
+      _melhor = r.isEmpty ? null : r.map((x) => x.pontos).reduce(math.max);
     });
     await _validarSalvo();
   }
@@ -112,32 +206,57 @@ class _MenuScreenState extends State<MenuScreen> {
     await _recarregarSalvo();
   }
 
-  /// NOVO JOGO começa um jogo novo; se há um salvo, pergunta antes, porque ele será apagado.
-  Future<void> _jogar(Mundo mundo, {Config? config}) async {
-    if (_salvo != null) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Começar um jogo novo?'),
-          content: Text(
-            'O jogo em andamento (${JogoSalvo.resumo(_salvo!)}) será apagado. Para guardá-lo, '
-            'retome e toque no disquete.',
-          ),
+  /// Pergunta de sim ou não no estilo do menu; devolve true só no [sim].
+  Future<bool> _perguntar({
+    required String titulo,
+    required String texto,
+    required Key chaveNao,
+    required Key chaveSim,
+    required String sim,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Theme(
+        data: _temaJanela(context),
+        child: AlertDialog(
+          title: Text(titulo, style: _est(20)),
+          content: Text(texto, style: _est(15, cor: _b70, peso: FontWeight.w500)),
           actions: [
             TextButton(
-              key: const Key('cancelar_novo'),
+              key: chaveNao,
+              style: TextButton.styleFrom(foregroundColor: _b70),
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancelar'),
             ),
-            TextButton(
-              key: const Key('confirmar_novo'),
+            FilledButton(
+              key: chaveSim,
+              style: FilledButton.styleFrom(
+                backgroundColor: _verde,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Jogo novo'),
+              child: Text(sim),
             ),
           ],
         ),
+      ),
+    );
+    return ok == true;
+  }
+
+  /// NOVO JOGO começa um jogo novo; se há um salvo, pergunta antes, porque ele será apagado.
+  Future<void> _jogar(Mundo mundo, {Config? config}) async {
+    if (_salvo != null) {
+      final ok = await _perguntar(
+        titulo: 'Começar um jogo novo?',
+        texto:
+            'O jogo em andamento (${JogoSalvo.resumo(_salvo!)}) será apagado. Para guardá-lo, '
+            'retome e toque no disquete.',
+        chaveNao: const Key('cancelar_novo'),
+        chaveSim: const Key('confirmar_novo'),
+        sim: 'Jogo novo',
       );
-      if (ok != true || !mounted) return;
+      if (!ok || !mounted) return;
       await JogoSalvo.apagar();
       setState(() => _salvo = null);
     }
@@ -176,47 +295,61 @@ class _MenuScreenState extends State<MenuScreen> {
     if (!mounted) return;
     final i = await showDialog<int>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Campanha'),
-        content: SizedBox(
-          width: 420,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (var k = 0; k < kMissoes.length; k++)
-                ListTile(
-                  key: Key('missao_$k'),
-                  dense: true,
-                  enabled: ProgressoCampanha.aberta(estrelas, k),
-                  leading: Icon(
-                    ProgressoCampanha.aberta(estrelas, k)
-                        ? Icons.flag
-                        : Icons.lock,
-                  ),
-                  title: Text(
-                    '${k + 1}. ${kMissoes[k].nome}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: Text(kMissoes[k].resumo),
-                  trailing: Text(
-                    '${'★' * estrelas[k]}${'☆' * (3 - estrelas[k])}',
-                    key: Key('estrelas_$k'),
-                    style: const TextStyle(
-                      color: Color(0xFFE0A800),
-                      fontSize: 18,
+      builder: (ctx) => Theme(
+        data: _temaJanela(context),
+        child: AlertDialog(
+          title: _tituloJanela(Icons.flag, _tijolo, 'Campanha'),
+          content: SizedBox(
+            width: 460,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (var k = 0; k < kMissoes.length; k++)
+                  ListTile(
+                    key: Key('missao_$k'),
+                    dense: true,
+                    enabled: ProgressoCampanha.aberta(estrelas, k),
+                    contentPadding: const EdgeInsets.only(left: 4, right: 8),
+                    leading: _Quadrado(
+                      icone: ProgressoCampanha.aberta(estrelas, k)
+                          ? Icons.flag
+                          : Icons.lock,
+                      cor: ProgressoCampanha.aberta(estrelas, k)
+                          ? _tijolo
+                          : _b12,
+                      lado: 32,
                     ),
+                    title: Text(
+                      '${k + 1}. ${kMissoes[k].nome}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: Text(kMissoes[k].resumo),
+                    trailing: Row(
+                      key: Key('estrelas_$k'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var e = 0; e < 3; e++)
+                          Icon(
+                            e < estrelas[k]
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: const Color(0xFFFFD54F),
+                            size: 20,
+                          ),
+                      ],
+                    ),
+                    onTap: () => Navigator.pop(ctx, k),
                   ),
-                  onTap: () => Navigator.pop(ctx, k),
-                ),
-            ],
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Fechar'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Fechar'),
-          ),
-        ],
       ),
     );
     if (i == null || !mounted) return;
@@ -228,41 +361,53 @@ class _MenuScreenState extends State<MenuScreen> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Recordes'),
-        content: SizedBox(
-          width: 360,
-          child: lista.isEmpty
-              ? const Text(
-                  'Ainda não há partidas. Termine uma para entrar na tabela.',
-                  key: Key('sem_recordes'),
-                )
-              : ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (var i = 0; i < lista.length; i++)
-                      ListTile(
-                        key: Key('recorde_$i'),
-                        dense: true,
-                        leading: Text(
-                          '${i + 1}º',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+      builder: (ctx) => Theme(
+        data: _temaJanela(context),
+        child: AlertDialog(
+          title: _tituloJanela(Icons.emoji_events, _ouro, 'Recordes'),
+          content: SizedBox(
+            width: 420,
+            child: lista.isEmpty
+                ? Text(
+                    'Ainda não há partidas. Termine uma para entrar na tabela.',
+                    key: const Key('sem_recordes'),
+                    style: _est(15, cor: _b70, peso: FontWeight.w500),
+                  )
+                : ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (var i = 0; i < lista.length; i++)
+                        ListTile(
+                          key: Key('recorde_$i'),
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(left: 4),
+                          leading: SizedBox(
+                            width: 32,
+                            child: Text(
+                              '${i + 1}º',
+                              textAlign: TextAlign.center,
+                              style: _est(
+                                16,
+                                cor: i == 0 ? const Color(0xFFFFD54F) : _b70,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            '${lista[i].pontos} pontos',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(_descricao(lista[i])),
                         ),
-                        title: Text(
-                          '${lista[i].pontos} pontos',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        subtitle: Text(_descricao(lista[i])),
-                      ),
-                  ],
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Fechar'),
+                    ],
+                  ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Fechar'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -291,36 +436,26 @@ class _MenuScreenState extends State<MenuScreen> {
     if (!mounted) return;
     final g = await showDialog<JogoGuardado>(
       context: context,
-      builder: (_) => _JogosSalvosDialog(lista: lista, mundo: mundo),
+      builder: (_) => Theme(
+        data: _temaJanela(context),
+        child: _JogosSalvosDialog(lista: lista, mundo: mundo),
+      ),
     );
     await _recarregarSalvo(); // a lista pode ter perdido jogos apagados
     if (g == null || !mounted) return;
     final p = Partida.deJson(mundo, g.jogo);
     if (p == null) return;
     if (_salvo != null) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Abrir o jogo salvo?'),
-          content: Text(
+      final ok = await _perguntar(
+        titulo: 'Abrir o jogo salvo?',
+        texto:
             'Ele toma o lugar do jogo em andamento (${JogoSalvo.resumo(_salvo!)}), que será '
             'apagado. Para guardá-lo, retome e toque no disquete.',
-          ),
-          actions: [
-            TextButton(
-              key: const Key('cancelar_abrir'),
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar'),
-            ),
-            TextButton(
-              key: const Key('confirmar_abrir'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Abrir'),
-            ),
-          ],
-        ),
+        chaveNao: const Key('cancelar_abrir'),
+        chaveSim: const Key('confirmar_abrir'),
+        sim: 'Abrir',
       );
-      if (ok != true || !mounted) return;
+      if (!ok || !mounted) return;
       await JogoSalvo.apagar();
       setState(() => _salvo = null);
     }
@@ -358,89 +493,613 @@ class _MenuScreenState extends State<MenuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B2A52),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset('assets/fundo_menu.jpg', fit: BoxFit.cover),
-          // escurece o fundo para o título e o painel ficarem legíveis sobre a arte
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Color(0x33000000), Color(0x99000000)],
+    final inicio = _passo == 0;
+    return PopScope(
+      // o voltar do Android volta um passo do NOVO JOGO em vez de fechar o app
+      canPop: inicio,
+      onPopInvokedWithResult: (saiu, _) {
+        if (!saiu && _passo > 0) setState(() => _passo--);
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0B2A52),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset('assets/fundo_menu.jpg', fit: BoxFit.cover),
+            // no início, a arte aparece; nos passos, fica escura para as escolhas se lerem bem
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: inicio
+                      ? const [Color(0x00000000), Color(0x40000000)]
+                      : const [Color(0xD9061428), Color(0xEB061428)],
+                ),
               ),
             ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Row(
+            // o painel da esquerda vai até a borda; o recorte da câmera entra no espaço dele
+            SafeArea(
+              left: false,
+              child: _Escala(child: inicio ? _inicio() : _novoJogo()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ início
+
+  Widget _inicio() {
+    final mundo = _mundo;
+    final dia = Config.doDia(DateTime.now());
+    final estrelas = _estrelas.fold(0, (a, b) => a + b);
+    final itens = <Widget>[
+      if (_salvo != null)
+        _ItemMenu(
+          key: const Key('retomar'),
+          icone: Icons.play_circle_fill,
+          cor: _verde,
+          texto: 'RETOMAR',
+          sub: JogoSalvo.resumo(_salvo!),
+          chaveSub: const Key('resumo_retomar'),
+          estilo: _Estilo.destaque,
+          aoTocar: mundo == null ? null : () => _retomar(mundo),
+        ),
+      _ItemMenu(
+        key: const Key('novo_jogo'),
+        icone: mundo != null ? Icons.play_arrow_rounded : Icons.hourglass_top,
+        cor: _verde,
+        texto: mundo != null ? 'NOVO JOGO' : 'CARREGANDO',
+        estilo: _Estilo.cheio,
+        aoTocar: mundo == null ? null : () => setState(() => _passo = 1),
+      ),
+      // sempre à vista (com 0 jogos, a lista explica como salvar)
+      _ItemMenu(
+        key: const Key('jogos_salvos'),
+        icone: Icons.save,
+        cor: _roxo,
+        texto: 'JOGOS SALVOS',
+        sub: _guardados > 0
+            ? 'abrir ou apagar'
+            : 'nenhum ainda: use o disquete no jogo',
+        fim: _guardados > 0
+            ? _Selo(
+                '$_guardados',
+                key: const Key('n_jogos_salvos'),
+                cor: _roxo,
+              )
+            : null,
+        aoTocar: mundo == null ? null : () => _jogosSalvos(mundo),
+      ),
+      _ItemMenu(
+        key: const Key('campanha'),
+        icone: Icons.flag,
+        cor: _tijolo,
+        texto: 'CAMPANHA',
+        sub: '${kMissoes.length} missões',
+        fim: _Estrelas(
+          estrelas,
+          3 * kMissoes.length,
+          key: const Key('estrelas_campanha'),
+        ),
+        aoTocar: mundo == null ? null : () => _campanha(mundo),
+      ),
+      _ItemMenu(
+        key: const Key('desafio_dia'),
+        icone: Icons.today,
+        cor: _azul,
+        texto: 'DESAFIO DO DIA',
+        sub:
+            'hoje: ${dia.adversarios + 1} jogadores · ${(dia.limite / 60).round()} min',
+        aoTocar: mundo == null ? null : () => _desafioDoDia(mundo),
+      ),
+      _ItemMenu(
+        key: const Key('recordes'),
+        icone: Icons.emoji_events,
+        cor: _ouro,
+        texto: 'RECORDES',
+        sub: _melhor == null
+            ? 'nenhuma partida ainda'
+            : 'melhor: ${_milhar(_melhor!)} pontos',
+        chaveSub: const Key('melhor_recorde'),
+        aoTocar: _mostrarRecordes,
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, c) {
+        final margem = MediaQuery.paddingOf(context).left;
+        return Row(
+          children: [
+            Container(
+              width: (c.maxWidth * 0.42).clamp(300.0, 400.0) + margem,
+              decoration: const BoxDecoration(
+                color: Color(0xEB071A33),
+                border: Border(right: BorderSide(color: _b24, width: 2)),
+              ),
+              padding: EdgeInsets.fromLTRB(16 + margem, 12, 16, 12),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  const espaco = 7.0;
+                  final n = itens.length;
+                  // cada item cresce até 56 e encolhe até 40 para caber a lista inteira
+                  final altura = ((c.maxHeight - espaco * (n - 1)) / n).clamp(
+                    40.0,
+                    56.0,
+                  );
+                  return Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < n; i++) ...[
+                        if (i > 0) const SizedBox(height: espaco),
+                        SizedBox(height: altura, child: itens[i]),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  const Expanded(flex: 5, child: _Titulo()),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 4,
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: _Painel(
-                          jogadores: _jogadores,
-                          dificuldade: _dificuldade,
-                          bonus: _bonus,
-                          modo: _modo,
-                          aoMudarModo: (m) => setState(() => _modo = m),
-                          limite: _limite,
-                          aoMudarLimite: (v) => setState(() => _limite = v),
-                          velocidade: _velocidade,
-                          aoMudarVelocidade: _mudarVelocidade,
-                          aoDesafio: _desafioDoDia,
-                          aoCampanha: _campanha,
-                          aoRecordes: _mostrarRecordes,
-                          passo: _passo,
-                          aoMudarPasso: (p) => setState(() => _passo = p),
-                          cor: _cor,
-                          aoMudarCor: (c) => setState(() => _cor = c),
-                          neblina: _neblina,
-                          aoMudarNeblina: (v) => setState(() => _neblina = v),
-                          aoMudarBonus: (b) => setState(() => _bonus = b),
-                          nomesNivel: _nomesNivel,
-                          aoMudarJogadores: (n) =>
-                              setState(() => _jogadores = n),
-                          aoMudarNivel: (d) => setState(() => _dificuldade = d),
-                          mundo: _mundo,
-                          aoJogar: _jogar,
-                          salvo: _salvo,
-                          aoRetomar: _retomar,
-                          guardados: _guardados,
-                          aoJogosSalvos: _jogosSalvos,
-                        ),
-                      ),
+                  const Padding(padding: EdgeInsets.all(28), child: _Titulo()),
+                  const Positioned(top: 10, right: 12, child: _BotaoSom()),
+                  Positioned(
+                    right: 16,
+                    bottom: 8,
+                    child: Text(
+                      'v$kVersao',
+                      style: _est(12, cor: _b70, peso: FontWeight.w600),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          Positioned(
-            left: 16,
-            bottom: 8,
-            child: SafeArea(
-              child: Text(
-                'v$kVersao',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
+
+  // ------------------------------------------------------------------ NOVO JOGO
+
+  Widget _novoJogo() => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _Etapas(
+        passo: _passo,
+        escolhas: [
+          _nomesModo[_modo]!,
+          '$_jogadores jogadores · ${_nomesNivel[_dificuldade]}',
+          '${Cores.nomesFaccoes[_cor]} · ${_bonus == 0 ? 'sem bônus' : '+$_bonus aviões'}',
+          '',
+        ],
+        aoVoltar: () => setState(() => _passo--),
+        aoIr: (p) => setState(() => _passo = p),
+      ),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+          child: switch (_passo) {
+            1 => _passoModo(),
+            2 => _passoRivais(),
+            3 => _passoVoce(),
+            _ => _passoRitmo(),
+          },
+        ),
+      ),
+    ],
+  );
+
+  /// Pergunta do passo, em letra grande (encolhe em vez de quebrar a linha).
+  Widget _pergunta(String texto, [String? sub]) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(texto, style: _est(22)),
+      ),
+      if (sub != null) ...[
+        const SizedBox(height: 3),
+        Text(
+          sub,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _est(13, cor: _b70, peso: FontWeight.w500),
+        ),
+      ],
+      const SizedBox(height: 12),
+    ],
+  );
+
+  /// Linha de baixo de cada passo: um link opcional à esquerda e o botão verde à direita.
+  Widget _rodape(Widget botao, {Widget? esquerda}) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Row(
+      children: [
+        if (esquerda != null) Flexible(child: esquerda),
+        const Spacer(),
+        botao,
+      ],
+    ),
+  );
+
+  Widget _proximo(int para) => _BotaoVerde(
+    key: const Key('proximo'),
+    texto: 'PRÓXIMO',
+    icone: Icons.arrow_forward_rounded,
+    aoTocar: () => setState(() => _passo = para),
+  );
+
+  static const _modos = [
+    (
+      Modo.classico,
+      Color(0xFF3F8CFF),
+      Icons.public,
+      'Todos os países iguais. O mais rápido de aprender.',
+    ),
+    (
+      Modo.realista,
+      Color(0xFF2FAF5A),
+      Icons.terrain,
+      'Países de 3 tipos (Potência, Comum e Remoto): cada um produz e defende diferente.',
+    ),
+    (
+      Modo.economia,
+      _ouro,
+      Icons.attach_money,
+      'Com dinheiro: Fábrica, Infraestrutura e Educação, empréstimo e Mercado. Sem limite de tempo.',
+    ),
+  ];
+
+  /// Passo 1: o modo, em três cartazes.
+  Widget _passoModo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pergunta('Como você quer jogar?', 'Toque num modo.'),
+      Expanded(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (m, cor, icone, texto) in _modos) ...[
+              if (m != Modo.classico) const SizedBox(width: 10),
+              Expanded(
+                child: _CartazModo(
+                  key: Key('modo_${m.name}'),
+                  cor: cor,
+                  icone: icone,
+                  nome: _nomesModo[m]!,
+                  descricao: texto,
+                  marcado: _modo == m,
+                  aoTocar: () => setState(() => _modo = m),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      _rodape(
+        _proximo(2),
+        esquerda: TextButton.icon(
+          key: const Key('como_jogar_economia_menu'),
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+          ),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ComoJogarEconomia()),
+          ),
+          icon: const Icon(Icons.menu_book, size: 18),
+          label: const Text(
+            'Como jogar o Economia',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  static const _niveis = [
+    (Dificuldade.facil, Icons.sentiment_satisfied_alt, Color(0xFF7CE38B), 'lentos'),
+    (Dificuldade.normal, Icons.sentiment_neutral, _laranja, 'espertos'),
+    (
+      Dificuldade.dificil,
+      Icons.sentiment_very_dissatisfied,
+      Color(0xFFFF7A6E),
+      'rápidos e defendem',
+    ),
+  ];
+
+  /// Passo 2: quantos jogadores e o nível dos rivais.
+  Widget _passoRivais() {
+    final rivais = _jogadores - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _pergunta('Contra quantos, e quão difíceis?'),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _Rotulo('JOGADORES (VOCÊ + RIVAIS)'),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final n in const [2, 3, 4, 6, 9, 12, 15]) ...[
+                      if (n != 2) const SizedBox(width: 8),
+                      _Circulo(
+                        key: Key('jogadores_$n'),
+                        texto: '$n',
+                        marcado: _jogadores == n,
+                        aoTocar: () => setState(() => _jogadores = n),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _Grupo(cor: _cor, jogadores: _jogadores),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        rivais == 1 ? 'você e 1 rival' : 'você e $rivais rivais',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _est(13, cor: _b70, peso: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const _Rotulo('NÍVEL'),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 92,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (d, icone, cor, jeito) in _niveis) ...[
+                        if (d != Dificuldade.facil) const SizedBox(width: 10),
+                        Expanded(
+                          child: _CartaoNivel(
+                            key: Key('nivel_${d.name}'),
+                            icone: icone,
+                            cor: cor,
+                            nome: _nomesNivel[d]!,
+                            sub:
+                                'rivais $jeito; começam aos ${d.graca.round()} s',
+                            marcado: _dificuldade == d,
+                            aoTocar: () => setState(() => _dificuldade = d),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        _rodape(_proximo(3)),
+      ],
+    );
+  }
+
+  /// Passo 3: a cor e o símbolo do jogador e os aviões bônus.
+  Widget _passoVoce() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pergunta('Quem é você?'),
+      Expanded(
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _Rotulo('SUA COR E SÍMBOLO'),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 8 + 7: duas linhas de símbolos
+                  SizedBox(
+                    width: 8 * 46 + 7 * 8,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (var i = 0; i < Cores.faccoes.length; i++)
+                          GestureDetector(
+                            key: Key('cor_$i'),
+                            onTap: () => setState(() => _cor = i),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 120),
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: _cor == i
+                                      ? _laranja
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
+                              ),
+                              child: EmblemaIcone(i, tamanho: 34, bruto: true),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        EmblemaIcone(_cor, tamanho: 58, bruto: true),
+                        const SizedBox(height: 6),
+                        Text(
+                          Cores.nomesFaccoes[_cor],
+                          key: const Key('nome_cor'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _est(15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const _Rotulo('AVIÕES BÔNUS NO SEU PAÍS'),
+              const SizedBox(height: 3),
+              Text(
+                'Os rivais começam com 25.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _est(11.5, cor: _b70, peso: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final b in const [0, 25, 50, 100]) ...[
+                    if (b != 0) const SizedBox(width: 8),
+                    SizedBox(
+                      width: 88,
+                      child: _Opcao(
+                        key: Key('bonus_$b'),
+                        texto: b == 0 ? '0' : '+$b',
+                        marcada: _bonus == b,
+                        aoTocar: () => setState(() => _bonus = b),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      _rodape(_proximo(4)),
+    ],
+  );
+
+  static const _duracoes = [
+    (0.0, 'Sem limite'),
+    (600.0, '10 min'),
+    (300.0, 'Relâmpago 5 min'),
+  ];
+
+  /// Passo 4: neblina, duração e velocidade, e o JOGAR. O que não vale no modo escolhido fica à
+  /// vista, apagado, com o motivo embaixo (botão não some: pedido do dono).
+  Widget _passoRitmo() {
+    final mundo = _mundo;
+    final simples = _modo == Modo.classico;
+    final economia = _modo == Modo.economia;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _pergunta('Como vai ser a partida?'),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                _LinhaAjuste(
+                  rotulo: 'NEBLINA',
+                  dica: simples
+                      ? 'Só nos modos Realista e Economia.'
+                      : 'Os aviões dos países longe de você e dos aliados ficam escondidos.',
+                  opcoes: [
+                    for (final sim in const [false, true])
+                      _Opcao(
+                        key: Key(sim ? 'neblina_sim' : 'neblina_nao'),
+                        texto: sim ? 'Com neblina' : 'Sem neblina',
+                        marcada: simples ? !sim : _neblina == sim,
+                        aoTocar: simples
+                            ? null
+                            : () => setState(() => _neblina = sim),
+                        fonte: 15,
+                      ),
+                  ],
+                ),
+                _LinhaAjuste(
+                  rotulo: 'DURAÇÃO',
+                  dica: economia
+                      ? 'No Economia a partida é sem limite de tempo.'
+                      : 'Com limite, no fim vence quem tem mais mundo.',
+                  opcoes: [
+                    for (final (v, nome) in _duracoes)
+                      _Opcao(
+                        key: Key('duracao_${v.round()}'),
+                        texto: nome,
+                        marcada: economia ? v == 0 : _limite == v,
+                        aoTocar: economia && v != 0
+                            ? null
+                            : () => setState(() => _limite = v),
+                        fonte: 15,
+                      ),
+                  ],
+                ),
+                _LinhaAjuste(
+                  rotulo: 'VELOCIDADE',
+                  dica:
+                      'Acelera tudo: produção, aviões e rivais. Muda também no jogo.',
+                  opcoes: [
+                    for (final v in kVelocidades)
+                      _Opcao(
+                        key: Key('velocidade_$v'),
+                        texto: rotuloVelocidade(v),
+                        marcada: _velocidade == v,
+                        aoTocar: () => _mudarVelocidade(v),
+                        fonte: 15,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        _rodape(
+          _BotaoVerde(
+            key: const Key('jogar'),
+            texto: 'JOGAR',
+            icone: Icons.play_arrow_rounded,
+            aoTocar: mundo == null ? null : () => _jogar(mundo),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Desenha o menu numa área de pelo menos 720×340 e, em tela menor, encolhe tudo por igual em vez
+/// de estourar.
+class _Escala extends StatelessWidget {
+  const _Escala({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      // a escala que faz caber 720×340; a área desenhada tem o formato da tela (sem faixas vazias)
+      final s = math.min(
+        1.0,
+        math.min(c.maxWidth / 720, c.maxHeight / 340),
+      );
+      if (s == 1) return child;
+      return FittedBox(
+        child: SizedBox(
+          width: c.maxWidth / s,
+          height: c.maxHeight / s,
+          child: child,
+        ),
+      );
+    },
+  );
 }
 
 /// "HELLO WORLD" com contorno branco, como logotipo de jogo.
@@ -454,8 +1113,8 @@ class _Titulo extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _TextoContornado('HELLO', 84, Color(0xFFE23B3B)),
-          _TextoContornado('WORLD', 58, Color(0xFF3F8CFF)),
+          _TextoContornado('HELLO', 96, Color(0xFFE23B3B)),
+          _TextoContornado('WORLD', 66, Color(0xFF3F8CFF)),
         ],
       ),
     ),
@@ -502,476 +1161,293 @@ class _TextoContornado extends StatelessWidget {
   }
 }
 
-class _Painel extends StatelessWidget {
-  const _Painel({
-    required this.jogadores,
-    required this.dificuldade,
-    required this.nomesNivel,
-    required this.aoMudarJogadores,
-    required this.aoMudarNivel,
-    required this.bonus,
-    required this.aoMudarBonus,
-    required this.modo,
-    required this.aoMudarModo,
-    required this.limite,
-    required this.aoMudarLimite,
-    required this.velocidade,
-    required this.aoMudarVelocidade,
-    required this.aoDesafio,
-    required this.aoCampanha,
-    required this.aoRecordes,
-    required this.passo,
-    required this.aoMudarPasso,
+/// Quadradinho colorido com um ícone branco (cada item da lista tem o seu).
+class _Quadrado extends StatelessWidget {
+  const _Quadrado({required this.icone, required this.cor, this.lado = 36});
+
+  final IconData icone;
+  final Color cor;
+  final double lado;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: lado,
+    height: lado,
+    decoration: BoxDecoration(
+      color: cor,
+      borderRadius: BorderRadius.circular(lado * 0.28),
+    ),
+    child: Icon(icone, color: Colors.white, size: lado * 0.64),
+  );
+}
+
+enum _Estilo { normal, destaque, cheio }
+
+/// Item da lista do início: quadradinho colorido, nome, uma linha de informação e a seta.
+/// [_Estilo.cheio] é o NOVO JOGO (verde); [_Estilo.destaque], o RETOMAR (contorno verde).
+class _ItemMenu extends StatelessWidget {
+  const _ItemMenu({
+    super.key,
+    required this.icone,
     required this.cor,
-    required this.aoMudarCor,
-    required this.neblina,
-    required this.aoMudarNeblina,
-    required this.mundo,
-    required this.aoJogar,
-    required this.salvo,
-    required this.aoRetomar,
-    required this.guardados,
-    required this.aoJogosSalvos,
+    required this.texto,
+    required this.aoTocar,
+    this.sub,
+    this.chaveSub,
+    this.fim,
+    this.estilo = _Estilo.normal,
   });
 
-  final int jogadores;
-  final Dificuldade dificuldade;
-  final Map<Dificuldade, String> nomesNivel;
-  final ValueChanged<int> aoMudarJogadores;
-  final ValueChanged<Dificuldade> aoMudarNivel;
-  final int bonus;
-  final ValueChanged<int> aoMudarBonus;
-  final Modo modo;
-  final ValueChanged<Modo> aoMudarModo;
-  final double limite;
-  final ValueChanged<double> aoMudarLimite;
-  final double velocidade;
-  final ValueChanged<double> aoMudarVelocidade;
-  final ValueChanged<Mundo> aoDesafio;
-  final ValueChanged<Mundo> aoCampanha;
-  final VoidCallback aoRecordes;
-  final int passo;
-  final ValueChanged<int> aoMudarPasso;
-  final int cor;
-  final ValueChanged<int> aoMudarCor;
-  final bool neblina;
-  final ValueChanged<bool> aoMudarNeblina;
-  final Mundo? mundo;
-  final ValueChanged<Mundo> aoJogar;
-  final Map<String, dynamic>? salvo;
-  final ValueChanged<Mundo> aoRetomar;
-  final int guardados;
-  final ValueChanged<Mundo> aoJogosSalvos;
+  final IconData icone;
+  final Color cor;
+  final String texto;
+  final String? sub;
+  final Key? chaveSub;
+  final Widget? fim;
+  final _Estilo estilo;
+  final VoidCallback? aoTocar;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      // um pouco mais larga para os três botões pequenos caberem com a mesma fonte
-      width: math.min(420, MediaQuery.of(context).size.width - 16),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: _painel,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white24, width: 2),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (passo == 0) ..._inicio(),
-          if (passo == 1) ..._passo1(),
-          if (passo == 2) ..._passo2(),
-          if (passo == 3) ..._passo3(),
-          if (passo == 4) ..._passo4(),
-        ],
+    final cheio = estilo == _Estilo.cheio;
+    final destaque = estilo == _Estilo.destaque;
+    final borda = BorderRadius.circular(14);
+    return Opacity(
+      opacity: aoTocar == null ? 0.5 : 1,
+      child: Material(
+        color: cheio ? _verde : (destaque ? const Color(0x332FBF71) : _b08),
+        shape: RoundedRectangleBorder(
+          borderRadius: borda,
+          side: BorderSide(
+            color: destaque ? _verde : (cheio ? Colors.white : _b12),
+            width: destaque || cheio ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: aoTocar,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                _Quadrado(
+                  icone: icone,
+                  cor: cheio ? const Color(0x33FFFFFF) : cor,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        texto,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _est(cheio ? 18 : 15.5, espaco: 1),
+                      ),
+                      if (sub != null)
+                        Text(
+                          sub!,
+                          key: chaveSub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _est(11.5, cor: _b70, peso: FontWeight.w600),
+                        ),
+                    ],
+                  ),
+                ),
+                if (fim != null) ...[fim!, const SizedBox(width: 4)],
+                const Icon(Icons.chevron_right, color: _b54, size: 24),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
-
-  /// Botão grande verde (NOVO JOGO, PRÓXIMO, JOGAR).
-  Widget _grande(
-    Key key,
-    String texto,
-    IconData icone,
-    VoidCallback? aoTocar,
-  ) => SizedBox(
-    height: 60,
-    child: FilledButton.icon(
-      key: key,
-      style: FilledButton.styleFrom(
-        backgroundColor: _verde,
-        disabledBackgroundColor: Colors.white24,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-        textStyle: const TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 2,
-        ),
-      ),
-      onPressed: aoTocar,
-      icon: Icon(icone, size: 34),
-      label: Text(texto),
-    ),
-  );
-
-  /// Cabeçalho dos passos: "Voltar" e "1/3".
-  Widget _topo(int n) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Row(
-      children: [
-        TextButton.icon(
-          key: const Key('voltar'),
-          style: TextButton.styleFrom(foregroundColor: Colors.white70),
-          onPressed: () => aoMudarPasso(n - 1),
-          icon: const Icon(Icons.arrow_back, size: 20),
-          label: const Text('Voltar'),
-        ),
-        const Spacer(),
-        Text(
-          '$n/4',
-          key: const Key('passo'),
-          style: const TextStyle(
-            color: Colors.white70,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 2,
-          ),
-        ),
-      ],
-    ),
-  );
-
-  List<Widget> _inicio() => [
-    if (salvo != null)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: _BotaoRetomar(
-          resumo: JogoSalvo.resumo(salvo!),
-          aoTocar: mundo == null ? null : () => aoRetomar(mundo!),
-        ),
-      ),
-    _grande(
-      const Key('novo_jogo'),
-      mundo != null ? 'NOVO JOGO' : 'CARREGANDO',
-      mundo != null ? Icons.play_arrow_rounded : Icons.hourglass_top,
-      mundo == null ? null : () => aoMudarPasso(1),
-    ),
-    const SizedBox(height: 10),
-    Row(
-      children: [
-        Expanded(
-          child: _Pequeno(
-            key: const Key('campanha'),
-            texto: 'CAMPANHA',
-            icone: Icons.flag,
-            aoTocar: mundo == null ? null : () => aoCampanha(mundo!),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Pequeno(
-            key: const Key('desafio_dia'),
-            texto: 'DESAFIO DO DIA',
-            icone: Icons.today,
-            aoTocar: mundo == null ? null : () => aoDesafio(mundo!),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Pequeno(
-            key: const Key('recordes'),
-            texto: 'RECORDES',
-            icone: Icons.emoji_events,
-            aoTocar: aoRecordes,
-          ),
-        ),
-      ],
-    ),
-    const SizedBox(height: 8),
-    // sempre à vista (com 0 jogos, a lista explica como salvar)
-    _Pequeno(
-      key: const Key('jogos_salvos'),
-      texto: guardados > 0 ? 'JOGOS SALVOS · $guardados' : 'JOGOS SALVOS',
-      icone: Icons.save,
-      aoTocar: mundo == null ? null : () => aoJogosSalvos(mundo!),
-    ),
-    const _BotaoSom(),
-  ];
-
-  List<Widget> _passo1() => [
-    _topo(1),
-    const _Rotulo('JOGADORES'),
-    const SizedBox(height: 8),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (final n in const [2, 3, 4, 6, 9, 12, 15])
-          _Opcao(
-            key: Key('jogadores_$n'),
-            texto: '$n',
-            marcada: jogadores == n,
-            aoTocar: () => aoMudarJogadores(n),
-            largura: 40,
-          ),
-      ],
-    ),
-    const SizedBox(height: 16),
-    const _Rotulo('NÍVEL'),
-    const SizedBox(height: 8),
-    Row(
-      children: [
-        for (final d in Dificuldade.values) ...[
-          if (d != Dificuldade.values.first) const SizedBox(width: 8),
-          Expanded(
-            child: _Opcao(
-              key: Key('nivel_${d.name}'),
-              texto: nomesNivel[d]!,
-              marcada: dificuldade == d,
-              aoTocar: () => aoMudarNivel(d),
-            ),
-          ),
-        ],
-      ],
-    ),
-    const SizedBox(height: 18),
-    _grande(
-      const Key('proximo'),
-      'PRÓXIMO',
-      Icons.arrow_forward_rounded,
-      () => aoMudarPasso(2),
-    ),
-  ];
-
-  List<Widget> _passo2() => [
-    _topo(2),
-    const _Rotulo('SUA COR E ÍCONE'),
-    const SizedBox(height: 10),
-    Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        for (var i = 0; i < Cores.faccoes.length; i++)
-          GestureDetector(
-            key: Key('cor_$i'),
-            onTap: () => aoMudarCor(i),
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: cor == i ? _laranja : Colors.transparent,
-                  width: 3,
-                ),
-              ),
-              child: EmblemaIcone(i, tamanho: 38, bruto: true),
-            ),
-          ),
-      ],
-    ),
-    const SizedBox(height: 16),
-    const _Rotulo('AVIÕES BÔNUS NO SEU PAÍS'),
-    const SizedBox(height: 8),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (final b in const [0, 25, 50, 100])
-          _Opcao(
-            key: Key('bonus_$b'),
-            texto: b == 0 ? '0' : '+$b',
-            marcada: bonus == b,
-            aoTocar: () => aoMudarBonus(b),
-            largura: 72,
-          ),
-      ],
-    ),
-    const SizedBox(height: 18),
-    _grande(
-      const Key('proximo'),
-      'PRÓXIMO',
-      Icons.arrow_forward_rounded,
-      () => aoMudarPasso(3),
-    ),
-  ];
-
-  List<Widget> _passo3() => [
-    _topo(3),
-    const _Rotulo('MODO DE JOGO'),
-    const SizedBox(height: 8),
-    Row(
-      children: [
-        Expanded(
-          child: _Opcao(
-            key: const Key('modo_classico'),
-            texto: 'Simples',
-            marcada: modo == Modo.classico,
-            aoTocar: () => aoMudarModo(Modo.classico),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Opcao(
-            key: const Key('modo_realista'),
-            texto: 'Realista',
-            marcada: modo == Modo.realista,
-            aoTocar: () => aoMudarModo(Modo.realista),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _Opcao(
-            key: const Key('modo_economia'),
-            texto: 'Economia',
-            marcada: modo == Modo.economia,
-            aoTocar: () => aoMudarModo(Modo.economia),
-          ),
-        ),
-      ],
-    ),
-    const SizedBox(height: 4),
-    Text(
-      switch (modo) {
-        Modo.realista =>
-          'Territórios de 3 tipos (Potência, Comum, Remoto): produzem e defendem diferente.',
-        Modo.economia =>
-          'Como o Realista, com dinheiro: compre Fábrica, Infraestrutura e Educação, pegue empréstimo com juros e negocie no Mercado. Sem limite de tempo.',
-        Modo.classico => 'Todos os territórios iguais.',
-      },
-      key: const Key('descricao_modo'),
-      style: const TextStyle(color: Colors.white60, fontSize: 12),
-    ),
-    if (modo == Modo.economia)
-      Builder(
-        builder: (context) => Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: const Key('como_jogar_economia_menu'),
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-            ),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const ComoJogarEconomia(),
-              ),
-            ),
-            icon: const Icon(Icons.menu_book, size: 18),
-            label: const Text('Como jogar o Economia'),
-          ),
-        ),
-      ),
-    if (modo != Modo.classico) ...[
-      const SizedBox(height: 14),
-      const _Rotulo('NEBLINA DE GUERRA'),
-      const SizedBox(height: 4),
-      const Text(
-        'Com neblina, o número de aviões dos países longe de você e de seus aliados fica escondido.',
-        style: TextStyle(color: Colors.white60, fontSize: 12),
-      ),
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          Expanded(
-            child: _Opcao(
-              key: const Key('neblina_nao'),
-              texto: 'Sem neblina',
-              marcada: !neblina,
-              aoTocar: () => aoMudarNeblina(false),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _Opcao(
-              key: const Key('neblina_sim'),
-              texto: 'Com neblina',
-              marcada: neblina,
-              aoTocar: () => aoMudarNeblina(true),
-            ),
-          ),
-        ],
-      ),
-    ],
-    const SizedBox(height: 18),
-    _grande(
-      const Key('proximo'),
-      'PRÓXIMO',
-      Icons.arrow_forward_rounded,
-      () => aoMudarPasso(4),
-    ),
-  ];
-
-  static const _duracoes = [
-    (0.0, 'Sem limite'),
-    (600.0, '10 min'),
-    (300.0, 'Relâmpago 5 min'),
-  ];
-
-  List<Widget> _passo4() => [
-    _topo(4),
-    const _Rotulo('DURAÇÃO DA PARTIDA'),
-    const SizedBox(height: 4),
-    Text(
-      modo == Modo.economia
-          ? 'No modo Economia a partida é sem limite de tempo.'
-          : 'Com limite, no fim vence quem tem mais mundo (você e aliados contra cada rival).',
-      style: const TextStyle(color: Colors.white60, fontSize: 12),
-    ),
-    const SizedBox(height: 10),
-    Row(
-      children: [
-        for (final (v, nome)
-            in modo == Modo.economia ? _duracoes.take(1) : _duracoes) ...[
-          if (v != _duracoes.first.$1) const SizedBox(width: 8),
-          Expanded(
-            child: _Opcao(
-              key: Key('duracao_${v.round()}'),
-              texto: nome,
-              marcada: limite == v || modo == Modo.economia,
-              aoTocar: () => aoMudarLimite(v),
-              fonte: 15,
-            ),
-          ),
-        ],
-      ],
-    ),
-    const SizedBox(height: 16),
-    const _Rotulo('VELOCIDADE DO JOGO'),
-    const SizedBox(height: 4),
-    const Text(
-      'Acelera tudo: produção, aviões e rivais. Dá para mudar no jogo, no botão do topo.',
-      style: TextStyle(color: Colors.white60, fontSize: 12),
-    ),
-    const SizedBox(height: 10),
-    Row(
-      children: [
-        for (final v in kVelocidades) ...[
-          if (v != kVelocidades.first) const SizedBox(width: 6),
-          Expanded(
-            child: _Opcao(
-              key: Key('velocidade_$v'),
-              texto: rotuloVelocidade(v),
-              marcada: velocidade == v,
-              aoTocar: () => aoMudarVelocidade(v),
-              fonte: 15,
-            ),
-          ),
-        ],
-      ],
-    ),
-    const SizedBox(height: 18),
-    _grande(
-      const Key('jogar'),
-      'JOGAR',
-      Icons.play_arrow_rounded,
-      mundo == null ? null : () => aoJogar(mundo!),
-    ),
-  ];
 }
 
-/// Botão pequeno (Desafio do dia, Recordes).
-class _Pequeno extends StatelessWidget {
-  const _Pequeno({
+/// Número num selo redondo (quantos jogos salvos há).
+class _Selo extends StatelessWidget {
+  const _Selo(this.texto, {super.key, required this.cor});
+
+  final String texto;
+  final Color cor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(
+      color: cor,
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Text(texto, style: _est(13)),
+  );
+}
+
+/// Estrelas ganhas de quantas há (CAMPANHA).
+class _Estrelas extends StatelessWidget {
+  const _Estrelas(this.n, this.de, {super.key});
+
+  final int n;
+  final int de;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const Icon(Icons.star_rounded, color: Color(0xFFFFE066), size: 18),
+      const SizedBox(width: 2),
+      Text('$n/$de', style: _est(13)),
+    ],
+  );
+}
+
+/// Os 4 passos do NOVO JOGO numa coluna à esquerda: o atual em laranja, os feitos com visto e a
+/// escolha embaixo; tocar num passo vai até ele.
+class _Etapas extends StatelessWidget {
+  const _Etapas({
+    required this.passo,
+    required this.escolhas,
+    required this.aoVoltar,
+    required this.aoIr,
+  });
+
+  final int passo;
+  final List<String> escolhas;
+  final VoidCallback aoVoltar;
+  final ValueChanged<int> aoIr;
+
+  static const _nomes = ['Modo', 'Rivais', 'Você', 'Ritmo'];
+  static const _dicas = [
+    'Simples, Realista, Economia',
+    'quantos e qual nível',
+    'cor e aviões bônus',
+    'neblina, tempo, velocidade',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final margem = MediaQuery.paddingOf(context).left;
+    return Container(
+      width: 214 + margem,
+      color: const Color(0xF2071A33),
+      padding: EdgeInsets.fromLTRB(10 + margem, 8, 12, 10),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextButton.icon(
+              key: const Key('voltar'),
+              style: TextButton.styleFrom(
+                foregroundColor: _b70,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                textStyle: _est(14, peso: FontWeight.w700).copyWith(
+                  fontFamily: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.fontFamily,
+                ),
+              ),
+              onPressed: aoVoltar,
+              icon: const Icon(Icons.arrow_back, size: 20),
+              label: Text(passo == 1 ? 'Menu' : 'Voltar'),
+            ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text('NOVO JOGO', style: _est(19, espaco: 2)),
+            ),
+            const SizedBox(height: 12),
+            for (var k = 1; k <= 4; k++)
+              _Etapa(
+                key: Key('etapa_$k'),
+                n: k,
+                nome: _nomes[k - 1],
+                sub: k < passo ? escolhas[k - 1] : _dicas[k - 1],
+                atual: k == passo,
+                feita: k < passo,
+                aoTocar: k == passo ? null : () => aoIr(k),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Etapa extends StatelessWidget {
+  const _Etapa({
+    super.key,
+    required this.n,
+    required this.nome,
+    required this.sub,
+    required this.atual,
+    required this.feita,
+    required this.aoTocar,
+  });
+
+  final int n;
+  final String nome;
+  final String sub;
+  final bool atual;
+  final bool feita;
+  final VoidCallback? aoTocar;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(12),
+    onTap: aoTocar,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: atual ? _laranja : (feita ? _verde : _b12),
+              shape: BoxShape.circle,
+              border: Border.all(color: atual ? Colors.white : _b24, width: 2),
+            ),
+            child: feita
+                ? const Icon(Icons.check, color: Colors.white, size: 18)
+                : Text('$n', style: _est(15, cor: atual ? _tinta : _b70)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nome,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _est(15, cor: atual || feita ? Colors.white : _b54),
+                ),
+                Text(
+                  sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _est(
+                    10.5,
+                    cor: atual ? _b70 : _b54,
+                    peso: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Botão verde grande (PRÓXIMO, JOGAR).
+class _BotaoVerde extends StatelessWidget {
+  const _BotaoVerde({
     super.key,
     required this.texto,
     required this.icone,
@@ -983,139 +1459,134 @@ class _Pequeno extends StatelessWidget {
   final VoidCallback? aoTocar;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-    style: OutlinedButton.styleFrom(
-      foregroundColor: Colors.white,
-      side: const BorderSide(color: Colors.white54, width: 2),
-      minimumSize: const Size(0, 46),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      textStyle: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 0.4,
+  Widget build(BuildContext context) => SizedBox(
+    height: 48,
+    child: FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: _verde,
+        disabledBackgroundColor: Colors.white24,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        // o estilo do botão não herda a fonte do tema: ela vai junto
+        textStyle: TextStyle(
+          fontFamily: Theme.of(context).textTheme.labelLarge?.fontFamily,
+          fontSize: 20,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 2,
+        ),
       ),
-    ),
-    onPressed: aoTocar,
-    icon: Icon(icone, size: 16),
-    // numa linha só: se faltar largura, o texto encolhe em vez de quebrar
-    label: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(texto, maxLines: 1, softWrap: false),
+      onPressed: aoTocar,
+      icon: Icon(icone, size: 30),
+      label: Text(texto),
     ),
   );
 }
 
-class _Rotulo extends StatelessWidget {
-  const _Rotulo(this.texto);
-  final String texto;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    texto,
-    style: const TextStyle(
-      color: Colors.white70,
-      fontSize: 13,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 3,
-    ),
-  );
-}
-
-class _Opcao extends StatelessWidget {
-  const _Opcao({
+/// Cartaz de um modo (passo 1): figura colorida em cima, nome e explicação embaixo.
+class _CartazModo extends StatelessWidget {
+  const _CartazModo({
     super.key,
-    required this.texto,
-    required this.marcada,
+    required this.cor,
+    required this.icone,
+    required this.nome,
+    required this.descricao,
+    required this.marcado,
     required this.aoTocar,
-    this.largura,
-    this.fonte = 18,
   });
 
-  final String texto;
-  final bool marcada;
+  final Color cor;
+  final IconData icone;
+  final String nome;
+  final String descricao;
+  final bool marcado;
   final VoidCallback aoTocar;
-  final double? largura;
-  final double fonte;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: aoTocar,
-    child: AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      width: largura,
-      height: 46,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: marcada ? _laranja : const Color(0x26FFFFFF),
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(
-          color: marcada ? Colors.white : Colors.white24,
-          width: 2,
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      // numa linha só: se faltar largura, o texto encolhe em vez de quebrar
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          texto,
-          maxLines: 1,
-          softWrap: false,
-          style: TextStyle(
-            color: marcada ? const Color(0xFF2B1A00) : Colors.white,
-            fontSize: fonte,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Cartão verde "Retomar" (como o Retomar partida do Mateflow): o jogo salvo e o seu resumo.
-class _BotaoRetomar extends StatelessWidget {
-  const _BotaoRetomar({required this.resumo, required this.aoTocar});
-
-  final String resumo;
-  final VoidCallback? aoTocar;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0x332FBF71),
-    shape: RoundedRectangleBorder(
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: const Duration(milliseconds: 120),
+    decoration: BoxDecoration(
+      color: const Color(0xF2081830),
       borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: _verde, width: 2),
+      border: Border.all(
+        color: marcado ? _laranja : _b24,
+        width: marcado ? 3 : 2,
+      ),
+      boxShadow: marcado
+          ? const [BoxShadow(color: Color(0x66FFB020), blurRadius: 14)]
+          : null,
     ),
-    child: InkWell(
-      key: const Key('retomar'),
-      borderRadius: BorderRadius.circular(20),
-      onTap: aoTocar,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
+    clipBehavior: Clip.antiAlias,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: aoTocar,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.play_circle_outline, color: _verde, size: 40),
-            const SizedBox(width: 12),
             Expanded(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(cor, Colors.white, 0.15)!,
+                      Color.lerp(cor, Colors.black, 0.30)!,
+                    ],
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: FittedBox(
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(icone, color: Colors.white, size: 56),
+                        ),
+                      ),
+                    ),
+                    if (marcado)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            color: _laranja,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.check,
+                            color: _tinta,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'RETOMAR',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                    ),
-                  ),
                   Text(
-                    resumo,
-                    key: const Key('resumo_retomar'),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                    nome,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _est(18),
+                  ),
+                  const SizedBox(height: 4),
+                  // 4 linhas fixas: as figuras dos três cartazes ficam do mesmo tamanho
+                  SizedBox(
+                    height: 56,
+                    child: Text(
+                      descricao,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: _est(12, cor: _b70, peso: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -1128,7 +1599,254 @@ class _BotaoRetomar extends StatelessWidget {
   );
 }
 
-/// Liga e desliga os sons e a vibração do jogo (fica guardado no aparelho).
+/// Número de jogadores num círculo (passo 2).
+class _Circulo extends StatelessWidget {
+  const _Circulo({
+    super.key,
+    required this.texto,
+    required this.marcado,
+    required this.aoTocar,
+  });
+
+  final String texto;
+  final bool marcado;
+  final VoidCallback aoTocar;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: aoTocar,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      width: 50,
+      height: 50,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: marcado ? _laranja : _b12,
+        shape: BoxShape.circle,
+        border: Border.all(color: marcado ? Colors.white : _b24, width: 2),
+      ),
+      child: Text(texto, style: _est(19, cor: marcado ? _tinta : Colors.white)),
+    ),
+  );
+}
+
+/// Os símbolos de você e dos rivais, um sobre o outro (passo 2).
+class _Grupo extends StatelessWidget {
+  const _Grupo({required this.cor, required this.jogadores});
+
+  /// Identidade escolhida pelo jogador: ela troca de lugar com a de quem a teria (`Cores.escolher`).
+  final int cor;
+  final int jogadores;
+
+  @override
+  Widget build(BuildContext context) {
+    const s = 30.0, passo = s * 0.62;
+    final ids = [
+      for (var f = 0; f < jogadores; f++) f == 0 ? cor : (f == cor ? 0 : f),
+    ];
+    return SizedBox(
+      width: s + (jogadores - 1) * passo,
+      height: s,
+      child: Stack(
+        children: [
+          for (var k = jogadores - 1; k >= 0; k--)
+            Positioned(
+              left: k * passo,
+              child: EmblemaIcone(ids[k], tamanho: s, bruto: true),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cartão de um nível (passo 2): carinha, nome e quando os rivais começam.
+class _CartaoNivel extends StatelessWidget {
+  const _CartaoNivel({
+    super.key,
+    required this.icone,
+    required this.cor,
+    required this.nome,
+    required this.sub,
+    required this.marcado,
+    required this.aoTocar,
+  });
+
+  final IconData icone;
+  final Color cor;
+  final String nome;
+  final String sub;
+  final bool marcado;
+  final VoidCallback aoTocar;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: aoTocar,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      decoration: BoxDecoration(
+        color: marcado ? const Color(0x33FFB020) : _b08,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: marcado ? _laranja : _b24,
+          width: marcado ? 3 : 2,
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
+      // carinha e nome em cima, a explicação embaixo na largura toda (cabe em tela estreita)
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icone, color: cor, size: 28),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  nome,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _est(17),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Expanded(
+            child: Text(
+              sub,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: _est(11.5, cor: _b70, peso: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Uma linha do passo 4: o nome à esquerda, as opções lado a lado e, embaixo, a explicação.
+class _LinhaAjuste extends StatelessWidget {
+  const _LinhaAjuste({
+    required this.rotulo,
+    required this.dica,
+    required this.opcoes,
+  });
+
+  final String rotulo;
+  final String dica;
+  final List<Widget> opcoes;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 104,
+          height: 42,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _Rotulo(rotulo),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  for (var i = 0; i < opcoes.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(child: opcoes[i]),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                dica,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _est(11.5, cor: _b70, peso: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _Rotulo extends StatelessWidget {
+  const _Rotulo(this.texto);
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    texto,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: _est(12, cor: _b70, peso: FontWeight.w800, espaco: 2.5),
+  );
+}
+
+/// Pílula de escolha (bônus, neblina, duração, velocidade). Sem [aoTocar], fica apagada: a opção
+/// não vale no modo escolhido.
+class _Opcao extends StatelessWidget {
+  const _Opcao({
+    super.key,
+    required this.texto,
+    required this.marcada,
+    required this.aoTocar,
+    this.fonte = 18,
+  });
+
+  final String texto;
+  final bool marcada;
+  final VoidCallback? aoTocar;
+  final double fonte;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: aoTocar == null ? 0.4 : 1,
+    child: GestureDetector(
+      onTap: aoTocar,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: marcada ? _laranja : const Color(0x26FFFFFF),
+          borderRadius: BorderRadius.circular(21),
+          border: Border.all(
+            color: marcada ? Colors.white : Colors.white24,
+            width: 2,
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        // numa linha só: se faltar largura, o texto encolhe em vez de quebrar
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            texto,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              color: marcada ? _tinta : Colors.white,
+              fontSize: fonte,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Liga e desliga os sons e a vibração do jogo (fica guardado no aparelho): o botão redondo do
+/// canto, sobre o mapa.
 class _BotaoSom extends StatefulWidget {
   const _BotaoSom();
 
@@ -1152,16 +1870,30 @@ class _BotaoSomState extends State<_BotaoSom> {
   }
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-    key: const Key('som'),
-    style: TextButton.styleFrom(foregroundColor: Colors.white70),
-    onPressed: () async {
-      await Som.definir(!Som.ligado);
-      if (mounted) setState(() {});
-    },
-    icon: Icon(Som.ligado ? Icons.volume_up : Icons.volume_off, size: 18),
-    label: Text(
-      Som.ligado ? 'Som e vibração: ligados' : 'Som e vibração: desligados',
+  Widget build(BuildContext context) => Tooltip(
+    message: Som.ligado
+        ? 'Som e vibração: ligados'
+        : 'Som e vibração: desligados',
+    child: Material(
+      color: const Color(0x66000000),
+      shape: const CircleBorder(side: BorderSide(color: _b24, width: 2)),
+      child: InkWell(
+        key: const Key('som'),
+        customBorder: const CircleBorder(),
+        onTap: () async {
+          await Som.definir(!Som.ligado);
+          if (mounted) setState(() {});
+        },
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(
+            Som.ligado ? Icons.volume_up : Icons.volume_off,
+            color: Colors.white,
+            size: 24,
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -1190,14 +1922,15 @@ class _JogosSalvosDialogState extends State<_JogosSalvosDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Jogos salvos'),
+    title: _tituloJanela(Icons.save, _roxo, 'Jogos salvos'),
     content: SizedBox(
-      width: 460,
+      width: 480,
       child: _lista.isEmpty
-          ? const Text(
+          ? Text(
               'Nenhum jogo salvo ainda. No jogo, toque no disquete (canto de baixo, à esquerda) '
               'para guardar o jogo daquele momento.',
-              key: Key('sem_jogos_salvos'),
+              key: const Key('sem_jogos_salvos'),
+              style: _est(15, cor: _b70, peso: FontWeight.w500),
             )
           : ListView(
               shrinkWrap: true,
@@ -1226,7 +1959,7 @@ class _JogosSalvosDialogState extends State<_JogosSalvosDialog> {
                         ? TextButton(
                             key: Key('confirmar_apagar_${g.id}'),
                             style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFFC62828),
+                              foregroundColor: const Color(0xFFFF6B6B),
                             ),
                             onPressed: () async {
                               await JogosSalvos.apagar(g.id);
@@ -1241,6 +1974,7 @@ class _JogosSalvosDialogState extends State<_JogosSalvosDialog> {
                         : IconButton(
                             key: Key('apagar_${g.id}'),
                             tooltip: 'Apagar',
+                            color: _b70,
                             onPressed: () =>
                                 setState(() => _confirmando = g.id),
                             icon: const Icon(Icons.delete_outline),
