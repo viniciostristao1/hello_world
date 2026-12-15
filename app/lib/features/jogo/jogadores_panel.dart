@@ -337,7 +337,8 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
           '${t.nome} (produz ×${fmt(t.producao)}, defende ×${fmt(t.defesa)}): ${paises(t)}.',
       if (p.economia) ...[
         'Evoluções: marque um país seu e toque no botão ⬆ do topo. Fábrica (+25% de aviões), Infraestrutura (aviões 25% mais rápidos) e Educação (+35% de dinheiro e +10% de aviões), 3 níveis cada, pagas com dinheiro.',
-        'Dinheiro e empréstimo: toque no seu dinheiro, no topo. Conquistar um país apaga as evoluções dele.',
+        'Dinheiro e empréstimo: toque no seu dinheiro, embaixo do voltar. Conquistar um país apaga as evoluções dele.',
+        'Mercado: o botão da loja, ao lado do dinheiro. Aliado troca aviões, dinheiro e níveis de Fábrica e Infraestrutura; neutro, só nível por dinheiro; em guerra, nada. Educação não se negocia.',
       ] else
         'Melhorias: marque um país seu e toque no botão ⬆ do topo. Fortaleza, Porto e Aeroporto custam 30, 60 e 100 (na ordem em que comprar); Depósito custa 150.',
     ];

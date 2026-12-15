@@ -10,6 +10,7 @@ import 'tipos.dart';
 export 'tipos.dart';
 
 part 'economia.dart';
+part 'mercado.dart';
 
 /// Dono de um território sem facção.
 const int kNeutro = -1;
@@ -1309,7 +1310,10 @@ class Partida {
     if (realista && _rng.nextDouble() < n.chanceMelhorar && _melhorarIA(f)) {
       return;
     }
-    if (economia && _rng.nextDouble() < n.chanceMelhorar) _investirIA(f);
+    if (economia) {
+      if (_rng.nextDouble() < n.chanceMelhorar) _investirIA(f);
+      _mercadoIA(f);
+    }
     final plano = planoDaIA(f);
     if (plano != null) enviar(plano.fontes, plano.alvo, f);
   }

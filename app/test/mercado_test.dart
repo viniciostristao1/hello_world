@@ -1,0 +1,364 @@
+import 'dart:convert';
+
+import 'package:conquista_mundo/game/partida.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'ajuda.dart';
+
+/// Mercado mundial do modo Economia (fase 3 do plano; skill `mercado-mundial`).
+void main() {
+  final mundo = carregarMundoDeTeste();
+  final bra = idx(mundo, 'BRA'), arg = idx(mundo, 'ARG');
+
+  Partida nova({int adversarios = 2}) {
+    final p = Partida.nova(
+      mundo,
+      Config(adversarios: adversarios, semente: 7, modo: Modo.economia),
+    );
+    p.iaAtiva = false;
+    p.diplomaciaAtiva = false;
+    p.iniciar(bra);
+    return p;
+  }
+
+  int paisDa(Partida p, int f) =>
+      p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == f);
+
+  const din = ItemMercado.dinheiro,
+      avi = ItemMercado.avioes,
+      fab = ItemMercado.fabrica,
+      inf = ItemMercado.infra;
+
+  group('quem negocia o quê', () {
+    test(
+      'neutro: só nível por dinheiro (nunca aviões); aliado: tudo; guerra: nada',
+      () {
+        final p = nova();
+        expect(p.relacao(kJogador, 1), Relacao.neutra);
+        expect(p.podeTrocar(kJogador, 1, din, fab), isTrue);
+        expect(p.podeTrocar(kJogador, 1, inf, din), isTrue);
+        expect(p.podeTrocar(kJogador, 1, avi, din), isFalse);
+        expect(p.podeTrocar(kJogador, 1, din, avi), isFalse);
+        expect(p.podeTrocar(kJogador, 1, fab, inf), isFalse);
+        p.aliancas.add({kJogador, 1});
+        expect(p.podeTrocar(kJogador, 1, avi, din), isTrue);
+        expect(p.podeTrocar(kJogador, 1, fab, inf), isTrue);
+        expect(
+          p.podeTrocar(kJogador, 1, din, din),
+          isFalse,
+          reason: 'item igual',
+        );
+        p.declararGuerra(kJogador, 2);
+        expect(p.podeTrocar(kJogador, 2, din, fab), isFalse);
+      },
+    );
+
+    test('fora do Economia não há mercado', () {
+      final p = Partida.nova(
+        mundo,
+        const Config(adversarios: 2, semente: 7, modo: Modo.realista),
+      )..iniciar(bra);
+      expect(p.eco, isNull);
+      expect(p.podeTrocar(kJogador, 1, din, fab), isFalse);
+    });
+  });
+
+  group('publicar', () {
+    test('precisa ter o que dá, nível vai de um em um, até 3 abertas', () {
+      final p = nova();
+      final e = p.eco!;
+      expect(
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(fab, 1),
+        ),
+        RespostaMercado.semRecurso,
+      );
+      e.dinheiro[kJogador] = 1000;
+      expect(
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(fab, 2),
+        ),
+        RespostaMercado.quantidade,
+      );
+      expect(
+        p.publicarProposta(
+          kJogador,
+          const Oferta(fab, 1),
+          const Oferta(din, 100),
+        ),
+        RespostaMercado.semRecurso,
+        reason: 'sem Fábrica para dar',
+      );
+      for (var k = 0; k < 3; k++) {
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(din, 100),
+            const Oferta(fab, 1),
+          ),
+          RespostaMercado.publicada,
+        );
+      }
+      expect(
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(inf, 1),
+        ),
+        RespostaMercado.cheia,
+      );
+      expect(p.retirarProposta(e.propostas.first.id, kJogador), isTrue);
+      expect(e.propostas, hasLength(2));
+    });
+
+    test(
+      'a proposta sai da mesa no prazo (90 s) ou quando quem propôs sai do jogo',
+      () {
+        final p = nova();
+        p.eco!.dinheiro[kJogador] = 1000;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(fab, 1),
+        );
+        p.avancar(89);
+        expect(p.eco!.propostas, hasLength(1));
+        p.avancar(1.1);
+        expect(p.eco!.propostas, isEmpty);
+      },
+    );
+  });
+
+  group('a IA aceita o que é justo', () {
+    test(
+      'neutra: vende a Fábrica se o preço cobre o valor mais a margem; o nível muda de país',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        final ia = paisDa(p, 1);
+        e.niveis[Evolucao.fabrica]![ia] = 2;
+        e.dinheiro[kJogador] = 1000;
+        // normal quer 15%: 180 × 1,15 = 207
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 200),
+          const Oferta(fab, 1),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, hasLength(1), reason: '200 < 207: recusa');
+        p.retirarProposta(e.propostas.single.id, kJogador);
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 210),
+          const Oferta(fab, 1),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, isEmpty);
+        expect(e.nivel(Evolucao.fabrica, ia), 1);
+        expect(e.nivel(Evolucao.fabrica, bra), 1);
+        expect(e.dinheiro[kJogador], 1000 - 210);
+        expect(e.dinheiro[1], greaterThanOrEqualTo(210));
+        expect(e.eventosMercado.single.tipo, TipoEventoMercado.aceita);
+        expect(e.eventosMercado.single.faccao, 1);
+      },
+    );
+
+    test('depois de trocar, a mesma dupla espera 30 s', () {
+      final p = nova();
+      final e = p.eco!;
+      final ia = paisDa(p, 1);
+      e.niveis[Evolucao.infra]![ia] = 3;
+      e.dinheiro[kJogador] = 1000;
+      p.publicarProposta(
+        kJogador,
+        const Oferta(din, 150),
+        const Oferta(inf, 1),
+      );
+      p.mercadoIAParaTeste(1);
+      expect(e.nivel(Evolucao.infra, ia), 2);
+      p.publicarProposta(
+        kJogador,
+        const Oferta(din, 150),
+        const Oferta(inf, 1),
+      );
+      final id = e.propostas.single.id;
+      expect(p.esperaMercado(kJogador, 1), closeTo(30, 1e-9));
+      expect(p.aceitarProposta(id, 1), RespostaMercado.aguarde);
+      p.avancar(30.1);
+      expect(p.aceitarProposta(id, 1), RespostaMercado.trocou);
+    });
+
+    test(
+      'comprar e revender à mesma IA sempre perde (margem dos dois lados)',
+      () {
+        final p = nova();
+        for (final item in [fab, inf, avi]) {
+          final q = item == avi ? 10 : 1;
+          final valor = p.valorDe(Oferta(item, q));
+          for (final f in [1, 2]) {
+            final m = p.margemMercado(f);
+            expect(valor * (1 + m), greaterThan(valor / (1 + m)));
+          }
+        }
+      },
+    );
+  });
+
+  group('aviões', () {
+    test(
+      'aliado vende só o que sobra (fração do reforço, sem país sob ataque) e os aviões voam',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        p.aliancas.add({kJogador, 1});
+        final ia = paisDa(p, 1);
+        p.estado[ia].tropas = 100;
+        // normal: reforço de 40% → 40 aviões no máximo
+        expect(p.avioesParaTroca(1), 40);
+        e.dinheiro[kJogador] = 1000;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 200),
+          const Oferta(avi, 50),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, hasLength(1), reason: 'pediu mais do que sobra');
+        p.retirarProposta(e.propostas.single.id, kJogador);
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(avi, 40),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(e.propostas, isEmpty);
+        final s = p.esquadroes.single;
+        expect((s.origem, s.dono, s.quantidade), (ia, 1, 40));
+        expect(p.estado[s.destino].dono, kJogador);
+      },
+    );
+
+    test(
+      'aviões da troca no ar atacam se a aliança acaba antes de chegarem',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        p.aliancas.add({kJogador, 1});
+        final ia = paisDa(p, 1);
+        p.estado[ia].tropas = 100;
+        // destino comum e fraco (a capital defende em dobro)
+        p.estado[bra].tropas = 50;
+        p.estado[arg]
+          ..dono = kJogador
+          ..tropas = 2;
+        e.dinheiro[kJogador] = 1000;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(avi, 40),
+        );
+        p.mercadoIAParaTeste(1);
+        final s = p.esquadroes.single;
+        expect(s.destino, arg, reason: 'o reforço vai ao país mais fraco');
+        p.declararGuerra(1, kJogador);
+        p.producaoVivo = 0; // o voo é longo: sem produção, o placar é 40 contra 2
+        while (p.esquadroes.isNotEmpty) {
+          p.avancar(0.05);
+        }
+        expect(p.estado[s.destino].dono, 1, reason: '40 contra 2 (defesa ×2): conquistou');
+      },
+    );
+
+    test(
+      'o jogador dá aviões ao aliado: saem do país dele mais perto do destino',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        p.aliancas.add({kJogador, 1});
+        p.estado[bra].tropas = 30;
+        p.estado[arg]
+          ..dono = kJogador
+          ..tropas = 30;
+        e.dinheiro[1] = 500;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(avi, 40),
+          const Oferta(din, 60),
+        );
+        expect(
+          p.aceitarProposta(e.propostas.single.id, 1),
+          RespostaMercado.trocou,
+        );
+        expect(p.esquadroes.fold<int>(0, (s, x) => s + x.quantidade), 40);
+        expect(p.esquadroes.every((x) => x.dono == kJogador), isTrue);
+        expect(e.dinheiro[kJogador], 60);
+      },
+    );
+  });
+
+  group('IA na mesa e jogo salvo', () {
+    test(
+      'a IA põe propostas que o jogador pode aceitar (a neutra nunca com aviões)',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.p = const ParametrosEconomia(chanceProporIA: 1);
+        for (final f in [1, 2]) {
+          e.dinheiro[f] = 1000;
+          p.estado[paisDa(p, f)].tropas = 99;
+        }
+        p.mercadoIAParaTeste(1);
+        p.aliancas.add({kJogador, 2});
+        p.mercadoIAParaTeste(2);
+        expect(e.propostas, hasLength(2));
+        for (final x in e.propostas) {
+          expect(p.podeTrocar(x.de, kJogador, x.da.item, x.quer.item), isTrue);
+          // a IA sempre fica com o lucro dela
+          expect(
+            p.valorDe(x.quer),
+            greaterThanOrEqualTo(
+              p.valorDe(x.da) * (1 + p.margemMercado(x.de)) - 1,
+            ),
+          );
+        }
+        final daNeutra = e.propostas.firstWhere((x) => x.de == 1);
+        expect([daNeutra.da.item, daNeutra.quer.item], isNot(contains(avi)));
+        expect(
+          e.eventosMercado.map((x) => x.tipo),
+          everyElement(TipoEventoMercado.nova),
+        );
+        p.mercadoIAParaTeste(1);
+        expect(
+          e.propostas.where((x) => x.de == 1),
+          hasLength(1),
+          reason: 'uma por vez',
+        );
+      },
+    );
+
+    test('o jogo salvo volta com a mesa e a espera entre trocas', () {
+      final p = nova();
+      final e = p.eco!;
+      e.dinheiro[kJogador] = 1000;
+      p.publicarProposta(
+        kJogador,
+        const Oferta(din, 150),
+        const Oferta(inf, 1),
+      );
+      e.mercadoAte[302] = 77.5;
+      final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+      final q = Partida.deJson(mundo, j)!;
+      final x = q.eco!.propostas.single;
+      final y = e.propostas.single;
+      expect(
+        [x.id, x.de, x.da.item, x.da.qtd, x.quer.item, x.quer.qtd, x.expira],
+        [y.id, y.de, y.da.item, y.da.qtd, y.quer.item, y.quer.qtd, y.expira],
+      );
+      expect(q.eco!.mercadoAte, {302: 77.5});
+      expect(q.eco!.proximaProposta, e.proximaProposta);
+    });
+  });
+}

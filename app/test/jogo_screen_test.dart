@@ -524,7 +524,7 @@ void main() {
   );
 
   testWidgets(
-    'modo realista: com um país seu marcado, o botão do topo abre as melhorias e compra',
+    'modo realista: o ⬆ fica sempre no topo; sem país marcado dá a dica, com país marcado abre as melhorias e compra',
     (tester) async {
       tester.view.physicalSize = const Size(1600, 800);
       tester.view.devicePixelRatio = 2;
@@ -540,7 +540,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
       await comecarEm(tester, s, bra);
-      expect(find.byKey(const Key('melhorar')), findsNothing);
+      // sempre à vista (pedido do dono): sem país marcado, só explica
+      expect(find.byKey(const Key('melhorar')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('melhorar')));
+      await bomba(tester);
+      expect(find.byKey(const Key('melhoria_fortaleza')), findsNothing);
+      expect(find.textContaining('Toque num país seu primeiro'), findsOneWidget);
       await tester.tapAt(s.telaDe(bra));
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byKey(const Key('melhorar')), findsOneWidget);
@@ -1409,6 +1414,49 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 5));
       expect(find.textContaining('Modo automático ligado'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Economia num celular pequeno deitado (640×360): topo inteiro e, embaixo do voltar, dinheiro e Mercado',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JogoScreen(
+            mundo: mundo,
+            config: const Config(semente: 3, modo: Modo.economia),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+      await comecarEm(tester, s, bra);
+      s.partida.eco!.dinheiro[kJogador] = 12345;
+      s.partida.eco!.divida[kJogador] = Divida(26880, s.partida.tempo + 100)
+        ..faltas = 2;
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 100));
+      for (final k in [
+        'automatico',
+        'melhorar',
+        'continentes',
+        'jogadores',
+        'velocidade',
+        'producao',
+        'pausar',
+        'caixa',
+        'mercado',
+      ]) {
+        expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+      }
+      expect(tester.takeException(), isNull);
+      final caixa = tester.getRect(find.byKey(const Key('caixa')));
+      expect(caixa.top, greaterThanOrEqualTo(60), reason: '2ª linha');
+      expect(caixa.left, lessThan(20));
+      await tester.pump(const Duration(seconds: 10));
     },
   );
 

@@ -268,6 +268,7 @@ class _MenuScreenState extends State<MenuScreen> {
       '$nivel',
       '${r.jogadores} jogadores',
       if (r.modo == 'realista') 'Realista',
+      if (r.modo == 'economia') 'Economia',
       '${(r.segundos / 60).round()} min',
       if (r.desafio != null) 'Desafio ${r.desafio}',
     ].join(' · ');
@@ -758,7 +759,7 @@ class _Painel extends StatelessWidget {
         Modo.realista =>
           'Territórios de 3 tipos (Potência, Comum, Remoto): produzem e defendem diferente.',
         Modo.economia =>
-          'Como o Realista, com dinheiro: compre Fábrica, Infraestrutura e Educação e pegue empréstimo com juros. Sem limite de tempo.',
+          'Como o Realista, com dinheiro: compre Fábrica, Infraestrutura e Educação, pegue empréstimo com juros e negocie no Mercado. Sem limite de tempo.',
         Modo.classico => 'Todos os territórios iguais.',
       },
       key: const Key('descricao_modo'),

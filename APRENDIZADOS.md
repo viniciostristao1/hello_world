@@ -2,6 +2,12 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.20.0 (Mercado mundial, ⬆ fixo, Economia nos recordes)
+- **Causa:** o dono jogou a v0.19.1: o ⬆ "some e aparece" e faltava o Mercado; pediu "deixar o jogo 100% completo".
+- **Mudou:** `mercado.dart` (`RegrasMercado`: `podeTrocar`, valor justo com margem por nível, mesa com prazo e limite, espera de 30 s por dupla, aviões voando como reforço, troca de nível escolhendo os países, IA aceitando e propondo); `_MercadoDialog` (rodapé fixo com "Pôr na mesa"); 2ª linha do Economia (dinheiro + loja com número); ⬆ sempre à vista; avisos com `IgnorePointer` e mais baixos no Economia; Economia nos recordes (×1,25).
+- **Decisões minhas:** as IAs não negociam entre si (cada uma quer lucro: nenhuma aceitaria a da outra); valor avião $2, Fábrica $180, Infra $120, margens 5/15/30%; os números do Mercado não têm simulação (partida só de IAs não usa o Mercado).
+- **Lição:** aviso centralizado no alto cobriu um botão novo e engoliu o toque (pego por teste de toque); aviso que só informa tem de deixar o toque passar. Na tela deitada, o botão principal da janela vai num rodapé fixo, não no fim da coluna que rola.
+
 ## 2026-12-15 — v0.19.1 (50% com o 2º toque)
 - **Causa:** o dono achou difícil segurar o dedo para escolher 50% e pediu duplo clique ou dois toques no mesmo país, em todos os modos.
 - **Mudou:** `_toque` (2º toque no marcado põe `_fracao` em 0,5; o 3º desmarca), `_segurar` sem `showMenu` (só marca com 100%), faixa explicando o 2º toque; testes do duplo clique, do toque devagar e do segurar no automático.
@@ -75,9 +81,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Causa:** o dono preferiu "império": o custo se divide por igual entre todos os países, em vez de sair do país escolhido (minha decisão da v0.14.0).
 - **Mudou:** `Partida.melhorar` (divisão por igual, redivide quando um país não cobre a parte, sobra aos mais cheios); aviso no menu; testes.
 - **Lição:** decisão que invento para contornar uma regra impossível (custo 100 > limite 99) volta ao dono; ele escolheu algo mais claro.
-
-## 2026-12-14 — v0.14.0 (melhorias, vitória sem inimigos vivos, sinal de aliado)
-- **Causa:** o dono aprovou as melhorias (3 + depósito, custos 30/60/100 e 150) no botão do topo; viu na captura que só os aliados restavam e o jogo não acabava; pediu sinal de aliado e sem P/R.
-- **Mudou:** `Melhoria`, `EstadoTerritorio.melhorias`, `Partida.melhorar/custoMelhoria/defesaDe/tetoDe`, `Esquadrao.velocidade`, `_melhorarIA`; `_recontar` (vitória = nenhum inimigo vivo); `_MelhoriasDialog`; `_sinalAliado`.
-- **Lição:** custo 100 e 150 não cabem num país com limite 99; o pagamento passou a vir também dos outros países. Antes de aceitar um número do dono, conferir se a regra o torna impossível.
-- **Dívida:** IA que melhora não foi medida em duelo; sem prévia em aparelho do botão, do menu e do sinal de aliado.

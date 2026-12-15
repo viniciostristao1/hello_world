@@ -5,12 +5,12 @@ description: Conduz o Mercado mundial do modo Economia do Hello World (fase 3 do
 
 # Mercado mundial — Hello World (modo Economia, fase 3)
 
-Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §4 (regras) e §12 (decisões do dono). Estado em 15/12/2026: **só plano; nada implementado.** O motor do Economia (fases 1 e 2) está no ramo `economia-sim` (skill `modo-economia`).
+Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §4 (regras) e §12 (decisões do dono). Estado em 15/12/2026: **no jogo desde a v0.20.0** (pedido do dono: "deixar o jogo 100% completo"). Como ficou: plano §4.1. Código: `app/lib/game/mercado.dart` (parte de `partida.dart`, `extension RegrasMercado`); números em `ParametrosEconomia` (`economia.dart`); tela `_MercadoDialog` em `jogo_screen.dart`. Testes: `mercado_test.dart` (regras) e `economia_tela_test.dart` (tela).
 
 ## 0. Portão
 - Regras com "decisão do dono" não mudam sem OK dele: quem negocia com quem, o que se negocia, avião só entre aliados, aviões de troca no ar atacam se a aliança acaba.
 - Tudo atrás de `economia`; o Simples e o Realista não mudam. Sorteio novo só nesse ramo.
-- Antes de ir para o jogo: testes de regra, simulação com e sem mercado e aprovação do dono.
+- Mudança de número do §4.1 (valor justo, margens, prazos): pontos de partida do Claude, livres para acertar, mas sempre com o teste "comprar e revender perde" verde. As IAs não negociam entre si; se isso mudar, simular (com valor por necessidade, senão nenhuma aceita a da outra).
 
 ## 1. Regras (decisões do dono, 15/12/2026)
 | Com quem | O que se negocia |
@@ -25,13 +25,20 @@ Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §
 - Dinheiro e níveis passam na hora: o doador perde um nível num país dele e o receptor ganha num país seu; o jogo escolhe os dois países (não abre o mapa no meio do mercado).
 - Neutro não é amigo: a IA neutra também ataca (a guerra só a faz preferir o alvo).
 
-## 2. Como montar (proposta para a fase 3)
-- `Proposta` em `economia.dart`: quem publica, o que dá, o que quer, quando expira; lista `propostas` em `EstadoEconomia`; vai no jogo salvo.
-- `Partida.publicar(...)`, `aceitar(proposta, f)` (confere relação na hora de aceitar, não só ao publicar), `retirar`. Recusa com motivo (enum, como `RespostaMelhoria`).
-- **Valor justo:** tabela única de equivalência (avião ≈ dinheiro ≈ nível pelo custo do nível) em `ParametrosEconomia`; a IA aceita se ganha pelo menos a margem do nível dela. A relação não entra na conta (entre aliados é sempre "aliada").
-- IA publica propostas na rodada de diplomacia (`_diplomaciaIA`) ou na jogada, com chance por nível; o jogador vê na tela do Mercado (o botão mostra quantas há); abrir o Mercado pausa o jogo, como o painel de melhorias.
+## 2. Onde está cada peça
+| Peça | Código |
+|---|---|
+| Quem troca o quê (guerra nada; neutro só nível por dinheiro; aliado tudo; item diferente) | `podeTrocar` |
+| Valor justo e margem por nível | `valorDe`, `margemMercado`; `valorAviao`, `valorFabrica`, `valorInfra`, `margemMercado` |
+| O que cada um pode dar (IA: aviões que sobram, dinheiro sem a reserva da dívida) | `avioesParaTroca`, `dinheiroParaTroca` |
+| País que perde e que ganha o nível | `_paisQuePerde`, `paisQueGanha` |
+| Mesa: publicar, retirar, aceitar (confere tudo na hora; quem não cumpre sai da mesa), vencimento | `publicarProposta`, `retirarProposta`, `podeAceitar`, `aceitarProposta`, `_mercadoAvancar` |
+| Aviões voando (destino = `destinoDeReforco`; fontes mais perto) | `_mandarAvioes` |
+| IA: aceita com lucro, põe proposta que o jogador pode aceitar | `_mercadoIA`, `_propostasDaIA` (na `_jogadaIA`, só no Economia) |
+| Jogo salvo (`prop`, `pid`, `merc`) e avisos (`EventoMercado`) | `EstadoEconomia.toJson`/`carregar` |
+| Tela: botão da loja com número, `_MercadoDialog` (mesa à esquerda, proposta nova à direita, "Pôr na mesa" no rodapé fixo), avisos | `jogo_screen.dart` |
 
-## 3. O que testar (em `economia_test.dart`)
+## 3. O que está testado (em `mercado_test.dart`)
 - Neutro não negocia aviões; em guerra não negocia; educação nunca; guerra declarada depois de publicada derruba a proposta.
 - Limite de 30 s e reserva da IA na venda de aviões.
 - Aviões de troca no ar atacam se a aliança acaba antes de chegar.

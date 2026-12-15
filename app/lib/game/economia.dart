@@ -44,6 +44,15 @@ class ParametrosEconomia {
     this.minutosDeRenda = 1,
     this.iaUsaEmprestimo = true,
     this.pesosIA = const (fabrica: 1, educacao: 1, infra: 2),
+    this.valorAviao = 2,
+    this.valorFabrica = 180,
+    this.valorInfra = 120,
+    this.margemMercado = const (facil: 0.05, normal: 0.15, dificil: 0.3),
+    this.prazoProposta = 90,
+    this.propostasDoJogador = 3,
+    this.esperaMercado = 30,
+    this.chanceProporIA = 0.2,
+    this.avioesPorTroca = 40,
   });
 
   /// Cada nível de Infraestrutura deixa os aviões que saem do país tanto mais rápidos (0,25 = +25%).
@@ -93,6 +102,34 @@ class ParametrosEconomia {
   /// Quanto a IA equilibrada compra de cada evolução (proporção; compra a mais atrasada). Mais
   /// Infraestrutura: é a evolução que mais pesa sozinha e encurta a partida (plano §14).
   final ({double fabrica, double educacao, double infra}) pesosIA;
+
+  // ---- Mercado (fase 3; `mercado.dart`) ----
+
+  /// Tabela de equivalência do valor justo: um avião vale `valorAviao` de dinheiro; um nível de
+  /// Fábrica ou de Infraestrutura vale perto do preço médio dos níveis 1 e 2 (Fábrica 120/240,
+  /// Infraestrutura 80/160). Avião a 2: um país Comum rende ~1/s e produz ~1 avião/s, e o dinheiro
+  /// não pode virar loja de aviões (plano §2).
+  final double valorAviao;
+  final double valorFabrica;
+  final double valorInfra;
+
+  /// Lucro que a IA exige numa troca, por nível (aceita se recebe ≥ dá × (1 + margem)). Com margem
+  /// dos dois lados, comprar e revender à mesma IA sempre perde.
+  final ({double facil, double normal, double dificil}) margemMercado;
+
+  /// Segundos que uma proposta fica na mesa; quantas o jogador deixa abertas (a IA, uma).
+  final double prazoProposta;
+  final int propostasDoJogador;
+
+  /// Segundos entre duas trocas da mesma dupla (decisão do dono para avião por dinheiro; vale para
+  /// todas as trocas, para a IA não virar loja).
+  final double esperaMercado;
+
+  /// Chance, na jogada, de a IA sem proposta aberta pôr uma na mesa.
+  final double chanceProporIA;
+
+  /// No máximo tantos aviões numa proposta da IA.
+  final int avioesPorTroca;
 
   List<int> custos(Evolucao e) => switch (e) {
     Evolucao.fabrica => custoFabrica,
@@ -158,6 +195,7 @@ class EstadoEconomia {
         (_) => {for (final e in Evolucao.values) e: 0},
       ),
       emprestimos = List.filled(faccoes, 0),
+      trocas = List.filled(faccoes, 0),
       faltasTotais = List.filled(faccoes, 0),
       faliuEm = List.filled(faccoes, null);
 
@@ -192,6 +230,21 @@ class EstadoEconomia {
   /// Fatos da dívida do jogador (para os avisos da tela).
   final List<EventoEconomia> eventos = [];
 
+  // ---- Mercado (`mercado.dart`) ----
+
+  /// Propostas na mesa, da mais velha para a mais nova.
+  final List<Proposta> propostas = [];
+  int proximaProposta = 1;
+
+  /// Até quando (tempo de jogo) cada dupla espera para trocar de novo (chave = `Partida._chave`).
+  final Map<int, double> mercadoAte = {};
+
+  /// Trocas feitas por facção (medição).
+  final List<int> trocas;
+
+  /// Fatos do Mercado para os avisos da tela (propostas aceitas e novas da IA).
+  final List<EventoMercado> eventosMercado = [];
+
   /// Para o jogo salvo (os números de `p` não vão: são os padrões).
   Map<String, dynamic> toJson() => {
     'din': dinheiro,
@@ -205,6 +258,20 @@ class EstadoEconomia {
     'comp': [
       for (final c in compras) [for (final e in Evolucao.values) c[e]],
     ],
+    'prop': [
+      for (final p in propostas)
+        [
+          p.id,
+          p.de,
+          p.da.item.name,
+          p.da.qtd,
+          p.quer.item.name,
+          p.quer.qtd,
+          p.expira,
+        ],
+    ],
+    'pid': proximaProposta,
+    'merc': {for (final e in mercadoAte.entries) '${e.key}': e.value},
   };
 
   /// Lê o que [toJson] gravou. Lança erro se o formato não bate (o `deJson` trata).
@@ -239,6 +306,25 @@ class EstadoEconomia {
       for (var k = 0; k < Evolucao.values.length; k++) {
         compras[f][Evolucao.values[k]] = c[k] as int;
       }
+    }
+    // Mercado (v0.20.0): salvo antigo não tem; abre com a mesa vazia
+    propostas.clear();
+    for (final l in (j['prop'] as List?) ?? const []) {
+      final v = l as List;
+      propostas.add(
+        Proposta(
+          v[0] as int,
+          v[1] as int,
+          Oferta(ItemMercado.values.byName(v[2] as String), v[3] as int),
+          Oferta(ItemMercado.values.byName(v[4] as String), v[5] as int),
+          (v[6] as num).toDouble(),
+        ),
+      );
+    }
+    proximaProposta = (j['pid'] as int?) ?? proximaProposta;
+    mercadoAte.clear();
+    for (final e in ((j['merc'] as Map?) ?? const {}).entries) {
+      mercadoAte[int.parse(e.key as String)] = (e.value as num).toDouble();
     }
   }
 
@@ -397,6 +483,7 @@ extension RegrasEconomia on Partida {
         );
       }
     }
+    _mercadoAvancar();
   }
 
   /// 3ª falta (decisão do dono): o jogador perde; a IA sai do jogo e os países dela ficam neutros

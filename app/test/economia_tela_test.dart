@@ -123,7 +123,7 @@ void main() {
   );
 
   testWidgets(
-    'a 3ª falta termina o jogo com "Dívida impagável" e não entra nos recordes',
+    'a 3ª falta termina o jogo com "Dívida impagável" e entra nos recordes como Economia',
     (tester) async {
       final s = await comecar(tester);
       final eco = s.partida.eco!;
@@ -135,8 +135,9 @@ void main() {
       expect(s.partida.resultado, Resultado.derrota);
       await bomba(tester);
       expect(find.text('Dívida impagável: você perdeu'), findsOneWidget);
-      final recordes = await tester.runAsync(Recordes.carregar);
-      expect(recordes, isEmpty);
+      final recordes = (await tester.runAsync(Recordes.carregar))!;
+      expect(recordes.single.modo, 'economia');
+      expect(recordes.single.vitoria, isFalse);
     },
   );
 
@@ -152,6 +153,100 @@ void main() {
       expect(find.textContaining('Fortaleza'), findsNothing);
       expect(find.byKey(const Key('dinheiro_1')), findsOneWidget);
       expect(find.textContaining('\$321'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'o ⬆ fica sempre no topo: sem país marcado dá a dica; marcado, abre as evoluções',
+    (tester) async {
+      final s = await comecar(tester);
+      expect(
+        find.byKey(const Key('dica')),
+        findsOneWidget,
+        reason: 'dica do começo',
+      );
+      expect(find.byKey(const Key('melhorar')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('melhorar')));
+      await bomba(tester);
+      expect(find.byKey(const Key('evolucao_fabrica')), findsNothing);
+      expect(
+        find.textContaining('Toque num país seu primeiro'),
+        findsOneWidget,
+      );
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const Key('melhorar')));
+      await bomba(tester);
+      expect(find.byKey(const Key('evolucao_fabrica')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Mercado: pôr uma proposta na mesa, retirar e ver o valor justo; o jogo pausa',
+    (tester) async {
+      final s = await comecar(tester);
+      final eco = s.partida.eco!;
+      eco.dinheiro[kJogador] = 500;
+      await tester.tap(find.byKey(const Key('mercado')));
+      await bomba(tester);
+      expect(s.pausado, isTrue);
+      expect(find.textContaining('Nenhuma proposta agora'), findsOneWidget);
+      // padrão: dou $220, quero 1 Fábrica (neutro pode aceitar; a IA normal aceita a partir de $207)
+      expect(
+        find.textContaining('Aliados e neutros podem aceitar'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('quer_avioes')));
+      await tester.pump();
+      expect(find.textContaining('Só um aliado pode aceitar'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('quer_fabrica')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('da_mais')));
+      await tester.pump();
+      expect(find.text('\$240'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('publicar_proposta')));
+      await bomba(tester);
+      final x = eco.propostas.single;
+      expect(
+        (x.de, x.da.item, x.da.qtd, x.quer.item),
+        (kJogador, ItemMercado.dinheiro, 240, ItemMercado.fabrica),
+      );
+      expect(find.byKey(Key('proposta_${x.id}')), findsOneWidget);
+      await tester.tap(find.byKey(Key('retirar_${x.id}')));
+      await bomba(tester);
+      expect(eco.propostas, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Mercado: a proposta da IA aparece no número do botão e o jogador aceita; o aviso confirma',
+    (tester) async {
+      final s = await comecar(tester);
+      final p = s.partida, eco = p.eco!;
+      eco.p = const ParametrosEconomia(chanceProporIA: 1);
+      final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      eco.niveis[Evolucao.infra]![ia] = 2;
+      eco.divida[1] = Divida(500, p.tempo + 100); // aperto: a IA vende nível
+      eco.dinheiro[1] = 0;
+      p.mercadoIAParaTeste(1);
+      final x = eco.propostas.single;
+      expect(x.da.item, ItemMercado.infra);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('aviso_mercado')), findsOneWidget);
+      expect(
+        find.text('1'),
+        findsWidgets,
+        reason: 'número no botão do Mercado',
+      );
+      eco.dinheiro[kJogador] = 1000;
+      await tester.tap(find.byKey(const Key('mercado')));
+      await bomba(tester);
+      await tester.tap(find.byKey(Key('aceitar_${x.id}')));
+      await bomba(tester);
+      expect(eco.nivel(Evolucao.infra, bra), 1);
+      expect(eco.nivel(Evolucao.infra, ia), 1);
+      expect(eco.dinheiro[kJogador], 1000 - x.quer.qtd);
+      expect(find.textContaining('Troca feita'), findsOneWidget);
     },
   );
 }

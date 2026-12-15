@@ -121,6 +121,16 @@ class JogoScreenState extends State<JogoScreen>
   /// Segundos (de relógio, não de jogo) que faltam para sumir a faixa que explica o automático.
   double _avisoAuto = 0;
 
+  /// Dica curta na faixa de baixo (⬆ tocado sem país marcado; começo do Economia) e os segundos de
+  /// relógio que ainda fica.
+  String? _dica;
+  double _dicaPor = 0;
+
+  void _mostrarDica(String texto, {double segundos = 4}) => setState(() {
+    _dica = texto;
+    _dicaPor = segundos;
+  });
+
   /// Velocidade do jogo (a produção de 1 tropa/s, o voo e a IA andam juntos). Uma das `kVelocidades`.
   double velocidade = 1;
   Duration _ultimo = Duration.zero;
@@ -213,6 +223,10 @@ class JogoScreenState extends State<JogoScreen>
       camera.desloc = Offset.lerp(anim.deDesloc, anim.paraDesloc, k)!;
       if (anim.t >= 1) _animCamera = null;
     }
+    if (_dicaPor > 0) {
+      _dicaPor -= real;
+      if (_dicaPor <= 0 && mounted) setState(() => _dica = null);
+    }
     if (_avisoAuto > 0) {
       _avisoAuto -=
           real; // tempo de relógio: o dt do jogo é limitado a 0,05 s por quadro
@@ -248,8 +262,7 @@ class JogoScreenState extends State<JogoScreen>
         if (_estrelas > 0) {
           ProgressoCampanha.registrar(partida.config.missao!, _estrelas);
         }
-      } else if (!partida.economia) {
-        // o Economia fica fora dos recordes por enquanto (decisão do dono)
+      } else {
         _registrarRecorde();
       }
       setState(() {});
@@ -325,6 +338,12 @@ class JogoScreenState extends State<JogoScreen>
       _candidato = null;
       partida.iniciar(i);
     });
+    if (partida.economia) {
+      _mostrarDica(
+        'Toque no dinheiro (banco), na loja (Mercado) e, com um país marcado, no ⬆ (evoluir)',
+        segundos: 9,
+      );
+    }
   }
 
   /// Toque: antes de começar marca o país inicial (o botão Começar confirma); depois é a segunda
@@ -498,6 +517,16 @@ class JogoScreenState extends State<JogoScreen>
     if (mounted) setState(() {});
   }
 
+  /// Economia: abre o Mercado (propostas na mesa e a sua) e pausa o jogo.
+  Future<void> abrirMercado() async {
+    setState(() => _pausado = true);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _MercadoDialog(partida: partida),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Economia: abre o banco (empréstimo, pagar, renovar) e pausa o jogo.
   Future<void> abrirBanco() async {
     setState(() => _pausado = true);
@@ -659,14 +688,6 @@ class JogoScreenState extends State<JogoScreen>
                           icon: const Icon(Icons.arrow_back),
                           tooltip: 'Menu',
                         ),
-                        if (partida.economia && partida.iniciada) ...[
-                          const SizedBox(width: 8),
-                          _Caixa(
-                            partida: partida,
-                            repaint: _quadro,
-                            aoTocar: partida.acabou ? null : abrirBanco,
-                          ),
-                        ],
                         const Spacer(),
                         if (partida.iniciada) ...[
                           IconButton.filled(
@@ -687,19 +708,30 @@ class JogoScreenState extends State<JogoScreen>
                           ),
                           const SizedBox(width: 8),
                         ],
+                        // ⬆ sempre no lugar (pedido do dono, 15/12/2026: sumir e aparecer
+                        // confundia): apagado sem país marcado, amarelo com um país seu marcado
                         if (partida.iniciada &&
                             (partida.realista || partida.economia) &&
-                            !partida.acabou &&
-                            _selecao.length == 1) ...[
+                            !partida.acabou) ...[
                           IconButton.filled(
                             key: const Key('melhorar'),
                             style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFFFFD84D),
-                              foregroundColor: Cores.texto,
+                              backgroundColor: _selecao.length == 1
+                                  ? const Color(0xFFFFD84D)
+                                  : Colors.white38,
+                              foregroundColor: _selecao.length == 1
+                                  ? Cores.texto
+                                  : Colors.black38,
                             ),
-                            onPressed: partida.economia
-                                ? abrirEvolucoes
-                                : abrirMelhorias,
+                            onPressed: _selecao.length == 1
+                                ? (partida.economia
+                                      ? abrirEvolucoes
+                                      : abrirMelhorias)
+                                : () => _mostrarDica(
+                                    partida.economia
+                                        ? 'Toque num país seu primeiro: o ⬆ evolui o país marcado'
+                                        : 'Toque num país seu primeiro: o ⬆ melhora o país marcado',
+                                  ),
                             icon: const Icon(Icons.upgrade),
                             tooltip: partida.economia
                                 ? 'Evoluir o país marcado'
@@ -866,15 +898,57 @@ class JogoScreenState extends State<JogoScreen>
                   ),
                 ),
               ),
+              // Economia: dinheiro (toque = banco) e Mercado numa 2ª linha, embaixo do voltar; na
+              // linha do topo não cabem num celular pequeno deitado
+              if (partida.economia && partida.iniciada)
+                Positioned(
+                  top: 64,
+                  left: 8,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _Caixa(
+                        partida: partida,
+                        repaint: _quadro,
+                        aoTocar: partida.acabou ? null : abrirBanco,
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedBuilder(
+                        animation: _quadro,
+                        builder: (_, _) {
+                          final n = propostasParaVoce(partida);
+                          return Badge(
+                            isLabelVisible: n > 0,
+                            label: Text('$n'),
+                            child: IconButton.filled(
+                              key: const Key('mercado'),
+                              style: IconButton.styleFrom(
+                                backgroundColor: Colors.white70,
+                                foregroundColor: Cores.texto,
+                              ),
+                              onPressed: partida.acabou ? null : abrirMercado,
+                              icon: const Icon(Icons.storefront),
+                              tooltip: 'Mercado',
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              // avisos só informam: o toque passa (embaixo deles fica o mapa e, no Economia, a 2ª
+              // linha do topo, que eles não cobrem)
               Positioned(
-                top: 72,
+                top: partida.economia ? 120 : 72,
                 left: 0,
                 right: 0,
-                child: Center(
-                  child: _PedidoEAvisos(
-                    partida: partida,
-                    repaint: _quadro,
-                    velocidade: () => velocidade,
+                child: IgnorePointer(
+                  child: Center(
+                    child: _PedidoEAvisos(
+                      partida: partida,
+                      repaint: _quadro,
+                      velocidade: () => velocidade,
+                    ),
                   ),
                 ),
               ),
@@ -907,6 +981,22 @@ class JogoScreenState extends State<JogoScreen>
                           ? '${(_fracao * 100).round()}% dos aviões: toque no destino (no seu país de novo desmarca)'
                           : 'Agora toque no destino. Tocar de novo no seu país manda só 50%',
                     ),
+                  ),
+                ),
+              if (partida.iniciada &&
+                  _dica != null &&
+                  _avisoAuto <= 0 &&
+                  _selecao.isEmpty)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      0,
+                      16,
+                      24 + (barraContinentes ? ContinentesBar.altura : 0),
+                    ),
+                    child: _Faixa(_dica!, chave: const Key('dica')),
                   ),
                 ),
               if (partida.iniciada && _avisoAuto > 0 && _selecao.isEmpty)
@@ -1000,13 +1090,15 @@ class JogoScreenState extends State<JogoScreen>
 }
 
 class _Faixa extends StatelessWidget {
-  const _Faixa(this.texto);
+  const _Faixa(this.texto, {this.chave});
   final String texto;
+  final Key? chave;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     // só informa: não pode engolir o toque no mapa por baixo (dá ordens com o jogo pausado)
     child: DecoratedBox(
+      key: chave,
       decoration: BoxDecoration(
         color: Colors.black87,
         borderRadius: BorderRadius.circular(24),
@@ -1258,9 +1350,33 @@ class _PedidoEAvisos extends StatelessWidget {
       final eco = partida.eco?.eventos.where(
         (e) => (partida.tempo - e.em) / velocidade() < 6,
       );
+      // Mercado: proposta aceita ou nova proposta para você, 6 s de verdade, o último fato só
+      final merc = partida.eco?.eventosMercado.where(
+        (e) => (partida.tempo - e.em) / velocidade() < 6,
+      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (merc != null && merc.isNotEmpty)
+            Container(
+              key: const Key('aviso_mercado'),
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: merc.last.tipo == TipoEventoMercado.aceita
+                    ? const Color(0xCC1B5E20)
+                    : const Color(0xCC0D47A1),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                textoDoEventoMercado(merc.last),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           if (eco != null && eco.isNotEmpty)
             Container(
               key: const Key('aviso_divida'),
@@ -2065,4 +2181,435 @@ class _BancoDialogState extends State<_BancoDialog> {
       ],
     );
   }
+}
+
+/// Propostas de outros na mesa que a relação deixa o jogador aceitar (o número no botão do Mercado).
+int propostasParaVoce(Partida p) =>
+    p.eco?.propostas
+        .where(
+          (x) =>
+              x.de != kJogador &&
+              p.podeTrocar(x.de, kJogador, x.da.item, x.quer.item),
+        )
+        .length ??
+    0;
+
+/// Texto do aviso de um fato do Mercado.
+String textoDoEventoMercado(EventoMercado e) => switch (e.tipo) {
+  TipoEventoMercado.aceita =>
+    '${nomeDe(e.faccao)} aceitou: você deu ${e.proposta.da} e recebeu ${e.proposta.quer}',
+  TipoEventoMercado.nova =>
+    '${nomeDe(e.faccao)} pôs uma proposta no Mercado: dá ${e.proposta.da}, quer ${e.proposta.quer}',
+};
+
+/// Por que o jogador não pode aceitar uma proposta agora (texto curto ao lado dela).
+String _motivoMercado(Partida p, Proposta x, RespostaMercado r) => switch (r) {
+  RespostaMercado.naoPode =>
+    p.emGuerra(x.de, kJogador)
+        ? 'Em guerra com você'
+        : 'Só um aliado pode aceitar',
+  RespostaMercado.aguarde =>
+    'Trocaram há pouco: ${_mmss(p.esperaMercado(x.de, kJogador))}',
+  RespostaMercado.semRecurso => 'Você não tem ${x.quer}',
+  RespostaMercado.semLugar => 'Sem país seu com lugar para o nível',
+  RespostaMercado.outroSemRecurso => 'Ele não tem mais o que oferece',
+  RespostaMercado.outroSemLugar => 'Ele não tem mais onde pôr o nível',
+  _ => '',
+};
+
+/// Resposta ao publicar uma proposta.
+String _textoPublicar(RespostaMercado r) => switch (r) {
+  RespostaMercado.publicada =>
+    'Proposta na mesa. A IA que achar justo aceita na vez dela (com o jogo correndo).',
+  RespostaMercado.semRecurso => 'Você não tem o que está oferecendo.',
+  RespostaMercado.semLugar => 'Você não tem país com lugar para esse nível.',
+  RespostaMercado.cheia => 'Você já tem 3 propostas na mesa: retire uma.',
+  RespostaMercado.mesmoItem => 'Escolha itens diferentes nos dois lados.',
+  RespostaMercado.quantidade => 'Quantidade inválida.',
+  _ => 'O jogo acabou.',
+};
+
+/// Economia: o Mercado mundial. À esquerda, as propostas na mesa (aceitar as dos outros, retirar as
+/// suas); à direita, montar uma proposta nova. Regras do dono: aliado troca tudo; neutro, só nível por
+/// dinheiro; em guerra, nada; Educação nunca.
+class _MercadoDialog extends StatefulWidget {
+  const _MercadoDialog({required this.partida});
+
+  final Partida partida;
+
+  @override
+  State<_MercadoDialog> createState() => _MercadoDialogState();
+}
+
+class _MercadoDialogState extends State<_MercadoDialog> {
+  String? _mensagem;
+  ItemMercado _da = ItemMercado.dinheiro, _quer = ItemMercado.fabrica;
+  int _qtdDa = 220, _qtdQuer = 1;
+
+  static int _passo(ItemMercado i) => i == ItemMercado.avioes ? 10 : 20;
+
+  static int _inicial(ItemMercado i) => switch (i) {
+    ItemMercado.avioes => 20,
+    ItemMercado.dinheiro => 100,
+    _ => 1,
+  };
+
+  static const _rotulos = {
+    ItemMercado.avioes: 'Aviões',
+    ItemMercado.dinheiro: 'Dinheiro',
+    ItemMercado.fabrica: 'Fábrica',
+    ItemMercado.infra: 'Infra',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partida, e = p.eco!;
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    'Mercado',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} · aviões: ${p.avioesParaTroca(kJogador)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('fechar_mercado'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Fechar'),
+                  ),
+                ],
+              ),
+              Flexible(
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final mesa = _mesa(p);
+                    final nova = _nova(p);
+                    if (c.maxWidth < 560) {
+                      return SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [mesa, const Divider(), nova],
+                        ),
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: SingleChildScrollView(child: mesa)),
+                        const VerticalDivider(),
+                        Expanded(child: SingleChildScrollView(child: nova)),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              // rodapé fixo: na tela deitada (~360 de altura) o corpo rola, e o botão de pôr na mesa
+              // não pode sumir embaixo
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _mensagem ?? '',
+                      key: const Key('mercado_msg'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    key: const Key('publicar_proposta'),
+                    onPressed: _da == _quer || p.acabou
+                        ? null
+                        : () => setState(() {
+                            _mensagem = _textoPublicar(
+                              p.publicarProposta(
+                                kJogador,
+                                Oferta(_da, _qtdDa),
+                                Oferta(_quer, _qtdQuer),
+                              ),
+                            );
+                          }),
+                    child: const Text('Pôr na mesa'),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// As propostas na mesa: as dos outros primeiro (as que dá para aceitar no topo), depois as suas.
+  Widget _mesa(Partida p) {
+    final e = p.eco!;
+    final outras =
+        [
+          for (final x in e.propostas)
+            if (x.de != kJogador) x,
+        ]..sort((a, b) {
+          final ra = p.podeAceitar(a, kJogador) == RespostaMercado.trocou
+              ? 0
+              : 1;
+          final rb = p.podeAceitar(b, kJogador) == RespostaMercado.trocou
+              ? 0
+              : 1;
+          return ra.compareTo(rb);
+        });
+    final minhas = [
+      for (final x in e.propostas)
+        if (x.de == kJogador) x,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'NA MESA',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+        ),
+        if (outras.isEmpty && minhas.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Nenhuma proposta agora. As IAs põem propostas aos poucos; ponha a sua ao lado.',
+              style: TextStyle(fontSize: 13, color: Colors.black54),
+            ),
+          ),
+        for (final x in [...outras, ...minhas]) _linha(p, x),
+      ],
+    );
+  }
+
+  Widget _linha(Partida p, Proposta x) {
+    final minha = x.de == kJogador;
+    final r = minha ? RespostaMercado.naoPode : p.podeAceitar(x, kJogador);
+    final rel = minha
+        ? ''
+        : switch (p.relacao(x.de, kJogador)) {
+            Relacao.aliada => ' (aliado)',
+            Relacao.neutra => ' (neutro)',
+            Relacao.guerra => ' (em guerra)',
+          };
+    return Container(
+      key: Key('proposta_${x.id}'),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: minha ? const Color(0xFFEDE7F6) : const Color(0xFFFFF3C4),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: Cores.cor(x.de),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  minha ? 'Sua proposta' : '${nomeDe(x.de)}$rel',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
+                Text(
+                  minha
+                      ? 'Você dá ${x.da}, quer ${x.quer}'
+                      : 'Dá ${x.da}, quer ${x.quer}',
+                  style: const TextStyle(fontSize: 13),
+                ),
+                Text(
+                  !minha && r != RespostaMercado.trocou
+                      ? _motivoMercado(p, x, r)
+                      : 'Sai da mesa em ${_mmss(x.expira - p.tempo)}',
+                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+          if (minha)
+            TextButton(
+              key: Key('retirar_${x.id}'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () => setState(() {
+                p.retirarProposta(x.id, kJogador);
+                _mensagem = 'Proposta retirada.';
+              }),
+              child: const Text('Retirar'),
+            )
+          else
+            FilledButton(
+              key: Key('aceitar_${x.id}'),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              onPressed: r == RespostaMercado.trocou
+                  ? () => setState(() {
+                      final ok =
+                          p.aceitarProposta(x.id, kJogador) ==
+                          RespostaMercado.trocou;
+                      _mensagem = ok
+                          ? 'Troca feita: você deu ${x.quer} e recebeu ${x.da}.'
+                          : 'Não deu para trocar.';
+                    })
+                  : null,
+              child: const Text('Aceitar'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Montar uma proposta: o que você dá, o que quer, o valor de cada lado e quem pode aceitar.
+  Widget _nova(Partida p) {
+    final e = p.eco!;
+    final valorDa = p.valorDe(Oferta(_da, _qtdDa));
+    final valorQuer = p.valorDe(Oferta(_quer, _qtdQuer));
+    final quem = _da == _quer
+        ? 'Escolha itens diferentes.'
+        : (_da == ItemMercado.dinheiro && _quer.nivel) ||
+              (_quer == ItemMercado.dinheiro && _da.nivel)
+        ? 'Aliados e neutros podem aceitar.'
+        : 'Só um aliado pode aceitar.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'NOVA PROPOSTA (fica ${_mmss(e.p.prazoProposta)} na mesa)',
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+        ),
+        const SizedBox(height: 4),
+        _lado(
+          'Você dá',
+          'da',
+          _da,
+          _qtdDa,
+          (i) => setState(() {
+            _da = i;
+            _qtdDa = _inicial(i);
+          }),
+          (q) => setState(() => _qtdDa = q),
+        ),
+        _lado(
+          'Você quer',
+          'quer',
+          _quer,
+          _qtdQuer,
+          (i) => setState(() {
+            _quer = i;
+            _qtdQuer = _inicial(i);
+          }),
+          (q) => setState(() => _qtdQuer = q),
+        ),
+        Text(
+          'Valor justo: você dá ≈ ${_dinheiro(valorDa)}, recebe ≈ ${_dinheiro(valorQuer)}. $quem',
+          key: const Key('valor_justo'),
+          style: const TextStyle(fontSize: 12),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'A IA aceita se ganhar com a troca: um avião vale ~${_dinheiro(e.p.valorAviao)}, '
+          'uma Fábrica ~${_dinheiro(e.p.valorFabrica)}, uma Infraestrutura ~${_dinheiro(e.p.valorInfra)}. '
+          'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se negocia. '
+          'Aviões voam de verdade: se a aliança acabar no caminho, eles atacam.',
+          style: const TextStyle(fontSize: 11, color: Colors.black54),
+        ),
+      ],
+    );
+  }
+
+  Widget _lado(
+    String titulo,
+    String chave,
+    ItemMercado item,
+    int qtd,
+    ValueChanged<ItemMercado> aoItem,
+    ValueChanged<int> aoQtd,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              titulo,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+            const Spacer(),
+            if (!item.nivel) ...[
+              IconButton(
+                key: Key('${chave}_menos'),
+                visualDensity: VisualDensity.compact,
+                onPressed: qtd > _passo(item)
+                    ? () => aoQtd(qtd - _passo(item))
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(
+                item == ItemMercado.dinheiro ? '\$$qtd' : '$qtd',
+                key: Key('${chave}_qtd'),
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              ),
+              IconButton(
+                key: Key('${chave}_mais'),
+                visualDensity: VisualDensity.compact,
+                onPressed: () => aoQtd(qtd + _passo(item)),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ] else
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('1 nível', style: TextStyle(fontSize: 13)),
+              ),
+          ],
+        ),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final i in ItemMercado.values)
+              ChoiceChip(
+                key: Key('${chave}_${i.name}'),
+                label: Text(_rotulos[i]!),
+                selected: item == i,
+                showCheckmark: false,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => aoItem(i),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
