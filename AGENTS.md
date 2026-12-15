@@ -117,11 +117,11 @@ python3 scripts/guarda_docs.py        # na raiz; tem de imprimir "ok"
 ## 6. Canal externo
 Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
 
-## 7. Estado atual (2026-12-14)
-- A versão `0.18.3+28` está **publicada** (2026-12-14, release `v0.18.3`) em `viniciostristao1/hello_world` (público); a `0.8.0+10` não teve release próprio.
-- **Testes:** 189 verdes em 11 arquivos de `app/test/` (`flutter test --concurrency=1`, ~50 s), `analyze` limpo, guarda de docs "ok" (conferidos em 2026-12-14).
+## 7. Estado atual (2026-12-15)
+- A versão `0.18.4+29` está **publicada** (2026-12-15, release `v0.18.4`) em `viniciostristao1/hello_world` (público); a `0.8.0+10` não teve release próprio.
+- **Testes:** 198 verdes em 11 arquivos de `app/test/` (`flutter test --concurrency=1`, ~55 s), `analyze` limpo, guarda de docs "ok" (conferidos em 2026-12-15).
 - **Auditoria de 2026-12-14** (`docs/auditoria/AUDITORIA_2026-12-14.md`): 7 bugs corrigidos com teste, travas no `release.sh`, cache e novas tentativas na CI, docs e skills acertados com o código.
-- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** começar com confirmação, arrastar e tocar para mandar aviões (ataque, reforço a aliado, remanejar para país seu), segurar 0,9 s para 100%/50%, zoom e arrasto do mapa, Continentes, Retomar com pausa automática, 2 a 15 jogadores em 3 níveis, aviões bônus, diplomacia, velocidade 0,25× a 3×, modo Realista (tipos, melhorias, neblina), pontuação e recordes, Relâmpago e desafio do dia, campanha de 7 missões, sons e vibração, modo automático, fim do jogo com gráfico.
+- **Jogável (conferido por teste e prévia em PNG, não em aparelho):** começar com confirmação, arrastar e tocar para mandar aviões (ataque, reforço a aliado, remanejar para país seu), segurar 0,9 s para 100%/50%, zoom e arrasto do mapa, Continentes, Retomar com pausa automática, 2 a 15 jogadores em 3 níveis, aviões bônus, diplomacia, velocidade 0,25× a 3× (no passo 4 do NOVO JOGO e no topo, lembrando a última), modo Realista (tipos, melhorias, neblina), pontuação e recordes, Relâmpago e desafio do dia, campanha de 7 missões, sons e vibração, modo automático, fim do jogo com gráfico.
 - **Não conferido:** nada foi visto em aparelho real (sons, vibração, segurar 0,9 s, modo automático, pulso do botão Jogadores, neblina, gráfico do fim, botão de melhorias, sensação do arrasto, desempenho), o salvamento quando o Android mata o app, e a dificuldade contra um humano (níveis medidos só IA × IA, inclusive no Realista com melhorias); as missões 2 e 3 começam sem país neutro (4 países, você e 3 IAs) e ninguém jogou para ver se são vencíveis.
 - **Missão limitada à região (v0.17.2, "pode limitar a missão à região" e "o mapa poderia ter um zoom naquela região e o demais nem aparecer", 14/12/2026):** o jogador só manda aviões para países da região, como as IAs, e o mapa abre enquadrado nela, sem o resto do mundo. Conferido por teste e prévia em PNG, não em aparelho. Um jogo salvo de antes em que ele já tinha país de fora continua, mas esse país não aparece mais.
 - **Decisões minhas na v0.9.0, a confirmar com o dono:**
@@ -138,7 +138,7 @@ Não se aplica. Pergunta ao dono vai na conversa e, se ficar em aberto, no §7.
   - o difícil não ganha aviões de graça, só inteligência (defesa e retaliação);
   - tocar num país seu depois de marcar outro é o destino (remanejar); vários origens só pelo arrasto.
 - **Decisões minhas anteriores, ainda a confirmar:** diplomacia (fácil 40% e normal 60% de exigência de aviões, convites a partir de 8 s e 25 s, espera de 20 s depois de recusa, "mais aviões" = aliança inteira); Continentes (a barra se fecha ao escolher, a Rússia conta como Ásia no zoom, miniaturas estáticas); Retomar (percentual = área, minutos = tempo de jogo de verdade, só jogo em andamento, NOVO JOGO apaga o salvo); neblina com alcance de 330 unidades de mapa; jogo deitado, vitória = emblemas simples.
-- **Modo Economia (15/12/2026):** plano em `docs/ECONOMIA_PLANO.md`; regras das fases 1 e 2 no motor, sem tela, no ramo `economia-sim` (12 testes em `economia_test.dart`; suíte com 209 verdes, Simples e Realista sem mudança). Simulações na seção de resultados do plano; o dono tirou o alcance e deu +10% de aviões à Educação; falta a tela da fase 1.
+- **Modo Economia (15/12/2026):** plano em `docs/ECONOMIA_PLANO.md`; regras das fases 1 e 2 no motor, sem tela, no ramo `economia-sim` (12 testes em `economia_test.dart`, suíte do ramo verde, Simples e Realista sem mudança). O dono tirou o alcance (a Infraestrutura acelera os aviões) e deu +10% de aviões à Educação; com as regras de hoje, ~13 a 15 min de partida com 4 a 6 IAs normais. Falta a tela da fase 1.
 - **Pendências do dono:** jogar a versão e dizer o que ajustar.
 
 ## 8. O jogo (referência)

@@ -1,5 +1,9 @@
 # Aprendizados antigos (até v0.5.0)
 
+## 2026-12-14 — v0.11.1 (convite pausa o jogo e deixa de cobrir o mapa)
+- **Mudou:** `_aCadaQuadro` pausa ao ver `partida.pedido` (`_pausouPeloConvite` só solta a pausa se foi o convite que parou); cartão `_Convite` pequeno no canto inferior esquerdo; `MapaPainter.convidante` pulsa os territórios do convidante; a faixa "Jogo pausado" some enquanto há convite (cobria o cartão); painel sem as duas frases.
+- **Tropeço:** `Row` com Recusar+Aceitar estourava 19 px a 270 px de largura: usar `Wrap`.
+
 ## 2026-12-14 — v0.11.0 (menu em passos, cor/ícone, produção, 15 jogadores, alianças dinâmicas)
 - **Causa:** pedidos do dono: escolher cor/ícone, velocidade de produção, até 15 jogadores, alianças que mudam e eliminado só no rodapé.
 - **Mudou:** `Cores.cor/emblema/nome/forma` consultam uma permutação (`escolher`); `Config.producao` e `Config.cor` no jogo salvo; menu com `_passo`; `_recontar` poda mortos das alianças; `_diplomaciaIA` sai da aliança com 4%; 4 formas de emblema novas.

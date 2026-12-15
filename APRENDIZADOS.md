@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.18.4 (velocidade no NOVO JOGO)
+- **Causa:** pedido do dono ("quero poder selecionar a velocidade do jogo de uma maneira geral"), junto com a meta de partida de 15 min do modo Economia (simulações: 22 min de jogo a 1,5× são ~15 de relógio).
+- **Mudou:** `services/velocidade_salva.dart` (`velocidade_v1` no `shared_preferences`, só aceita valor de `kVelocidades`); o menu passa `velocidadeInicial` a todo jogo novo (NOVO JOGO, campanha, desafio) e relê ao voltar do jogo; o botão do topo grava a escolha; passo 4 com durações em linha e 6 velocidades; `_Opcao` com `fonte` e `FittedBox`.
+- **Lição:** a velocidade já escalava tudo (produção, voo, IA e, no Economia, renda e prazos), então escolher no menu não mexe em regra nem em pontuação: é só o valor inicial do mesmo botão.
+
 ## 2026-12-14 — v0.18.3 (partidas mais longas)
 - **Causa:** cada facção começa com 1 país; um ataque certo elimina (metade some em 1 a 4 min).
 - **Mudou:** `kDefesaCapital` (×2 no último país, em `defesaDe`/`_ehCapital` via `contagem`), `kGracaIA` 30 s (IAs não jogam antes), bônus 0/25/50/100, menu mais largo e `_Pequeno` com fonte 11 igual.
@@ -79,7 +84,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Bug achado:** `_Faixa` (aviso "Jogo pausado") absorvia o toque sobre o mapa; agora `IgnorePointer`. Sem isso, "dar ordens pausado" falhava onde a faixa cobria o mapa.
 - **Decisões minhas (a confirmar):** tipos por hash do código do país (sem dado real); números da tabela de tipos; tratado 180 s e desconfiança 240 s; IA não propõe tratado ao jogador; fórmula de pontos; desafio do dia fixo em 6 jogadores/normal/10 min/simples.
 - **Dívida:** sem prévia em aparelho dos passos do menu, dos selos e do relógio; IA no realista não foi medida em duelo; recordes antigos não existem (tabela nasce vazia).
-
-## 2026-12-14 — v0.11.1 (convite pausa o jogo e deixa de cobrir o mapa)
-- **Mudou:** `_aCadaQuadro` pausa ao ver `partida.pedido` (`_pausouPeloConvite` só solta a pausa se foi o convite que parou); cartão `_Convite` pequeno no canto inferior esquerdo; `MapaPainter.convidante` pulsa os territórios do convidante; a faixa "Jogo pausado" some enquanto há convite (cobria o cartão); painel sem as duas frases.
-- **Tropeço:** `Row` com Recusar+Aceitar estourava 19 px a 270 px de largura: usar `Wrap`.

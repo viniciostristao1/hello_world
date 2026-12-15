@@ -9,6 +9,7 @@ import '../../services/jogo_salvo.dart';
 import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
 import '../../services/som.dart';
+import '../../services/velocidade_salva.dart';
 import '../../theme/cores.dart';
 import '../../util/versao.dart';
 import '../jogo/jogadores_panel.dart' show EmblemaIcone;
@@ -47,6 +48,9 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Aviões a mais no país inicial (10, 20, 30 ou 50).
   int _bonus = 25;
 
+  /// Velocidade do jogo com que a partida começa (uma das `kVelocidades`; lembra a última).
+  double _velocidade = 1;
+
   /// Jogo em andamento salvo (botão Retomar); nulo se não há.
   Map<String, dynamic>? _salvo;
 
@@ -59,6 +63,14 @@ class _MenuScreenState extends State<MenuScreen> {
       _validarSalvo();
     });
     _recarregarSalvo();
+    VelocidadeSalva.carregar(kVelocidades).then((v) {
+      if (v != null && mounted) setState(() => _velocidade = v);
+    });
+  }
+
+  void _mudarVelocidade(double v) {
+    setState(() => _velocidade = v);
+    VelocidadeSalva.guardar(v);
   }
 
   /// Um jogo salvo de outro mapa (índices que mudaram) não pode ser retomado: some do menu em vez de
@@ -135,8 +147,12 @@ class _MenuScreenState extends State<MenuScreen> {
               cor: _cor,
               semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
             ),
+        velocidadeInicial: _velocidade,
       ),
     );
+    // a velocidade pode ter mudado no botão do topo do jogo
+    final v = await VelocidadeSalva.carregar(kVelocidades);
+    if (v != null && mounted) setState(() => _velocidade = v);
   }
 
   /// Desafio do dia: mesma semente e regras para todo mundo, 10 minutos.
@@ -315,6 +331,8 @@ class _MenuScreenState extends State<MenuScreen> {
                           aoMudarModo: (m) => setState(() => _modo = m),
                           limite: _limite,
                           aoMudarLimite: (v) => setState(() => _limite = v),
+                          velocidade: _velocidade,
+                          aoMudarVelocidade: _mudarVelocidade,
                           aoDesafio: _desafioDoDia,
                           aoCampanha: _campanha,
                           aoRecordes: _mostrarRecordes,
@@ -432,6 +450,8 @@ class _Painel extends StatelessWidget {
     required this.aoMudarModo,
     required this.limite,
     required this.aoMudarLimite,
+    required this.velocidade,
+    required this.aoMudarVelocidade,
     required this.aoDesafio,
     required this.aoCampanha,
     required this.aoRecordes,
@@ -458,6 +478,8 @@ class _Painel extends StatelessWidget {
   final ValueChanged<Modo> aoMudarModo;
   final double limite;
   final ValueChanged<double> aoMudarLimite;
+  final double velocidade;
+  final ValueChanged<double> aoMudarVelocidade;
   final ValueChanged<Mundo> aoDesafio;
   final ValueChanged<Mundo> aoCampanha;
   final VoidCallback aoRecordes;
@@ -783,16 +805,47 @@ class _Painel extends StatelessWidget {
       style: TextStyle(color: Colors.white60, fontSize: 12),
     ),
     const SizedBox(height: 10),
-    for (final (v, nome) in _duracoes) ...[
-      _Opcao(
-        key: Key('duracao_${v.round()}'),
-        texto: nome,
-        marcada: limite == v,
-        aoTocar: () => aoMudarLimite(v),
-      ),
-      const SizedBox(height: 8),
-    ],
-    const SizedBox(height: 6),
+    Row(
+      children: [
+        for (final (v, nome) in _duracoes) ...[
+          if (v != _duracoes.first.$1) const SizedBox(width: 8),
+          Expanded(
+            child: _Opcao(
+              key: Key('duracao_${v.round()}'),
+              texto: nome,
+              marcada: limite == v,
+              aoTocar: () => aoMudarLimite(v),
+              fonte: 15,
+            ),
+          ),
+        ],
+      ],
+    ),
+    const SizedBox(height: 16),
+    const _Rotulo('VELOCIDADE DO JOGO'),
+    const SizedBox(height: 4),
+    const Text(
+      'Acelera tudo: produção, aviões e rivais. Dá para mudar no jogo, no botão do topo.',
+      style: TextStyle(color: Colors.white60, fontSize: 12),
+    ),
+    const SizedBox(height: 10),
+    Row(
+      children: [
+        for (final v in kVelocidades) ...[
+          if (v != kVelocidades.first) const SizedBox(width: 6),
+          Expanded(
+            child: _Opcao(
+              key: Key('velocidade_$v'),
+              texto: rotuloVelocidade(v),
+              marcada: velocidade == v,
+              aoTocar: () => aoMudarVelocidade(v),
+              fonte: 15,
+            ),
+          ),
+        ],
+      ],
+    ),
+    const SizedBox(height: 18),
     _grande(
       const Key('jogar'),
       'JOGAR',
@@ -861,12 +914,14 @@ class _Opcao extends StatelessWidget {
     required this.marcada,
     required this.aoTocar,
     this.largura,
+    this.fonte = 18,
   });
 
   final String texto;
   final bool marcada;
   final VoidCallback aoTocar;
   final double? largura;
+  final double fonte;
 
   @override
   Widget build(BuildContext context) => GestureDetector(
@@ -884,12 +939,19 @@ class _Opcao extends StatelessWidget {
           width: 2,
         ),
       ),
-      child: Text(
-        texto,
-        style: TextStyle(
-          color: marcada ? const Color(0xFF2B1A00) : Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.w900,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      // numa linha só: se faltar largura, o texto encolhe em vez de quebrar
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          texto,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            color: marcada ? const Color(0xFF2B1A00) : Colors.white,
+            fontSize: fonte,
+            fontWeight: FontWeight.w900,
+          ),
         ),
       ),
     ),

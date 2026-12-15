@@ -6,6 +6,7 @@ import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/models/mundo.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:conquista_mundo/services/recordes.dart';
+import 'package:conquista_mundo/services/velocidade_salva.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,11 +94,15 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
-      // passo 4: duração
+      // passo 4: duração e velocidade do jogo (pedido do dono, 15/12/2026)
       for (final d in [0, 600, 300]) {
         expect(find.byKey(Key('duracao_$d')), findsOneWidget);
       }
+      for (final v in kVelocidades) {
+        expect(find.byKey(Key('velocidade_$v')), findsOneWidget);
+      }
       await tester.tap(find.byKey(const Key('duracao_300')));
+      await tester.tap(find.byKey(const Key('velocidade_1.5')));
       await tester.pump();
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const Key('jogar')));
@@ -116,6 +121,36 @@ void main() {
       expect(jogo.config.modo, Modo.realista);
       expect(jogo.config.limite, 300);
       expect(jogo.config.dificuldade, Dificuldade.dificil);
+      expect(jogo.velocidadeInicial, 1.5);
+      expect(
+        tester.state<JogoScreenState>(find.byType(JogoScreen)).velocidade,
+        1.5,
+      );
+      final sp = await SharedPreferences.getInstance();
+      expect(
+        sp.getDouble(VelocidadeSalva.chave),
+        1.5,
+        reason: 'lembra a última',
+      );
+    },
+  );
+
+  testWidgets(
+    'a velocidade guardada volta no próximo NOVO JOGO; valor estranho volta a 1×',
+    (tester) async {
+      for (final (guardada, esperada) in [(2.0, 2.0), (7.0, 1.0)]) {
+        SharedPreferences.setMockInitialValues({
+          VelocidadeSalva.chave: guardada,
+        });
+        await abrir(tester);
+        await ateOUltimoPasso(tester);
+        await tester.tap(find.byKey(const Key('jogar')));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 600));
+        final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
+        expect(jogo.velocidadeInicial, esperada, reason: 'guardada $guardada');
+        await tester.pumpWidget(const SizedBox());
+      }
     },
   );
 

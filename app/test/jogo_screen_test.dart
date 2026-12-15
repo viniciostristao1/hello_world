@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:conquista_mundo/services/recordes.dart';
 import 'package:conquista_mundo/services/som.dart';
+import 'package:conquista_mundo/services/velocidade_salva.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -176,6 +177,8 @@ void main() {
       await tester.tap(find.text('Velocidade do jogo: 3×').last);
       await tester.pump(const Duration(milliseconds: 300));
       expect(s.velocidade, 3);
+      final sp = await SharedPreferences.getInstance();
+      expect(sp.getDouble(VelocidadeSalva.chave), 3, reason: 'o próximo jogo começa nela');
       expect(await ganhoEm1s(), closeTo(normal * 3, 0.3));
 
       await escolher('0,25×');
