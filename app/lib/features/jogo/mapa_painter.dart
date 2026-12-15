@@ -283,10 +283,10 @@ class MapaPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// Defesa que multiplica o número mostrado: só em território que o jogador atacaria (neutro ou
-  /// de quem não é aliado). No seu e nos de aliados aparece a tropa real.
+  /// Defesa que multiplica o número mostrado (Realista e Economia): só em território que o jogador
+  /// atacaria (neutro ou de quem não é aliado). No seu e nos de aliados aparece a tropa real.
   double _defesaVista(int i) {
-    if (!partida.realista) return 1;
+    if (!partida.realista && !partida.economia) return 1;
     final d = partida.estado[i].dono;
     if (d != kNeutro && partida.aliados(kJogador, d)) return 1;
     return partida.defesaDe(i);

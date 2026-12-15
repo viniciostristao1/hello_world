@@ -139,11 +139,12 @@ class _MenuScreenState extends State<MenuScreen> {
             config ??
             Config(
               modo: _modo,
-              limite: _limite,
+              // o Economia é só sem limite de tempo (decisão do dono)
+              limite: _modo == Modo.economia ? 0 : _limite,
               adversarios: _jogadores - 1,
               dificuldade: _dificuldade,
               bonusAvioes: _bonus,
-              neblina: _neblina && _modo == Modo.realista,
+              neblina: _neblina && _modo != Modo.classico,
               cor: _cor,
               semente: DateTime.now().millisecondsSinceEpoch & 0xFFFFFF,
             ),
@@ -740,17 +741,30 @@ class _Painel extends StatelessWidget {
             aoTocar: () => aoMudarModo(Modo.realista),
           ),
         ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Opcao(
+            key: const Key('modo_economia'),
+            texto: 'Economia',
+            marcada: modo == Modo.economia,
+            aoTocar: () => aoMudarModo(Modo.economia),
+          ),
+        ),
       ],
     ),
     const SizedBox(height: 4),
     Text(
-      modo == Modo.realista
-          ? 'Territórios de 3 tipos (Potência, Comum, Remoto): produzem e defendem diferente.'
-          : 'Todos os territórios iguais.',
+      switch (modo) {
+        Modo.realista =>
+          'Territórios de 3 tipos (Potência, Comum, Remoto): produzem e defendem diferente.',
+        Modo.economia =>
+          'Como o Realista, com dinheiro: compre Fábrica, Infraestrutura e Educação e pegue empréstimo com juros. Sem limite de tempo.',
+        Modo.classico => 'Todos os territórios iguais.',
+      },
       key: const Key('descricao_modo'),
       style: const TextStyle(color: Colors.white60, fontSize: 12),
     ),
-    if (modo == Modo.realista) ...[
+    if (modo != Modo.classico) ...[
       const SizedBox(height: 14),
       const _Rotulo('NEBLINA DE GUERRA'),
       const SizedBox(height: 4),
@@ -800,20 +814,23 @@ class _Painel extends StatelessWidget {
     _topo(4),
     const _Rotulo('DURAÇÃO DA PARTIDA'),
     const SizedBox(height: 4),
-    const Text(
-      'Com limite, no fim vence quem tem mais mundo (você e aliados contra cada rival).',
-      style: TextStyle(color: Colors.white60, fontSize: 12),
+    Text(
+      modo == Modo.economia
+          ? 'No modo Economia a partida é sem limite de tempo.'
+          : 'Com limite, no fim vence quem tem mais mundo (você e aliados contra cada rival).',
+      style: const TextStyle(color: Colors.white60, fontSize: 12),
     ),
     const SizedBox(height: 10),
     Row(
       children: [
-        for (final (v, nome) in _duracoes) ...[
+        for (final (v, nome)
+            in modo == Modo.economia ? _duracoes.take(1) : _duracoes) ...[
           if (v != _duracoes.first.$1) const SizedBox(width: 8),
           Expanded(
             child: _Opcao(
               key: Key('duracao_${v.round()}'),
               texto: nome,
-              marcada: limite == v,
+              marcada: limite == v || modo == Modo.economia,
               aoTocar: () => aoMudarLimite(v),
               fonte: 15,
             ),

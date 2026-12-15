@@ -1435,6 +1435,7 @@ class Partida {
     'relDiplo': _relogioDiplo,
     'hist': historico,
     'proxH': _proxAmostra,
+    if (eco != null) 'eco': eco!.toJson(),
   };
 
   /// Reconstrói uma partida salva por [toJson]; devolve nulo se o arquivo não serve (outro mapa,
@@ -1500,6 +1501,9 @@ class Partida {
         p.historico.add([for (final n in h as List) n as int]);
       }
       p._proxAmostra = ((j['proxH'] as num?) ?? p.tempo).toDouble();
+      if (p.eco != null && j['eco'] != null) {
+        p.eco!.carregar(j['eco'] as Map<String, dynamic>);
+      }
       p.iniciada = true;
       p._recontar();
       return p;

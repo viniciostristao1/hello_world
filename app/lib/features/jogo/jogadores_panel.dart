@@ -222,7 +222,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 children: [
                   for (final g in grupos) _linha(g),
-                  if (p.realista) _legendaTipos(),
+                  if (p.realista || p.economia) _legendaTipos(),
                   if (mortos.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -321,7 +321,8 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     minimumSize: const Size(0, 34),
   );
 
-  /// Legenda do modo realista: os tipos (com os países de cada um) e as melhorias.
+  /// Legenda do Realista e do Economia: os tipos (com os países de cada um) e as melhorias (Realista)
+  /// ou as evoluções (Economia).
   Widget _legendaTipos() {
     String fmt(double v) => v.toString().replaceAll('.', ',');
     String paises(TipoTerritorio t) => [
@@ -334,7 +335,11 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
           '${t.nome}: todos os outros países.'
         else
           '${t.nome} (produz ×${fmt(t.producao)}, defende ×${fmt(t.defesa)}): ${paises(t)}.',
-      'Melhorias: marque um país seu e toque no botão ⬆ do topo. Fortaleza, Porto e Aeroporto custam 30, 60 e 100 (na ordem em que comprar); Depósito custa 150.',
+      if (p.economia) ...[
+        'Evoluções: marque um país seu e toque no botão ⬆ do topo. Fábrica (+25% de aviões), Infraestrutura (aviões 25% mais rápidos) e Educação (+35% de dinheiro e +10% de aviões), 3 níveis cada, pagas com dinheiro.',
+        'Dinheiro e empréstimo: toque no seu dinheiro, no topo. Conquistar um país apaga as evoluções dele.',
+      ] else
+        'Melhorias: marque um país seu e toque no botão ⬆ do topo. Fortaleza, Porto e Aeroporto custam 30, 60 e 100 (na ordem em que comprar); Depósito custa 150.',
     ];
     return Padding(
       key: const Key('legenda_tipos'),
@@ -368,6 +373,12 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
           if (!p.neblina || p.aliados(kJogador, f))
             Text(
               '${p.forca(f).round()} aviões',
+              style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+            ),
+          if (p.economia && (!p.neblina || p.aliados(kJogador, f)))
+            Text(
+              '\$${p.eco!.dinheiro[f].floor()} (+${p.rendaDe(f).toStringAsFixed(1).replaceAll('.', ',')}/s)',
+              key: Key('dinheiro_$f'),
               style: const TextStyle(fontSize: 12.5, color: Colors.black87),
             ),
         ],

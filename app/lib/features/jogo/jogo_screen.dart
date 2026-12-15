@@ -247,7 +247,8 @@ class JogoScreenState extends State<JogoScreen>
         if (_estrelas > 0) {
           ProgressoCampanha.registrar(partida.config.missao!, _estrelas);
         }
-      } else {
+      } else if (!partida.economia) {
+        // o Economia fica fora dos recordes por enquanto (decisão do dono)
         _registrarRecorde();
       }
       setState(() {});
@@ -258,6 +259,9 @@ class JogoScreenState extends State<JogoScreen>
   /// países de um jogo retomado não são conquista).
   int? _contagemAnterior;
   int _ataquesAnteriores = 0;
+
+  /// Fatos da dívida já vistos (Economia): renovar toca o alerta.
+  int _eventosEco = 0;
   double _ultimoAlerta = -10;
 
   /// Sons e vibração: país conquistado, país perdido, ataque novo a caminho (no máximo um alerta a
@@ -277,6 +281,11 @@ class JogoScreenState extends State<JogoScreen>
       Som.tocar(Efeito.alerta);
     }
     _ataquesAnteriores = ataques;
+    final eventos = partida.eco?.eventos;
+    if (eventos != null && eventos.length > _eventosEco) {
+      _eventosEco = eventos.length;
+      if (eventos.last.tipo == EventoDivida.renovada) Som.tocar(Efeito.alerta);
+    }
   }
 
   /// Parte do mapa em jogo: o mundo inteiro ou, na missão de uma região, a janela dela (o resto
@@ -492,6 +501,28 @@ class JogoScreenState extends State<JogoScreen>
     if (mounted) setState(() {});
   }
 
+  /// Economia: abre as evoluções do país marcado (Fábrica, Infraestrutura, Educação) e pausa o jogo.
+  Future<void> abrirEvolucoes() async {
+    if (_selecao.length != 1) return;
+    final i = _selecao.first;
+    setState(() => _pausado = true);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _EvolucoesDialog(partida: partida, territorio: i),
+    );
+    if (mounted) setState(() {});
+  }
+
+  /// Economia: abre o banco (empréstimo, pagar, renovar) e pausa o jogo.
+  Future<void> abrirBanco() async {
+    setState(() => _pausado = true);
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _BancoDialog(partida: partida),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Abre o painel de jogadores e **pausa o jogo** (o botão de pausa vira ▶ e o aviso "Jogo pausado"
   /// aparece). O jogo continua pausado ao fechar o painel, até o jogador tocar em continuar: ele
   /// decidiu alianças e guerras com calma e volta sabendo que o relógio está parado.
@@ -547,6 +578,7 @@ class JogoScreenState extends State<JogoScreen>
     _desdeSalvar = 0;
     _contagemAnterior = null;
     _ataquesAnteriores = 0;
+    _eventosEco = 0;
     _ultimoAlerta = -10;
     _avisoAuto = 0; // o modo automático em si fica como o jogador deixou
     _efeitos = Efeitos();
@@ -642,6 +674,14 @@ class JogoScreenState extends State<JogoScreen>
                           icon: const Icon(Icons.arrow_back),
                           tooltip: 'Menu',
                         ),
+                        if (partida.economia && partida.iniciada) ...[
+                          const SizedBox(width: 8),
+                          _Caixa(
+                            partida: partida,
+                            repaint: _quadro,
+                            aoTocar: partida.acabou ? null : abrirBanco,
+                          ),
+                        ],
                         const Spacer(),
                         if (partida.iniciada) ...[
                           IconButton.filled(
@@ -663,7 +703,7 @@ class JogoScreenState extends State<JogoScreen>
                           const SizedBox(width: 8),
                         ],
                         if (partida.iniciada &&
-                            partida.realista &&
+                            (partida.realista || partida.economia) &&
                             !partida.acabou &&
                             _selecao.length == 1) ...[
                           IconButton.filled(
@@ -672,9 +712,13 @@ class JogoScreenState extends State<JogoScreen>
                               backgroundColor: const Color(0xFFFFD84D),
                               foregroundColor: Cores.texto,
                             ),
-                            onPressed: abrirMelhorias,
+                            onPressed: partida.economia
+                                ? abrirEvolucoes
+                                : abrirMelhorias,
                             icon: const Icon(Icons.upgrade),
-                            tooltip: 'Melhorar o país marcado',
+                            tooltip: partida.economia
+                                ? 'Evoluir o país marcado'
+                                : 'Melhorar o país marcado',
                           ),
                           const SizedBox(width: 8),
                         ],
@@ -952,6 +996,7 @@ class JogoScreenState extends State<JogoScreen>
                       .membrosAlianca(kJogador)
                       .every((m) => m == kJogador || !partida.viva(m)),
                   tempoEsgotado: partida.tempoEsgotado,
+                  faliu: partida.eco?.jogadorFaliu ?? false,
                   pontos: _pontos,
                   posicao: _posicao,
                   aoJogar: _reiniciar,
@@ -1001,6 +1046,7 @@ class _FimDeJogo extends StatelessWidget {
     required this.venceu,
     required this.sozinho,
     required this.tempoEsgotado,
+    this.faliu = false,
     required this.pontos,
     required this.posicao,
     required this.aoJogar,
@@ -1024,6 +1070,9 @@ class _FimDeJogo extends StatelessWidget {
   /// podem sobrar: a vitória é não restar inimigo vivo.
   final bool sozinho;
   final bool tempoEsgotado;
+
+  /// Economia: o jogador perdeu pela 3ª falta da dívida.
+  final bool faliu;
   final int pontos;
   final int? posicao;
   final VoidCallback aoJogar;
@@ -1035,7 +1084,9 @@ class _FimDeJogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final titulo = Text(
-      missao != null
+      faliu
+          ? 'Dívida impagável: você perdeu'
+          : missao != null
           ? (venceu
                 ? 'Missão cumprida: $missao!'
                 : tempoEsgotado
@@ -1218,9 +1269,33 @@ class _PedidoEAvisos extends StatelessWidget {
       final ultimos = recentes.length > 2
           ? recentes.sublist(recentes.length - 2)
           : recentes;
+      // dívida do jogador (Economia): 6 s de verdade, o último fato só
+      final eco = partida.eco?.eventos.where(
+        (e) => (partida.tempo - e.em) / velocidade() < 6,
+      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (eco != null && eco.isNotEmpty)
+            Container(
+              key: const Key('aviso_divida'),
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: eco.last.tipo == EventoDivida.paga
+                    ? const Color(0xCC1B5E20)
+                    : const Color(0xCCB71C1C),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                textoDoEventoEco(eco.last),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           for (final a in ultimos)
             Container(
               margin: const EdgeInsets.only(top: 4),
@@ -1639,4 +1714,370 @@ class _MissaoAvisos extends StatelessWidget {
       );
     },
   );
+}
+
+/// Dinheiro sem centavos ("$152").
+String _dinheiro(double v) => '\$${v.floor()}';
+
+/// "1:05" (minutos e segundos de jogo).
+String _mmss(double s) {
+  final t = s.ceil().clamp(0, 99 * 60);
+  return '${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')}';
+}
+
+/// "3,2" (uma casa, com vírgula).
+String _umaCasa(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Texto do aviso de um fato da dívida do jogador (Economia).
+String textoDoEventoEco(EventoEconomia e) => switch (e.tipo) {
+  EventoDivida.paga => 'Dívida paga: ${_dinheiro(e.valor)}',
+  EventoDivida.renovada =>
+    e.faltas >= 2
+        ? 'Última chance: deve ${_dinheiro(e.valor)}. Não pagar em 2 min termina o jogo!'
+        : 'Sem dinheiro no vencimento: a dívida subiu para ${_dinheiro(e.valor)} (${e.faltas}ª falta)',
+};
+
+/// Economia: o dinheiro do jogador (+ por segundo) no topo e, se houver, a dívida com a contagem até
+/// vencer. Pisca em vermelho quando o próximo vencimento sem pagar termina o jogo. Toque abre o banco.
+class _Caixa extends StatelessWidget {
+  const _Caixa({
+    required this.partida,
+    required this.repaint,
+    required this.aoTocar,
+  });
+
+  final Partida partida;
+  final Listenable repaint;
+  final VoidCallback? aoTocar;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: repaint,
+    builder: (context, _) {
+      final e = partida.eco!;
+      final d = e.divida[kJogador];
+      final ultima = d != null && d.faltas >= e.p.faltasFimDeJogo - 1;
+      final pisca = ultima && (partida.tempo * 2).floor().isEven;
+      return Material(
+        color: pisca ? const Color(0xFFFF8A80) : Colors.white70,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          key: const Key('caixa'),
+          customBorder: const StadiumBorder(),
+          onTap: aoTocar,
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.account_balance, size: 18, color: Cores.texto),
+                const SizedBox(width: 6),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${_dinheiro(e.dinheiro[kJogador])}  +${_umaCasa(partida.rendaDe(kJogador))}/s',
+                      key: const Key('dinheiro'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color: Cores.texto,
+                      ),
+                    ),
+                    if (d != null)
+                      Text(
+                        'Deve ${_dinheiro(d.devido)} · ${_mmss(d.vence - partida.tempo)}',
+                        key: const Key('divida'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                          color: ultima ? const Color(0xFF8B0000) : Cores.texto,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Economia: evoluções de um país seu. Cada uma mostra o nível, o efeito e o preço do próximo nível
+/// (em dinheiro; evoluir não custa aviões).
+class _EvolucoesDialog extends StatefulWidget {
+  const _EvolucoesDialog({required this.partida, required this.territorio});
+
+  final Partida partida;
+  final int territorio;
+
+  @override
+  State<_EvolucoesDialog> createState() => _EvolucoesDialogState();
+}
+
+class _EvolucoesDialogState extends State<_EvolucoesDialog> {
+  String? _mensagem;
+
+  void _comprar(Evolucao ev) => setState(() {
+    final p = widget.partida, i = widget.territorio, e = p.eco!;
+    final custo = e.custo(ev, i);
+    if (p.evoluir(i, ev, kJogador)) {
+      _mensagem = '${ev.nome} nível ${e.nivel(ev, i)} comprada!';
+    } else if (p.estado[i].dono != kJogador) {
+      _mensagem = 'Este país não é mais seu.';
+    } else if (custo == null) {
+      _mensagem = '${ev.nome} já está no máximo.';
+    } else {
+      _mensagem =
+          'Dinheiro insuficiente: faltam ${_dinheiro((custo - e.dinheiro[kJogador]).ceilToDouble())}.';
+    }
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partida, i = widget.territorio, e = p.eco!;
+    final nome = p.mundo.territorios[i].nome;
+    // os 3 cartões lado a lado: na tela deitada do celular (~360 de altura) uma lista em pé
+    // deixava só a Fábrica à vista
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+      titlePadding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      title: Text(
+        'Evoluir $nome',
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+      content: SizedBox(
+        width: 560,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} · povo deste país: ${(e.povo[i] * 100).round()}%',
+                key: const Key('evolucao_topo'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final ev in Evolucao.values) ...[
+                    if (ev != Evolucao.values.first) const SizedBox(width: 8),
+                    Expanded(child: _cartao(ev)),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Conquistado, o país perde as evoluções e 60% do povo (a revolta).',
+                style: TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+              if (_mensagem != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    _mensagem!,
+                    key: const Key('evolucao_msg'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Fechar'),
+        ),
+      ],
+    );
+  }
+
+  /// Uma evolução: nome, nível, efeito e o preço do próximo nível (toque compra).
+  Widget _cartao(Evolucao ev) {
+    final e = widget.partida.eco!, i = widget.territorio;
+    final custo = e.custo(ev, i);
+    final max = e.p.custos(ev).length;
+    return Material(
+      color: custo == null ? const Color(0xFFE0E0E0) : const Color(0xFFFFF3C4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Colors.black12),
+      ),
+      child: InkWell(
+        key: Key('evolucao_${ev.name}'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: custo == null ? null : () => _comprar(ev),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                ev.nome,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14,
+                ),
+              ),
+              Text(
+                'nível ${e.nivel(ev, i)}/$max',
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 2),
+              SizedBox(
+                height: 44,
+                child: Text(
+                  ev.efeito,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Colors.black87),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                custo == null ? 'Máximo' : _dinheiro(custo.toDouble()),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Economia: o banco. Sem dívida, oferece o empréstimo (até 1 min da renda, a 20%, 2 min de prazo);
+/// com dívida, mostra quanto deve e quando vence, e deixa pagar agora ou renovar no vencimento.
+class _BancoDialog extends StatefulWidget {
+  const _BancoDialog({required this.partida});
+
+  final Partida partida;
+
+  @override
+  State<_BancoDialog> createState() => _BancoDialogState();
+}
+
+class _BancoDialogState extends State<_BancoDialog> {
+  String? _mensagem;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partida, e = p.eco!;
+    final d = e.divida[kJogador];
+    final limite = p.limiteEmprestimo(kJogador);
+    final juros = (e.p.jurosIniciais * 100).round();
+    final prazo = _mmss(e.p.prazoDivida);
+    // os botões ficam nas ações do diálogo, sempre à vista: na tela deitada do celular (~360 de
+    // altura) o texto rola e um botão dentro dele ficaria escondido
+    return AlertDialog(
+      title: const Text('Banco'),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} (+${_umaCasa(p.rendaDe(kJogador))} por segundo)',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              if (d == null)
+                Text(
+                  'Empréstimo de até 1 minuto da sua renda, a $juros%, para pagar em $prazo; um por vez. '
+                  'Sem dinheiro no vencimento, renova com juros maiores (40%, depois 60%); a 3ª falta termina o jogo.',
+                  style: const TextStyle(fontSize: 13),
+                )
+              else ...[
+                Text(
+                  'Dívida: ${_dinheiro(d.devido)} · vence em ${_mmss(d.vence - p.tempo)}',
+                  key: const Key('banco_divida'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  d.renovar
+                      ? 'Vai renovar no vencimento, mesmo com dinheiro: conta como falta.'
+                      : d.faltas >= e.p.faltasFimDeJogo - 1
+                      ? 'Última chance: não pagar no vencimento termina o jogo.'
+                      : d.faltas > 0
+                      ? '${d.faltas}ª falta: sem dinheiro no próximo vencimento, os juros sobem de novo.'
+                      : 'No vencimento, paga sozinho se houver dinheiro.',
+                  key: d.renovar ? const Key('vai_renovar') : null,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: d.renovar ? const Color(0xFF8B0000) : null,
+                  ),
+                ),
+              ],
+              if (_mensagem != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _mensagem!,
+                    key: const Key('banco_msg'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (d == null)
+          FilledButton(
+            key: const Key('pegar_emprestimo'),
+            onPressed: limite < 1 || p.acabou
+                ? null
+                : () => setState(() {
+                    final v = p.pegarEmprestimo(kJogador);
+                    _mensagem =
+                        'Você pegou ${_dinheiro(v)}. Deve ${_dinheiro(e.divida[kJogador]!.devido)} em $prazo.';
+                  }),
+            child: Text(
+              limite < 1
+                  ? 'Sem renda'
+                  : 'Pegar ${_dinheiro(limite)} (devolve ${_dinheiro((limite * (1 + e.p.jurosIniciais)).ceilToDouble())})',
+            ),
+          )
+        else ...[
+          OutlinedButton(
+            key: const Key('renovar_divida'),
+            onPressed: () =>
+                setState(() => p.pedirRenovacao(kJogador, !d.renovar)),
+            child: Text(d.renovar ? 'Não renovar' : 'Renovar'),
+          ),
+          FilledButton(
+            key: const Key('pagar_divida'),
+            onPressed: e.dinheiro[kJogador] >= d.devido
+                ? () => setState(() {
+                    p.pagarDivida(kJogador);
+                    _mensagem = 'Dívida paga!';
+                  })
+                : null,
+            child: const Text('Pagar agora'),
+          ),
+        ],
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Fechar'),
+        ),
+      ],
+    );
+  }
 }

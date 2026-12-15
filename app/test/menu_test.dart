@@ -136,6 +136,47 @@ void main() {
   );
 
   testWidgets(
+    'Economia no passo 3: tem neblina, o passo 4 só oferece "Sem limite" e a partida sai sem limite',
+    (tester) async {
+      await abrir(tester);
+      await tester.tap(find.byKey(const Key('novo_jogo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      for (var k = 0; k < 2; k++) {
+        await tester.tap(find.byKey(const Key('proximo')));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      // escolhe um limite no Realista e depois troca para o Economia
+      await tester.tap(find.byKey(const Key('modo_realista')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.byKey(const Key('duracao_300')));
+      await tester.tap(find.byKey(const Key('voltar')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.byKey(const Key('modo_economia')));
+      await tester.pump();
+      expect(
+        find.textContaining('Fábrica, Infraestrutura e Educação'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('neblina_sim')));
+      await tester.tap(find.byKey(const Key('proximo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(const Key('duracao_0')), findsOneWidget);
+      expect(find.byKey(const Key('duracao_300')), findsNothing);
+      expect(find.byKey(const Key('duracao_600')), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('jogar')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 600));
+      final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
+      expect(jogo.config.modo, Modo.economia);
+      expect(jogo.config.limite, 0);
+      expect(jogo.config.neblina, isTrue);
+    },
+  );
+
+  testWidgets(
     'a velocidade guardada volta no próximo NOVO JOGO; valor estranho volta a 1×',
     (tester) async {
       for (final (guardada, esperada) in [(2.0, 2.0), (7.0, 1.0)]) {

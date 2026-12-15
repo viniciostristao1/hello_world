@@ -5,13 +5,13 @@ description: Conduz o modo Economia do Hello World (dinheiro, renda, Fábrica, I
 
 # Modo Economia — Hello World
 
-Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) (regras, decisões do dono no §12, resultados das simulações no §14) e o código `app/lib/game/economia.dart` (parte de `partida.dart`). Estado em 15/12/2026: **regras das fases 1 e 2 no motor, sem tela, só no ramo `economia-sim`**; nada foi para o jogo.
+Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) (regras, decisões do dono no §12, resultados das simulações no §14) e o código `app/lib/game/economia.dart` (parte de `partida.dart`). Estado em 15/12/2026: **fases 1 e 2 no jogo desde a v0.19.0** (dinheiro, evoluções, banco e dívida); o Mercado (fase 3) é da skill `mercado-mundial`.
 
 ## 0. Portão
 - **O Simples e o Realista não mudam** (decisão do dono). Todo ramo novo passa por `economia` (`config.modo == Modo.economia`); tipos, neblina e número com defesa por `_herdaTipos`. Nunca fazer `realista` valer no Economia: `melhorar` e `_melhorarIA` cobrariam aviões.
 - **Sorteio só dentro do ramo do Economia.** Um `_rng` a mais em código comum muda a sequência da IA do Realista e invalida os duelos medidos (skill `niveis-ia`).
 - Os números com "decisão do dono" no plano (§12) só mudam com OK dele, com o valor atual, o novo e a simulação que justifica. Os demais são pontos de partida: mudar, simular e registrar no §14 do plano.
-- Cada fase só vai para o jogo com aprovação do dono (plano §9). VPS: `PROTOCOLO_VPS.md` (um `flutter` por vez).
+- Fase nova (Mercado, empréstimo entre países) só vai para o jogo com aprovação do dono (plano §9). VPS: `PROTOCOLO_VPS.md` (um `flutter` por vez).
 
 ## 1. Onde está cada regra
 | Regra | Código | Teste |
@@ -22,6 +22,8 @@ Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLAN
 | Infraestrutura: aviões que saem do país +25% por nível (`velocidadePorInfra`, `_fatorVoo` em `_decolar`). **Sem alcance** (dono, 15/12/2026) | idem | "Infraestrutura" |
 | Conquista = revolta: zera evoluções e corta o povo | `EstadoEconomia.revolta` em `_chegada` | "revolta" |
 | Empréstimo (1 min de renda, um por vez, 20%), vencimento automático, renovação 40% e 60%, 3ª falta = fim | `pegarEmprestimo`, `_economiaAvancar`, `_falir`; derrota em `_recontar` | grupo "dívida" |
+| Tela: dinheiro e dívida no topo (`_Caixa`, pisca na última chance; toque abre o banco), banco (`_BancoDialog`: pegar, pagar, renovar, botões em `actions`), evoluções pelo ⬆ (`_EvolucoesDialog`, 3 cartões lado a lado), avisos (`EventoEconomia` em `_PedidoEAvisos`), fim "Dívida impagável", recordes fora | `jogo_screen.dart`; dinheiro dos rivais e legenda em `jogadores_panel.dart`; número com defesa em `mapa_painter.dart`; menu (Economia, neblina, só "Sem limite") em `menu_screen.dart` | `economia_tela_test.dart`, `menu_test.dart` |
+| Jogo salvo (`EstadoEconomia.toJson`/`carregar`, chave `eco`) | `economia.dart`, `partida.dart` | "jogo salvo e avisos" |
 | IA: investe na jogada (chance `chanceMelhorar`), estratégia (`EstrategiaIA`, equilibrada em `pesosIA` 1-1-2), prudência no empréstimo, reserva para a dívida; ataca como no Realista (`planoDaIA`) | `_investirIA`, `_escolhaIA`, `_reservaDivida` | simulação |
 
 ## 2. Armadilhas já vistas (15/12/2026)
@@ -30,7 +32,8 @@ Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLAN
 - **Limite de 99:** país cheio não produz; a IA compra Fábrica só em país abaixo do limite. Fábrica subindo o limite foi testada e não ajudou (plano §14.2).
 - **Entre IAs, investir pesa pouco** (52% a 69% contra quem não investe; só a Infraestrutura fica acima do acaso): mais força ou preço menor não mudou. Não "corrigir" isso só pelo duelo; o teste que falta é contra humano.
 - **Trava de 30 s** (`kGracaIA`): bloqueia a jogada inteira, compras incluídas. Com dinheiro inicial 0 não importa: em 30 s ninguém junta o preço da evolução mais barata.
-- **Jogo salvo:** o Economia ainda não salva conta, dívida nem níveis (`toJson`); o `deJson` já lê o modo pelo nome.
+- **Tela deitada (~360 de altura):** diálogo com lista em pé esconde o fim; botões em `actions` e opções lado a lado. Conferir com prévia em PNG a 800×360.
+- **Jogo salvo:** campo novo do Economia entra em `toJson` e `carregar`, com padrão seguro para salvo antigo (sem `eco` abre zerado).
 
 ## 3. Simular
 `app/test/sim/economia_sim.dart` não entra na suíte (não termina em `_test.dart`). Rodar um grupo por vez, em `app/`:
@@ -51,4 +54,4 @@ No §14 do plano. Em uma linha: com as regras de hoje (sem alcance, custos em do
 1. `flutter analyze lib/ test/`; `flutter test --concurrency=1` (a suíte inteira: o Realista e o Simples têm de seguir verdes).
 2. Mudou número: rodar o grupo que o mede e escrever o resultado no §14 do plano.
 3. `python3 scripts/guarda_docs.py` "ok"; `git add` por caminho; no ramo `economia-sim` até a fase ser aprovada.
-4. Ao levar para o jogo: tela (barra de dinheiro, ⬆ com Fábrica/Infraestrutura/Educação, Empréstimo), jogo salvo, menu (passo 3 com Economia, passo 4 só "Sem limite"), recordes de fora, prévia em PNG, versão e `publicar-conquista`.
+4. Mexeu na tela: prévia em PNG a 800×360 (topo, evoluções, banco), versão e `publicar-conquista`.

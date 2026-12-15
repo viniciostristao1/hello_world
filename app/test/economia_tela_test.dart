@@ -1,0 +1,157 @@
+import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
+import 'package:conquista_mundo/game/partida.dart';
+import 'package:conquista_mundo/services/recordes.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'ajuda.dart';
+
+/// A tela do modo Economia (fases 1 e 2 do plano; skill `modo-economia`): dinheiro e dívida no topo,
+/// banco, evoluções pelo botão ⬆, avisos da dívida, fim pela 3ª falta e painel de jogadores.
+void main() {
+  final mundo = carregarMundoDeTeste();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  final bra = idx(mundo, 'BRA');
+
+  Future<void> bomba(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  /// Abre o Economia e começa no Brasil, como o jogador faz.
+  Future<JogoScreenState> comecar(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1600, 800);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JogoScreen(
+          mundo: mundo,
+          config: const Config(semente: 3, modo: Modo.economia),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+    s.partida.iaAtiva = false;
+    s.partida.diplomaciaAtiva = false;
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('comecar')));
+    await tester.pump(const Duration(milliseconds: 100));
+    return s;
+  }
+
+  testWidgets(
+    'o dinheiro aparece no topo; o toque abre o banco, que empresta e recebe',
+    (tester) async {
+      final s = await comecar(tester);
+      final eco = s.partida.eco!;
+      expect(find.byKey(const Key('dinheiro')), findsOneWidget);
+      expect(find.byKey(const Key('divida')), findsNothing);
+      await tester.tap(find.byKey(const Key('caixa')));
+      await bomba(tester);
+      expect(s.pausado, isTrue, reason: 'o banco pausa como as melhorias');
+      final limite = s.partida.limiteEmprestimo(kJogador);
+      expect(limite, greaterThan(0));
+      await tester.tap(find.byKey(const Key('pegar_emprestimo')));
+      await bomba(tester);
+      expect(eco.divida[kJogador]!.devido, closeTo(limite * 1.2, 1e-9));
+      expect(find.byKey(const Key('banco_divida')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('renovar_divida')));
+      await bomba(tester);
+      expect(eco.divida[kJogador]!.renovar, isTrue);
+      expect(find.byKey(const Key('vai_renovar')), findsOneWidget);
+      eco.dinheiro[kJogador] = 1000;
+      await tester.tap(find.byKey(const Key('renovar_divida')));
+      await bomba(tester);
+      await tester.tap(find.byKey(const Key('pagar_divida')));
+      await bomba(tester);
+      expect(eco.divida[kJogador], isNull);
+      expect(find.text('Dívida paga!'), findsOneWidget);
+      await tester.tap(find.text('Fechar'));
+      await bomba(tester);
+      expect(find.byKey(const Key('divida')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'com um país marcado, o ⬆ abre as evoluções e compra com dinheiro, não com aviões',
+    (tester) async {
+      final s = await comecar(tester);
+      final eco = s.partida.eco!;
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const Key('melhorar')));
+      await bomba(tester);
+      for (final ev in Evolucao.values) {
+        expect(find.byKey(Key('evolucao_${ev.name}')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('melhoria_fortaleza')), findsNothing);
+      eco.dinheiro[kJogador] = 50;
+      await tester.tap(find.byKey(const Key('evolucao_fabrica')));
+      await bomba(tester);
+      expect(find.textContaining('Dinheiro insuficiente'), findsOneWidget);
+      eco.dinheiro[kJogador] = 500;
+      final tropas = s.partida.estado[bra].tropas;
+      await tester.tap(find.byKey(const Key('evolucao_fabrica')));
+      await bomba(tester);
+      expect(eco.nivel(Evolucao.fabrica, bra), 1);
+      expect(eco.dinheiro[kJogador], closeTo(500 - 120, 1e-9));
+      expect(s.partida.estado[bra].tropas, tropas);
+      expect(find.text('Fábrica nível 1 comprada!'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'sem dinheiro no vencimento a dívida renova com aviso; na 2ª falta avisa que é a última',
+    (tester) async {
+      final s = await comecar(tester);
+      final eco = s.partida.eco!;
+      eco.dinheiro[kJogador] = 0;
+      eco.divida[kJogador] = Divida(120, s.partida.tempo + 0.2)..faltas = 1;
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(eco.divida[kJogador]!.faltas, 2);
+      expect(eco.divida[kJogador]!.devido, closeTo(120 * 1.6, 1e-9));
+      expect(find.byKey(const Key('aviso_divida')), findsOneWidget);
+      expect(find.textContaining('Última chance'), findsOneWidget);
+      expect(find.byKey(const Key('divida')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a 3ª falta termina o jogo com "Dívida impagável" e não entra nos recordes',
+    (tester) async {
+      final s = await comecar(tester);
+      final eco = s.partida.eco!;
+      eco.dinheiro[kJogador] = 0;
+      eco.divida[kJogador] = Divida(268.8, s.partida.tempo + 0.2)..faltas = 2;
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(s.partida.resultado, Resultado.derrota);
+      await bomba(tester);
+      expect(find.text('Dívida impagável: você perdeu'), findsOneWidget);
+      final recordes = await tester.runAsync(Recordes.carregar);
+      expect(recordes, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'o painel de jogadores mostra a legenda das evoluções e o dinheiro de cada um',
+    (tester) async {
+      final s = await comecar(tester);
+      s.partida.eco!.dinheiro[1] = 321;
+      await tester.tap(find.byKey(const Key('jogadores')));
+      await bomba(tester);
+      expect(find.byKey(const Key('legenda_tipos')), findsOneWidget);
+      expect(find.textContaining('Evoluções:'), findsOneWidget);
+      expect(find.textContaining('Fortaleza'), findsNothing);
+      expect(find.byKey(const Key('dinheiro_1')), findsOneWidget);
+      expect(find.textContaining('\$321'), findsOneWidget);
+    },
+  );
+}

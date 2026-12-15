@@ -1,8 +1,8 @@
 # Plano — Modo Economia
 
-**Estado (15/12/2026):** rascunho aprovado pelo dono, revisado e decidido (§12). As regras das fases 1 e 2 rodam no
-motor, **sem tela e fora do jogo**, no ramo `economia-sim` (skill `modo-economia`); os números foram acertados por
-simulação (§14). Nada vai para o jogo antes da aprovação do dono, fase por fase.
+**Estado (15/12/2026):** **fases 1 e 2 no jogo desde a v0.19.0** (dinheiro, evoluções, banco e dívida; o dono disse
+"pode aplicar tudo"). Os números foram acertados por simulação (§14; skill `modo-economia`). O Mercado mundial (fase 3)
+ainda é só plano e vai para o jogo só com aprovação do dono.
 
 Como ler: §1 a §8 são as regras; §9 as fases; §10 o impacto no código; §11 os testes; §12 as decisões do dono e os
 padrões propostos pelo Claude; **§13 o que ainda está em aberto**; **§14 as simulações de 15/12/2026** (por que o
@@ -143,9 +143,9 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 
 ## 9. Fases de entrega (cada uma testável sozinha, só com aprovação do dono)
 1. **Base:** `Modo.economia` no menu (só sem limite); dinheiro; renda; Fábrica, Infraestrutura (aviões mais rápidos) e
-   Educação; IA investindo; salvo. **Sem dívida nem mercado.** Motor pronto no ramo `economia-sim`; falta a tela.
+   Educação; IA investindo; salvo. **No jogo (v0.19.0).**
 2. **Dívida e juros:** empréstimo (1 min de renda, um por vez), 2 min a 20%, renovações a 40% e 60%, fim de jogo na
-   3ª falta. Motor pronto no ramo; falta a tela.
+   3ª falta. **No jogo (v0.19.0)**, junto com a fase 1.
 3. **Mercado mundial:** tabela de propostas do jogador e das IAs, com as regras de aliado, neutro e guerra.
 4. **Empréstimo entre países:** a decidir depois (sem calote, a "negociação do calote" do rascunho deixou de existir).
 5. **Extras (só se o dono quiser):** imposto de importação, eventos (crise/boom), povo visível, pontuação própria nos Recordes.
@@ -207,7 +207,10 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 11. **Só partida sem limite de tempo**; Campanha, Desafio do dia e Recordes fora do Economia por enquanto.
 12. **Educação também dá +10% de aviões** por nível, além da renda (15/12/2026, depois das simulações).
 13. **Velocidade do jogo escolhida no NOVO JOGO**, para todos os modos, lembrando a última; o botão do topo continua
-    (15/12/2026; vai para o jogo antes do Economia).
+    (15/12/2026; no jogo desde a v0.18.4).
+14. **"Pode aplicar tudo"** (15/12/2026): fases 1 e 2 no jogo juntas; os aviões bônus do menu continuam aviões no
+    Economia (dinheiro inicial não mudou nada na simulação); o povo não vira número no mapa, só aparece em % no painel
+    de evoluções do país.
 
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
@@ -226,15 +229,13 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 ## 13. Em aberto
 1. **Valor justo no mercado:** tabela de equivalência (avião ≈ dinheiro ≈ nível), quem põe o preço nas propostas, a
    reserva de aviões que a IA guarda ao vender e o risco de o jogador explorar a IA pela margem de aceite (fase 3).
-2. **Aviões bônus do menu** (hoje 0/25/50/100): no Economia viram dinheiro inicial, aviões ou ambos? (Dinheiro
-   inicial de 120 não mudou nada na simulação.)
-3. **Povo:** aparece em número ou fica só um multiplicador interno (como no motor)?
-4. **Interface:** Empréstimo, Mercado e o painel de evoluções numa tela que já tem muitos botões; avaliar o que vira menu.
-5. **Empréstimo entre países** (fase 4): continua, muda ou sai?
-6. **Contra humano:** a simulação é só de IAs. Jogar a fase 1 dirá se a economia pesa para quem escolhe de propósito.
+2. **Interface do Mercado:** a tela já tem muitos botões (o banco ficou no toque do dinheiro, as evoluções no ⬆).
+3. **Empréstimo entre países** (fase 4): continua, muda ou sai?
+4. **Contra humano:** a simulação é só de IAs. Jogar a v0.19.0 dirá se a economia pesa para quem escolhe de propósito.
 
 Resolvidos pela simulação (§14): custos, Educação, povo na conquista, IA nos 30 s iniciais (com dinheiro inicial 0,
-ninguém junta o preço da evolução mais barata antes) e balanceamento geral.
+ninguém junta o preço da evolução mais barata antes) e balanceamento geral. Resolvidos pelo dono (§12, decisão 14):
+aviões bônus e povo visível.
 
 ## 14. Simulações (15/12/2026)
 **Como:** as regras das fases 1 e 2 rodam no motor, sem tela, no ramo `economia-sim` (skill `modo-economia`).

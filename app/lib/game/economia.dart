@@ -6,12 +6,9 @@ part of 'partida.dart';
 
 /// Evoluções de um território no Economia (as melhorias do Realista não existem aqui).
 enum Evolucao {
-  fabrica('Fábrica', 'mais aviões e um pouco de dinheiro'),
-  infra('Infraestrutura', 'aviões que saem daqui voam mais rápido'),
-  educacao(
-    'Educação',
-    'mais dinheiro e um pouco mais de aviões (efeito lento)',
-  );
+  fabrica('Fábrica', '+25% de aviões e um pouco de dinheiro'),
+  infra('Infraestrutura', 'aviões que saem daqui voam 25% mais rápido'),
+  educacao('Educação', '+35% de dinheiro e +10% de aviões (chega em 1 min)');
 
   const Evolucao(this.nome, this.efeito);
 
@@ -110,6 +107,24 @@ class ParametrosEconomia {
   };
 }
 
+/// O que aconteceu com a dívida do jogador, para a tela avisar.
+enum EventoDivida { paga, renovada }
+
+class EventoEconomia {
+  EventoEconomia(this.tipo, this.em, this.valor, this.faltas);
+
+  final EventoDivida tipo;
+
+  /// `Partida.tempo` em que aconteceu.
+  final double em;
+
+  /// Quanto foi pago, ou quanto se deve depois de renovar.
+  final double valor;
+
+  /// Faltas da dívida depois do fato (2 = a próxima termina o jogo).
+  final int faltas;
+}
+
 /// A dívida aberta de uma facção (só uma por vez).
 class Divida {
   Divida(this.devido, this.vence);
@@ -173,6 +188,59 @@ class EstadoEconomia {
 
   /// O jogador saiu do jogo pela 3ª falta.
   bool jogadorFaliu = false;
+
+  /// Fatos da dívida do jogador (para os avisos da tela).
+  final List<EventoEconomia> eventos = [];
+
+  /// Para o jogo salvo (os números de `p` não vão: são os padrões).
+  Map<String, dynamic> toJson() => {
+    'din': dinheiro,
+    'div': [
+      for (final d in divida)
+        d == null ? null : [d.devido, d.vence, d.faltas, d.renovar],
+    ],
+    'niv': {for (final e in Evolucao.values) e.name: niveis[e]},
+    'edu': educacaoEfetiva,
+    'povo': povo,
+    'comp': [
+      for (final c in compras) [for (final e in Evolucao.values) c[e]],
+    ],
+  };
+
+  /// Lê o que [toJson] gravou. Lança erro se o formato não bate (o `deJson` trata).
+  void carregar(Map<String, dynamic> j) {
+    List<double> nums(String k, int n) {
+      final l = j[k] as List;
+      if (l.length != n) throw const FormatException('tamanho');
+      return [for (final v in l) (v as num).toDouble()];
+    }
+
+    dinheiro.setAll(0, nums('din', dinheiro.length));
+    final div = j['div'] as List;
+    for (var f = 0; f < divida.length; f++) {
+      final d = div[f] as List?;
+      divida[f] = d == null
+          ? null
+          : (Divida((d[0] as num).toDouble(), (d[1] as num).toDouble())
+              ..faltas = d[2] as int
+              ..renovar = d[3] as bool);
+    }
+    final niv = j['niv'] as Map<String, dynamic>;
+    for (final e in Evolucao.values) {
+      final l = niv[e.name] as List;
+      if (l.length != niveis[e]!.length) throw const FormatException('tamanho');
+      niveis[e]!.setAll(0, [for (final v in l) v as int]);
+    }
+    educacaoEfetiva.setAll(0, nums('edu', educacaoEfetiva.length));
+    povo.setAll(0, nums('povo', povo.length));
+    final comp = j['comp'] as List;
+    for (var f = 0; f < compras.length; f++) {
+      final c = comp[f] as List;
+      for (var k = 0; k < Evolucao.values.length; k++) {
+        compras[f][Evolucao.values[k]] = c[k] as int;
+      }
+    }
+  }
 
   int nivel(Evolucao e, int i) => niveis[e]![i];
 
@@ -265,8 +333,26 @@ extension RegrasEconomia on Partida {
   bool pagarDivida(int f) {
     final d = _eco.divida[f];
     if (d == null || _eco.dinheiro[f] < d.devido) return false;
+    _quitar(f, d);
+    return true;
+  }
+
+  void _quitar(int f, Divida d) {
     _eco.dinheiro[f] -= d.devido;
     _eco.divida[f] = null;
+    if (f == kJogador) {
+      _eco.eventos.add(
+        EventoEconomia(EventoDivida.paga, tempo, d.devido, d.faltas),
+      );
+    }
+  }
+
+  /// [f] pede para renovar no próximo vencimento em vez de pagar (conta como falta), ou desiste.
+  /// Devolve se havia dívida.
+  bool pedirRenovacao(int f, bool renovar) {
+    final d = _eco.divida[f];
+    if (d == null) return false;
+    d.renovar = renovar;
     return true;
   }
 
@@ -292,8 +378,7 @@ extension RegrasEconomia on Partida {
       final d = e.divida[f];
       if (d == null || tempo < d.vence) continue;
       if (!d.renovar && e.dinheiro[f] >= d.devido) {
-        e.dinheiro[f] -= d.devido;
-        e.divida[f] = null;
+        _quitar(f, d);
         continue;
       }
       d.faltas++;
@@ -306,6 +391,11 @@ extension RegrasEconomia on Partida {
       d.devido *= 1 + e.p.jurosIniciais + e.p.jurosPorRenovacao * d.faltas;
       d.vence += e.p.prazoDivida;
       d.renovar = false;
+      if (f == kJogador) {
+        e.eventos.add(
+          EventoEconomia(EventoDivida.renovada, tempo, d.devido, d.faltas),
+        );
+      }
     }
   }
 

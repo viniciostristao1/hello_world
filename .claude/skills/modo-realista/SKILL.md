@@ -11,6 +11,7 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 - Os números abaixo são decisão do dono (ele pediu "com muito cuidado"). Mudar um pede o OK dele, com o valor atual e o novo.
 - Um recurso por vez; depois de cada um, testes e, se mexeu na IA, duelo (skill `niveis-ia`).
 - VPS: `PROTOCOLO_VPS.md` (um `flutter` por vez, `--concurrency=1`).
+- O Economia (skill `modo-economia`) herda os tipos, a neblina e o número com defesa (`_herdaTipos`): mudar isso aqui muda lá também; as melhorias não (lá são evoluções pagas com dinheiro).
 
 ## 1. Tipos de território (3 tipos, decisão do dono em 14/12/2026)
 | Tipo | Selo no mapa: nenhum | Produção | Defesa | Países (lista fixa em `tipos.dart`) |

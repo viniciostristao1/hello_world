@@ -2,6 +2,13 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.19.0 — 2026-12-15
+- **Modo Economia (novo):** no passo 3 do NOVO JOGO, ao lado de Simples e Realista. É o Realista (tipos de país, neblina, número com defesa) com **dinheiro**: cada país rende por segundo, e o dinheiro aparece no topo.
+  - **Evoluções**, pagas com dinheiro (não com aviões): marque um país seu e toque no ⬆. **Fábrica** (+25% de aviões), **Infraestrutura** (aviões que saem dali voam 25% mais rápido) e **Educação** (+35% de dinheiro e +10% de aviões, chega em 1 min), 3 níveis cada.
+  - **Revolta:** conquistado, o país perde as evoluções e 60% do povo (rende menos até se recuperar).
+  - **Banco** (toque no dinheiro): empréstimo de até 1 minuto da sua renda, a 20%, para pagar em 2 min. Sem dinheiro no vencimento, a dívida renova a 40% e depois a 60%; **a 3ª falta termina o jogo**. Dá para pagar antes ou renovar de propósito.
+  - Partida sem limite de tempo; fica fora dos recordes por enquanto. O painel Jogadores mostra o dinheiro de cada um (com neblina, só o seu e o dos aliados).
+
 ## v0.18.4 — 2026-12-15
 - **Velocidade do jogo no NOVO JOGO:** no último passo, escolha 0,25×, 0,5×, 1×, 1,5×, 2× ou 3× antes de começar (vale para todos os modos, a campanha e o desafio do dia). O jogo lembra a última velocidade usada, inclusive a que você mudou no botão do topo durante a partida.
 - **Menu:** as três durações (Sem limite, 10 min, Relâmpago) ficam numa linha só, para caber a velocidade.
@@ -62,10 +69,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Modo Realista simplificado:** só **3 tipos de território**, por lista fixa de países: **Potência** (P: produz ×1,3; EUA, China, Alemanha, França, Índia, Canadá, Austrália), **Comum** (o resto, igual ao Simples) e **Remoto** (R: produz ×0,6 e é mais difícil de conquistar; Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão).
 - **O número no mapa é o que basta superar:** num país neutro ou inimigo, o número já inclui a defesa. No seu e nos de aliados aparece a tropa real. Mandar aviões a um aliado reforça como no Simples.
 - **Sem tratado de paz e sem punição de traição:** só aliado, neutro e inimigo. Sair de uma aliança ou declarar guerra a um aliado não trava novas alianças.
-
-## v0.12.0 — 2026-12-14
-- **Modo Realista** (escolhido antes de começar, ao lado do modo **Simples**, que continua como era): territórios com **tipos** (Metrópole produz ×1,8, Industrial ×1,4, Fortaleza produz menos mas defende ×1,5, Deserto produz ×0,4; o resto é Planície), com selo no mapa e legenda no painel Jogadores; **tratados de paz** de 3 minutos (botão **Paz**; atacar o parceiro rompe o tratado); **traição** (declarar guerra a um aliado, ou a IA trair, raramente; o traidor fica 4 minutos sem conseguir aliança nem tratado).
-- **Pontuação e recordes:** toda partida dá pontos (mundo dominado, vitória, rapidez, nível, rivais, modo); os 10 melhores ficam na tabela **RECORDES** do menu (só neste aparelho).
-- **Partidas rápidas:** duração no passo 4 do NOVO JOGO (sem limite, 10 min ou **Relâmpago** de 5 min; no fim vence quem tem mais mundo) com relógio na tela, e o **Desafio do dia** (mesma semente para todo mundo, 10 min).
-- **Ordens com o jogo pausado:** funciona (os aviões saem ao continuar). Corrigido: o aviso "Jogo pausado" engolia o toque no mapa por baixo.
-- O menu NOVO JOGO agora tem 4 passos.

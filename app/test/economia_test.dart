@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -212,6 +214,79 @@ void main() {
         );
         expect(p.viva(1), isFalse);
         expect(p.resultado, Resultado.andamento);
+      },
+    );
+  });
+
+  group('jogo salvo e avisos', () {
+    test(
+      'o jogo salvo do Economia volta com conta, dívida, níveis, povo e compras',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.dinheiro[kJogador] = 321.5;
+        e.dinheiro[1] = 77;
+        e.niveis[Evolucao.infra]![bra] = 2;
+        e.educacaoEfetiva[bra] = 0.4;
+        e.niveis[Evolucao.educacao]![bra] = 1;
+        e.povo[arg] = 0.45;
+        e.compras[1][Evolucao.fabrica] = 3;
+        e.divida[kJogador] = Divida(168, p.tempo + 50)
+          ..faltas = 1
+          ..renovar = true;
+        final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+        final q = Partida.deJson(mundo, j)!;
+        final f = q.eco!;
+        expect(q.config.modo, Modo.economia);
+        expect(f.dinheiro[kJogador], 321.5);
+        expect(f.dinheiro[1], 77);
+        expect(f.nivel(Evolucao.infra, bra), 2);
+        expect(f.nivel(Evolucao.educacao, bra), 1);
+        expect(f.educacaoEfetiva[bra], 0.4);
+        expect(f.povo[arg], 0.45);
+        expect(f.compras[1][Evolucao.fabrica], 3);
+        final d = f.divida[kJogador]!;
+        expect(
+          [d.devido, d.vence, d.faltas, d.renovar],
+          [168, p.tempo + 50, 1, true],
+        );
+        expect(f.divida[1], isNull);
+      },
+    );
+
+    test(
+      'jogo salvo do Economia de antes da conta (sem "eco") abre com tudo zerado',
+      () {
+        final j =
+            jsonDecode(jsonEncode(nova().toJson())) as Map<String, dynamic>
+              ..remove('eco');
+        final q = Partida.deJson(mundo, j)!;
+        expect(q.eco!.dinheiro[kJogador], 0);
+      },
+    );
+
+    test(
+      'pagar e renovar viram avisos para o jogador; a IA não gera aviso',
+      () {
+        final p = nova(
+          parametros: const ParametrosEconomia(recuperacaoPovo: 0),
+        );
+        for (final i in mundo.jogaveis) {
+          p.eco!.povo[i] = 0;
+        }
+        p.eco!.divida[kJogador] = Divida(120, p.tempo + 1);
+        p.eco!.divida[1] = Divida(120, p.tempo + 1);
+        p.avancar(1.01);
+        final ev = p.eco!.eventos.single;
+        expect(ev.tipo, EventoDivida.renovada);
+        expect(ev.faltas, 1);
+        expect(ev.valor, closeTo(168, 1e-9));
+        p.eco!.dinheiro[kJogador] = 500;
+        expect(p.pedirRenovacao(kJogador, true), isTrue);
+        expect(p.eco!.divida[kJogador]!.renovar, isTrue);
+        expect(p.pagarDivida(kJogador), isTrue);
+        expect(p.eco!.eventos.last.tipo, EventoDivida.paga);
+        expect(p.pedirRenovacao(kJogador, true), isFalse, reason: 'sem dívida');
       },
     );
   });

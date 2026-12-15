@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.19.0 (modo Economia, fases 1 e 2)
+- **Causa:** plano `docs/ECONOMIA_PLANO.md` aprovado pelo dono ("pode aplicar tudo") depois das simulações; regras no `economia.dart` (parte de `partida.dart`), tela na `jogo_screen.dart`.
+- **Mudou:** `_Caixa` (dinheiro e dívida no topo, pisca na última chance; toque abre `_BancoDialog`), `_EvolucoesDialog` pelo ⬆, avisos de `EventoEconomia` (paga/renovada) junto dos da diplomacia e alerta sonoro na renovação, fim "Dívida impagável", recordes fora; `EstadoEconomia.toJson/carregar` no jogo salvo (`eco`); menu com Economia (neblina sim, só "Sem limite"); painel com dinheiro e legenda; número com defesa no mapa.
+- **Lição:** na tela deitada do celular (~360 de altura) diálogo com lista em pé esconde o fim: botões vão para `actions` e opções lado a lado (pego por teste de toque que "não acertava o widget" e confirmado na prévia em PNG).
+
 ## 2026-12-15 — v0.18.4 (velocidade no NOVO JOGO)
 - **Causa:** pedido do dono ("quero poder selecionar a velocidade do jogo de uma maneira geral"), junto com a meta de partida de 15 min do modo Economia (simulações: 22 min de jogo a 1,5× são ~15 de relógio).
 - **Mudou:** `services/velocidade_salva.dart` (`velocidade_v1` no `shared_preferences`, só aceita valor de `kVelocidades`); o menu passa `velocidadeInicial` a todo jogo novo (NOVO JOGO, campanha, desafio) e relê ao voltar do jogo; o botão do topo grava a escolha; passo 4 com durações em linha e 6 velocidades; `_Opcao` com `fonte` e `FittedBox`.
@@ -77,10 +82,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Mudou:** `tipos.dart` (Potência/Comum/Remoto, listas `kPotencias`/`kRemotos`); `Partida` sem tratados, `desconfiam` e salvo `trat`/`traid`; `Efeitos.numero(defesa:)` e `MapaPainter._defesaVista` mostram `tropas × defesa` em alvo hostil/neutro.
 - **Lição:** regra que muda a conta deve mudar o que a tela mostra; número escondido por baixo não se joga.
 - **Decisões minhas (a confirmar):** quais países em cada lista (só os 38 jogáveis existem); a IA ainda declara guerra rara a aliado fraco no realista.
-
-## 2026-12-14 — v0.12.0 (modo Realista, tratados e traição, pontuação, recordes, Relâmpago, desafio do dia)
-- **Causa:** o dono escolheu 4 das 10 sugestões: ordens pausado, tipos de território, tratados e traição (juntos, num modo realista separado do simples) e pontuação/partidas rápidas; pediu skills bem estruturadas.
-- **Mudou:** `tipos.dart` (Modo, TipoTerritorio, `tipoPorId`), `pontuacao.dart`, `services/recordes.dart`; `Partida`: `tipo(i)`, `_producaoEm`, defesa em `_chegada`, tratados (`proporTratado`, `quebrarTratado`, expiração), traição (`declararGuerra`, `_traicaoDaIA`), `desconfiam`, limite de tempo em `_recontar`; menu em 4 passos, Desafio do dia, Recordes; relógio e pontuação na tela. Skills novas `modo-realista` e `pontuacao-recordes`.
-- **Bug achado:** `_Faixa` (aviso "Jogo pausado") absorvia o toque sobre o mapa; agora `IgnorePointer`. Sem isso, "dar ordens pausado" falhava onde a faixa cobria o mapa.
-- **Decisões minhas (a confirmar):** tipos por hash do código do país (sem dado real); números da tabela de tipos; tratado 180 s e desconfiança 240 s; IA não propõe tratado ao jogador; fórmula de pontos; desafio do dia fixo em 6 jogadores/normal/10 min/simples.
-- **Dívida:** sem prévia em aparelho dos passos do menu, dos selos e do relógio; IA no realista não foi medida em duelo; recordes antigos não existem (tabela nasce vazia).
