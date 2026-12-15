@@ -14,6 +14,7 @@ import '../../services/jogo_salvo.dart';
 import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
 import '../../services/som.dart';
+import '../../services/velocidade_salva.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
 import 'continentes_bar.dart';
@@ -722,7 +723,10 @@ class JogoScreenState extends State<JogoScreen>
                           key: const Key('velocidade'),
                           tooltip: 'Velocidade do jogo',
                           initialValue: velocidade,
-                          onSelected: (v) => setState(() => velocidade = v),
+                          onSelected: (v) {
+                            setState(() => velocidade = v);
+                            VelocidadeSalva.guardar(v);
+                          },
                           itemBuilder: (_) => [
                             for (final v in kVelocidades)
                               PopupMenuItem(

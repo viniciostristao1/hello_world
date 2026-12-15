@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.18.4 — 2026-12-15
+- **Velocidade do jogo no NOVO JOGO:** no último passo, escolha 0,25×, 0,5×, 1×, 1,5×, 2× ou 3× antes de começar (vale para todos os modos, a campanha e o desafio do dia). O jogo lembra a última velocidade usada, inclusive a que você mudou no botão do topo durante a partida.
+- **Menu:** as três durações (Sem limite, 10 min, Relâmpago) ficam numa linha só, para caber a velocidade.
+
 ## v0.18.3 — 2026-12-14
 - **Partidas mais longas (sem mexer na velocidade nem na produção):** o último país de cada facção (a "capital") defende em dobro, então ninguém cai num ataque só; e as IAs só começam a atacar depois de 30 s de jogo.
 - **Aviões bônus:** agora 0, +25, +50 ou +100 (padrão +25).
