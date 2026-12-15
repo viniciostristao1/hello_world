@@ -417,13 +417,142 @@ void main() {
     );
   });
 
+  group('conferência da proposta (v0.21.1)', () {
+    test('os aviões que o jogador dá nunca saem de país sob ataque', () {
+      final p = nova();
+      final e = p.eco!;
+      p.aliancas.add({kJogador, 1});
+      p.estado[bra].tropas = 50;
+      p.estado[arg]
+        ..dono = kJogador
+        ..tropas = 30;
+      // um ataque da IA 2 a caminho do Brasil
+      final ia2 = paisDa(p, 2);
+      p.estado[ia2].tropas = 60;
+      p.enviar([ia2], bra, 2);
+      expect(p.ataquesA(kJogador), isNotEmpty);
+      expect(p.avioesParaTroca(kJogador), 30, reason: 'só os da Argentina');
+      expect(
+        p.publicarProposta(
+          kJogador,
+          const Oferta(avi, 40),
+          const Oferta(din, 60),
+        ),
+        RespostaMercado.semRecurso,
+      );
+      p.publicarProposta(
+        kJogador,
+        const Oferta(avi, 30),
+        const Oferta(din, 50),
+      );
+      e.dinheiro[1] = 500;
+      expect(
+        p.aceitarProposta(e.propostas.single.id, 1),
+        RespostaMercado.trocou,
+      );
+      final saidas = p.esquadroes.where((x) => x.dono == kJogador).toList();
+      expect(saidas.map((x) => x.origem).toSet(), {arg});
+      expect(p.estado[bra].tropas, closeTo(50, 1e-9));
+    });
+
+    test(
+      'prévia: quem aceitaria agora e, se ninguém, quanto pede a IA mais barata',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.dinheiro[kJogador] = 1000;
+        // nenhuma IA tem Fábrica: ninguém pode
+        var r = p.previaProposta(const Oferta(din, 160), const Oferta(fab, 1));
+        expect(r.aceitam, isEmpty);
+        expect(r.podem, isEmpty);
+        expect(r.minimo, isNull);
+        // a IA 1 com um 1º nível: pede 120 × 1,15 = 138
+        e.niveis[Evolucao.fabrica]![paisDa(p, 1)] = 1;
+        r = p.previaProposta(const Oferta(din, 130), const Oferta(fab, 1));
+        expect(r.aceitam, isEmpty);
+        expect(r.podem, [1]);
+        expect(r.minimo, closeTo(138, 1e-9));
+        r = p.previaProposta(const Oferta(din, 140), const Oferta(fab, 1));
+        expect(r.aceitam, [1]);
+        // nível de Infra (vale 80 para quem recebe) por Fábrica: nunca
+        r = p.previaProposta(const Oferta(inf, 1), const Oferta(fab, 1));
+        expect(r.podem, isEmpty, reason: 'nível por nível só com aliado');
+        p.aliancas.add({kJogador, 1});
+        r = p.previaProposta(const Oferta(inf, 1), const Oferta(fab, 1));
+        expect(r.aceitam, isEmpty, reason: '80 < 138: ninguém aceita');
+        expect(r.podem, [1]);
+        // aviões: o aliado dá só o que sobra
+        p.estado[paisDa(p, 1)].tropas = 100;
+        r = p.previaProposta(const Oferta(din, 200), const Oferta(avi, 50));
+        expect(r.podem, isEmpty);
+        expect(r.maxAvioes, 40);
+      },
+    );
+  });
+
+  group('quando o Mercado abre (v0.21.1, pedido do dono)', () {
+    test(
+      'a 1ª proposta das IAs sai entre 35 e 45 s de jogo (até 1:30 a 0,5×)',
+      () {
+        for (final s in [1, 2, 3, 4]) {
+          final p = Partida.nova(
+            mundo,
+            Config(adversarios: 4, semente: s, modo: Modo.economia),
+          )..iniciar(bra);
+          bool temIA() => p.eco!.propostas.any((x) => x.de != kJogador);
+          while (p.tempo < 45 && !temIA()) {
+            p.avancar(0.1);
+          }
+          expect(temIA(), isTrue, reason: 'semente $s');
+          expect(p.tempo, greaterThanOrEqualTo(35), reason: 'semente $s');
+          expect(
+            p.eco!.eventosMercado.where(
+              (e) => e.tipo == TipoEventoMercado.nova,
+            ),
+            isNotEmpty,
+            reason: 'avisa a abertura',
+          );
+        }
+      },
+    );
+
+    test(
+      'a proposta que pede aliança dá a vez a uma que o jogador pode aceitar já',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
+        final ia = paisDa(p, 1);
+        p.estado[ia].tropas = 99;
+        e.dinheiro[1] = 0;
+        p.mercadoIAParaTeste(1);
+        final antes = e.propostas.single;
+        expect(antes.da.item, avi, reason: 'só tem aviões sobrando');
+        expect(
+          p.podeTrocar(1, kJogador, antes.da.item, antes.quer.item),
+          isFalse,
+        );
+        // agora sobra dinheiro: compra um nível do jogador (vale para neutro)
+        e.dinheiro[1] = 1000;
+        p.mercadoIAParaTeste(1);
+        final depois = e.propostas.single;
+        expect(depois.id, isNot(antes.id));
+        expect(depois.quer.item.nivel, isTrue);
+        expect(
+          p.podeTrocar(1, kJogador, depois.da.item, depois.quer.item),
+          isTrue,
+        );
+      },
+    );
+  });
+
   group('IA na mesa e jogo salvo', () {
     test(
       'a IA põe propostas que o jogador pode aceitar (a neutra nunca com aviões)',
       () {
         final p = nova();
         final e = p.eco!;
-        e.p = const ParametrosEconomia(chanceProporIA: 1);
+        e.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
         for (final f in [1, 2]) {
           e.dinheiro[f] = 1000;
           p.estado[paisDa(p, f)].tropas = 99;

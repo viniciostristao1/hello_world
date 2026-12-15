@@ -2,6 +2,13 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.21.1 — 2026-12-15
+- **Topo do Economia:** num celular comum deitado, o dinheiro e o Mercado sobem para a linha do topo, ao lado da seta de voltar (num celular pequeno continuam embaixo dela). O dinheiro aparece sem o ícone de banco; tocar nele continua abrindo o banco.
+- **Botão ?** (como jogar) no canto de baixo à esquerda, longe dos botões do jogo.
+- **Mercado mais claro:** o número com + e − diz "70 aviões" (é a quantidade; cada avião vale ~$2), o + para no que você tem, e uma linha verde ou laranja diz antes de pôr na mesa se alguém aceitaria agora ou, se não, quanto a IA mais barata pede. O topo da janela mostra quantos aviões livres você tem.
+- **De onde saem os seus aviões numa troca:** dos seus países mais perto de quem aceitar, nunca de país sob ataque, e só quando a troca acontece.
+- **Mercado abre mais cedo:** as IAs põem as primeiras propostas aos ~35 s de jogo (1:10 a 1:16 no relógio a 0,5×; antes, 2 a 4 min). Algumas só um aliado pode aceitar.
+
 ## v0.21.0 — 2026-12-15
 - **Guia "Como jogar o Economia":** toque no **?** ao lado do Mercado (o jogo pausa) ou, no menu, em "Como jogar o Economia" com o modo Economia marcado. Explica o básico, as 3 evoluções, quanto tempo cada uma leva para se pagar, quando comprar aviões e quando investir, o Mercado, o banco e um roteiro para começar.
 - **Mercado, nível pelo custo real:** a IA paga por um nível o preço do 1º nível (Fábrica $120, Infraestrutura $80, menos o lucro dela) e cobra o custo do nível que ela perde (mais o lucro). Construir para vender não dá mais lucro; comprar da IA um nível que vira o seu 2º ou 3º ficou barato (ex.: $138 por um nível que custaria $240 construir).
@@ -44,30 +51,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 
 ## v0.18.0 — 2026-12-14
 - **Modo automático:** botão novo no topo da tela do jogo (fica escuro quando ligado). Com ele ligado, toque num país seu e os aviões dele se dividem sozinhos ao meio entre os **2 países seus com menos aviões**. Bom para quando você tem muitos países e alguns com aviões demais. Arrastar continua igual; para usar as melhorias com o automático ligado, segure o dedo no país.
-
-## v0.17.2 — 2026-12-14
-- **Missão só na região:** na campanha, o mapa já abre com zoom na região da missão, e o resto do mundo nem aparece; você também só pode mandar aviões para países dela. A missão "O mundo em 15 minutos" continua com o mapa inteiro.
-
-## v0.17.1 — 2026-12-14
-- **Correções da revisão geral:** o som de conquista não toca mais sozinho ao começar ou retomar uma partida; o **Jogar de novo** começa do zero (o alerta de ataque ficava mudo por minutos e o tempo jogado vinha da partida anterior); vencer sem aliados, mesmo com países neutros sobrando, mostra "Você conquistou o mundo!"; a faixa "toque no destino" some quando o país marcado é conquistado; o menu não fala mais em "?" na neblina.
-
-## v0.17.0 — 2026-12-14
-- **Sons e vibração:** som curto e vibração ao conquistar um país, perder um país, ao vir ataque contra você (no máximo um alerta a cada 3 s) e ao vencer ou perder. Interruptor **Som e vibração** na tela inicial do menu.
-- **Campanha só dentro da região:** as IAs nascem dentro da região da missão e só atacam países dela. Nada de adversário pelo mundo.
-
-## v0.16.0 — 2026-12-14
-- **Campanha:** botão **CAMPANHA** no início, com 7 missões: América do Sul, América do Norte, Europa, África, Ásia, Duas Américas e O mundo em 15 minutos (Realista). Você escolhe o país inicial, dentro da região, e precisa ter **sozinho** todos os países da missão antes do tempo acabar.
-- **Estrelas:** 1 ao vencer, 2 em menos de 2/3 do tempo, 3 em menos de 1/3. A missão seguinte abre ao vencer a anterior; as estrelas ficam salvas no aparelho.
-- **Aliados não contam:** quando você e seus aliados já têm tudo, o botão **Jogadores** pisca e uma faixa avisa para declarar guerra a um aliado e tomar os últimos países.
-
-## v0.15.1 — 2026-12-14
-- **Alerta de ataque mais discreto:** sem faixa. O país atacado só pisca em vermelho, e os segundos até chegar aparecem como números bem pequenos no canto de baixo do mapa.
-- **Enviar metade:** é preciso segurar o dedo 0,9 s (antes 0,5 s) para abrir 100% / 50%, para não confundir com o começo de um arrasto.
-- **Neblina de guerra:** o número some de vez (sem "?").
-
-## v0.15.0 — 2026-12-14
-- **Enviar metade:** segure o dedo num país seu e escolha **100%** ou **50%** dos aviões; depois toque no destino. Arrastar continua mandando tudo, rápido.
-- **Alerta de ataque:** faixa vermelha "Sob ataque!" com o país, os aviões e os segundos até chegar; o contorno do país pisca em vermelho.
-- **Resumo no fim da partida:** gráfico com o mundo de cada jogador ao longo do tempo, mais duração e seu maior domínio.
-- **Neblina de guerra** (Realista, escolhida no passo 3 do NOVO JOGO): o número de aviões de países longe dos seus e dos aliados aparece como "?".
-- **Velocidade dos aviões novos** saiu do menu: agora é um botão ao lado da velocidade, no topo do jogo, e dá para mudar durante a partida.

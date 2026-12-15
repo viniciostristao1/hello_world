@@ -178,7 +178,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(s.velocidade, 3);
       final sp = await SharedPreferences.getInstance();
-      expect(sp.getDouble(VelocidadeSalva.chave), 3, reason: 'o próximo jogo começa nela');
+      expect(
+        sp.getDouble(VelocidadeSalva.chave),
+        3,
+        reason: 'o próximo jogo começa nela',
+      );
       expect(await ganhoEm1s(), closeTo(normal * 3, 0.3));
 
       await escolher('0,25×');
@@ -545,7 +549,10 @@ void main() {
       await tester.tap(find.byKey(const Key('melhorar')));
       await bomba(tester);
       expect(find.byKey(const Key('melhoria_fortaleza')), findsNothing);
-      expect(find.textContaining('Toque num país seu primeiro'), findsOneWidget);
+      expect(
+        find.textContaining('Toque num país seu primeiro'),
+        findsOneWidget,
+      );
       await tester.tapAt(s.telaDe(bra));
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byKey(const Key('melhorar')), findsOneWidget);
@@ -608,7 +615,11 @@ void main() {
       s.partida.estado[bra].tropas = 40;
       final dedo = await tester.startGesture(s.telaDe(bra));
       await tester.pump(const Duration(milliseconds: 600));
-      expect(s.selecao, isEmpty, reason: '0,6 s ainda pode ser começo de arrasto');
+      expect(
+        s.selecao,
+        isEmpty,
+        reason: '0,6 s ainda pode ser começo de arrasto',
+      );
       await tester.pump(const Duration(milliseconds: 500));
       await dedo.up();
       await tester.pump(const Duration(milliseconds: 100));
@@ -1456,6 +1467,51 @@ void main() {
       final caixa = tester.getRect(find.byKey(const Key('caixa')));
       expect(caixa.top, greaterThanOrEqualTo(60), reason: '2ª linha');
       expect(caixa.left, lessThan(20));
+      await tester.pump(const Duration(seconds: 10));
+    },
+  );
+
+  testWidgets(
+    'Economia num celular comum deitado (900×400): dinheiro e Mercado na linha do topo, ? no canto de baixo',
+    (tester) async {
+      tester.view.physicalSize = const Size(1800, 800);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JogoScreen(
+            mundo: mundo,
+            config: const Config(semente: 3, modo: Modo.economia),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+      await comecarEm(tester, s, bra);
+      s.partida.eco!.dinheiro[kJogador] = 12345;
+      s.partida.eco!.divida[kJogador] = Divida(26880, s.partida.tempo + 100)
+        ..faltas = 2;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      final caixa = tester.getRect(find.byKey(const Key('caixa')));
+      final mercado = tester.getRect(find.byKey(const Key('mercado')));
+      final pausar = tester.getRect(find.byKey(const Key('pausar')));
+      final automatico = tester.getRect(find.byKey(const Key('automatico')));
+      expect(caixa.top, lessThan(20), reason: 'na linha do topo');
+      expect(mercado.top, lessThan(20));
+      expect(mercado.right, lessThan(automatico.left), reason: 'sem cobrir');
+      expect(pausar.right, lessThanOrEqualTo(900));
+      // sem o ícone do banco: só o dinheiro
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('caixa')),
+          matching: find.byIcon(Icons.account_balance),
+        ),
+        findsNothing,
+      );
+      final ajuda = tester.getRect(find.byKey(const Key('como_jogar')));
+      expect(ajuda.left, lessThan(20));
+      expect(ajuda.bottom, greaterThan(400 - 20), reason: 'canto de baixo');
       await tester.pump(const Duration(seconds: 10));
     },
   );

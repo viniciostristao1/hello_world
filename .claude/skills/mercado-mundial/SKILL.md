@@ -31,18 +31,21 @@ Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §
 |---|---|
 | Quem troca o quê (guerra nada; neutro só nível por dinheiro; aliado tudo; item diferente) | `podeTrocar` |
 | Valor justo e margem por nível (avião `valorAviao`; nível pelo custo real: quem recebe paga o 1º nível, quem dá cobra o que perde) | `valorRecebido`, `valorDado`, `margemMercado`; `valorAviao`, `custos`, `margemMercado` |
-| O que cada um pode dar (IA: aviões que sobram, dinheiro sem a reserva da dívida) | `avioesParaTroca`, `dinheiroParaTroca` |
+| O que cada um pode dar (IA: aviões que sobram, dinheiro sem a reserva da dívida; jogador: aviões de país sem ataque a caminho) | `avioesParaTroca`, `dinheiroParaTroca`, `temParaTrocar` |
 | País que perde e que ganha o nível | `_paisQuePerde`, `paisQueGanha` |
 | Mesa: publicar, retirar, aceitar (confere tudo na hora; quem não cumpre sai da mesa), vencimento | `publicarProposta`, `retirarProposta`, `podeAceitar`, `aceitarProposta`, `_mercadoAvancar` |
 | Aviões voando (destino = `destinoDeReforco`; fontes mais perto; marca `entrega` para o desvio) | `_mandarAvioes`; desvio em `_chegada` (`partida.dart`) |
-| IA: aceita com lucro, põe proposta que o jogador pode aceitar | `_mercadoIA`, `_propostasDaIA` (na `_jogadaIA`, só no Economia) |
+| IA: aceita com lucro (desde 30 s, `kGracaIA`); põe proposta a partir de `inicioPropostasIA` (35 s; com certeza se a mesa não tem proposta de IA, senão `chanceProporIA`), prefere a que o jogador aceita já e troca a "só aliado" por ela | `_mercadoIA`, `_propostasDaIA` (na `_jogadaIA`, só no Economia) |
+| Conferência ao montar a proposta (quem aceitaria agora; senão, quanto pede a IA mais barata; aviões no máximo do aliado) | `previaProposta`; texto em `_quemAceita` (`jogo_screen.dart`) |
 | Jogo salvo (`prop`, `pid`, `merc`) e avisos (`EventoMercado`) | `EstadoEconomia.toJson`/`carregar` |
-| Tela: botão da loja com número, `_MercadoDialog` (mesa à esquerda, proposta nova à direita, "Pôr na mesa" no rodapé fixo), avisos | `jogo_screen.dart` |
+| Tela: botão da loja com número (linha do topo com ≥ 720 de largura, `kLarguraEconomiaNoTopo`; senão 2ª linha), `_MercadoDialog` (mesa à esquerda, proposta nova à direita com "N aviões", + parado no que você tem e a linha `quem_aceita`, "Pôr na mesa" no rodapé fixo), avisos | `jogo_screen.dart` |
 
 ## 3. O que está testado (em `mercado_test.dart`)
 - Neutro não negocia aviões; em guerra não negocia; educação nunca; guerra declarada depois de publicada derruba a proposta.
 - Limite de 30 s e reserva da IA na venda de aviões.
 - Aviões de troca no ar atacam se a aliança acaba antes de chegar; se o destino cai no caminho, seguem para outro país do comprador.
+- Os aviões que o jogador dá nunca saem de país sob ataque; a prévia diz quem aceitaria e quanto pede a IA mais barata (grupo "conferência da proposta").
+- A 1ª proposta das IAs sai entre 35 e 45 s de jogo (até 1:30 no relógio a 0,5×, pedido do dono); a "só aliado" dá a vez a uma aceitável (grupo "quando o Mercado abre").
 - Troca de nível: o doador perde e o receptor ganha; país sem nível ou já no máximo não entra; a IA cobra o custo do nível que perde (o 2º custa o dobro do 1º).
 - A vantagem da troca: o 1º nível da IA vira o 2º do jogador.
 - Exploração: o jogador não ganha dinheiro comprando e revendendo à mesma IA (margem dos dois lados) nem construindo um nível para vender (a IA paga no máximo o 1º nível menos a margem).

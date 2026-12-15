@@ -239,6 +239,16 @@ class ComoJogarEconomia extends StatelessWidget {
                       'esse país cair no caminho, eles seguem para outro país seu. Se a aliança '
                       'acabar no caminho, eles atacam você.',
                     ),
+                    const _P(
+                      'Os aviões que você dá saem dos seus países mais perto de quem aceitar, nunca '
+                      'de país sob ataque, e só quando a troca acontece. Ao montar a proposta, a '
+                      'janela diz se alguém aceitaria agora e, se não, quanto a IA mais barata pede.',
+                    ),
+                    _P(
+                      'Quando abre: as IAs aceitam propostas desde os ${kGracaIA.round()} s de jogo e '
+                      'põem as delas a partir dos ${p.inicioPropostasIA.round()} s (no relógio, o '
+                      'dobro a 0,5×). Algumas só um aliado pode aceitar: faça a aliança para pegar.',
+                    ),
                     _P(
                       'Depois de uma troca, a mesma IA espera ${p.esperaMercado.round()} s para '
                       'trocar de novo com você. A sua proposta fica ${p.prazoProposta.round()} s na '

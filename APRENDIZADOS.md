@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.21.1 (Economia no topo, conferência da proposta, Mercado aos 35 s)
+- **Causa:** o dono mandou 3 prints: queria o ? no canto de baixo e o dinheiro (sem o ícone do banco) e o Mercado no topo; leu "70" com + e − como preço por avião; perguntou de onde saem os aviões dados; jogando a 0,5×, viu o Mercado vazio por 2 min e pediu as primeiras negociações em 1:30.
+- **Mudou:** `kLarguraEconomiaNoTopo` (720) decide topo ou 2ª linha; ? no canto de baixo e faixas com folga para ele; `_Caixa` sem ícone; "N aviões" e + parado no máximo; `previaProposta` + `_quemAceita` (linha `quem_aceita`); `avioesParaTroca` do jogador e `_mandarAvioes` sem país sob ataque; `inicioPropostasIA` (35 s): com a mesa sem proposta de IA a IA propõe com certeza, prefere o que o jogador aceita já e troca a "só aliado" por uma aceitável; aviso só da aceitável e da abertura; guia, plano e skills.
+- **Lição:** medir antes de mexer: a simulação (12 sementes, 4 e 6 IAs) mostrou 1ª proposta entre 64 e 123 s de jogo, porque os 20% por jogada só valiam quando a IA tinha o que oferecer, e quase nada servia a um neutro; com 40 s de início ainda saía até 50 s, e 35 s fecha em ≤ 38. E número sem unidade ao lado de + e − vira preço na cabeça de quem joga: escrever a unidade ("70 aviões").
+
 ## 2026-12-15 — v0.21.0 (nível pelo custo real, entrega desviada, guia do Economia)
 - **Causa:** explicando a lógica do Economia ao dono, achei uma bomba de dinheiro minha da v0.20.0: com nível a preço fixo ($180), construir uma Fábrica de 1º nível por $120 e vendê-la a uma IA normal dava +$36 a cada 30 s por IA. O dono disse "pode corrigir e escrever o como jogar economia" e perguntou o que acontece com aviões comprados se o país cai no voo.
 - **Mudou:** `valorRecebido` (nível = preço do 1º) e `valorDado` (nível = custo do que a IA perde) no lugar de `valorDe`; `valorFabrica` e `valorInfra` saíram; `Esquadrao.entrega` (salvo no jogo) e o desvio em `_chegada`; `como_jogar_economia.dart` (números de `ParametrosEconomia`, `minutosParaSePagar`), botão ? na 2ª linha e link no menu; testes.
@@ -49,35 +54,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Mudou:** `Partida.distribuir` (e `_decolar`, que o `enviar` também usa); `JogoScreenState.automatico`, botão `automatico`, faixa de 4 s; teste do topo em 640×360 com todos os botões.
 - **Decisões minhas:** "menos aviões" conta os seus já a caminho (senão tocar de novo enche os mesmos dois); o ímpar vai ao mais fraco; com o automático ligado, segurar continua marcando (é a porta para o ⬆ de melhorias).
 - **Tropeço:** a faixa contava o `dt` do jogo, limitado a 0,05 s por quadro, e no teste (um `pump` de 5 s) não sumia; tempo de tela se mede com o tempo real do quadro.
-
-## 2026-12-14 — v0.17.2 (missão limitada à região)
-- **Causa:** a auditoria achou que, na missão, o jogador conquistava neutros de fora da região, onde nenhuma IA ataca, e produzia ali em paz; o dono aprovou limitar ("pode limitar a missão à região") e acrescentou que o mapa poderia abrir com zoom na região e o resto nem aparecer.
-- **Mudou:** `Partida.naRegiao` (jogável e, na missão, da região) checado em `enviar`; `destinoDeReforco` olha só o `_palco`; `_ondeToca` da tela trata país de fora como mar; `Partida.regiao`/`aparece`, `Mundo.caixaDaRegiao`, `Camera.enquadrar` e `limitar(Rect)`; o painter pula o que não aparece; sem botão Continentes na missão de região.
-- **Lição:** a regra fica em `Partida`, não só na tela: assim vale para toque, arrasto, segurar e reforço, e o teste de regra a trava sem tela. A caixa de um grupo de países não pode juntar todos os anéis: Fiji, Chukotka e Aleutas cruzam a linha de data e fazem a Europa e a Ásia enquadrarem o mapa inteiro.
-
-## 2026-12-14 — v0.17.1 (auditoria geral: código, regras, docs e skills)
-- **Causa:** o dono pediu para auditar e corrigir o que estivesse errado em código, lógica, regras e skills. Relatório: `docs/auditoria/AUDITORIA_2026-12-14.md`.
-- **Mudou:** `JogoScreenState` (`_sons` com contagem anterior nula, `_reiniciar` zera todo o estado da tela, `sozinho` = sem aliado vivo, `setState` quando a seleção perde um país), texto da neblina no menu, `Som.tocar` (erro do player descartado tratado, um player por som a cada 150 ms), `Recordes.apagar`; `release.sh` com travas; CI com cache e 3 tentativas; AGENTS, ARQUITETURA, CLAUDE e 5 skills acertados com o código.
-- **Lição:** os bugs estavam na tela, não na regra: estado guardado na `JogoScreenState` que não voltava ao começo e `build` que não roda por quadro. Os testes antigos esconderam o som da largada porque limpavam o `Som.historico` depois de começar. Teste de som tem de olhar desde o primeiro quadro.
-- **Medido:** duelos no Simples e no Realista com melhorias (16 sementes, 420 s): 16 a 0 em todos os pares; o difícil acaba com ~38 melhorias por partida.
-
-## 2026-12-14 — v0.17.0 (sons e vibração; missão só na região)
-- **Causa:** o dono pediu os sons aprovados e que as missões não tenham adversários fora da região.
-- **Mudou:** `services/som.dart` (`Som`, `Efeito`, WAV gerado em código, `audioplayers` + `HapticFeedback`), `_sons()` na tela do jogo, botão `som` no menu; `Partida._palco` (as IAs nascem e escolhem alvo só nos `alvos` da missão).
-- **Lição:** serviço de áudio só liga no `main` (`Som.ativo`); nos testes só registra em `Som.historico`, senão o plugin quebra o teste. Vibração é `HapticFeedback`: depende do toque com vibração ligado no aparelho. Nada disso foi ouvido em aparelho real.
-
-## 2026-12-14 — v0.16.0 (campanha por regiões)
-- **Causa:** o dono aprovou a lista de 7 missões: ele escolhe o país inicial e só ele conta na vitória, então no fim declara guerra a um aliado.
-- **Mudou:** `campanha.dart` (`kMissoes`, `configDaMissao`, `estrelasDaVitoria`), `Config.missao`, `Partida.alvos/missaoCompleta/missaoPedeGuerra`, `ProgressoCampanha`, `_MissaoAvisos`, `_Pulsar`, botão CAMPANHA; skill `campanha`.
-- **Lição:** o `Stack` do jogo não reconstrói a cada quadro (só `setState`); aviso que depende do estado da partida precisa de `ListenableBuilder` em `_quadro`, como `_AlertaAtaque`. O mapa só tem 37 países jogáveis (a lista aprovada dizia 38 por engano).
-
-## 2026-12-14 — v0.15.1 (alerta discreto, segurar 0,9 s, neblina sem "?")
-- **Causa:** o dono achou a faixa do alerta grande demais, o segurar curto se confundia com arrasto e não quis "?" na neblina.
-- **Mudou:** `_AlertaAtaque` (só segundos, tamanho 10, canto de baixo), `RawGestureDetector` com `LongPressGestureRecognizer(duration: kTempoSegurar)`, painter e painel sem valor sob neblina.
-- **Lição:** `GestureDetector` não deixa mudar a duração do long press; `RawGestureDetector` deixa. No teste, `startGesture` + pausas, não `longPressAt` (que usa 0,5 s).
-
-## 2026-12-14 — v0.15.0 (envio parcial, alerta, resumo, neblina, produção no topo)
-- **Causa:** o dono escolheu 6 das 10 ideias: resumo do fim, enviar metade (segurando), alerta de ataque, neblina de guerra (no menu) e a produção no topo; campanha e sons ficaram para a v0.16.0.
-- **Mudou:** `Partida` (`enviar(fracao:)`, `ataquesA`, `historico`, `producaoVivo`, `numeroVisivel`, `Config.neblina`); `_segurar` (showMenu), `_AlertaAtaque`, botão `producao`, `GraficoHistorico`; menu passo 3.
-- **Lição de teste:** menu popup precisa de duas pausas de 300 ms antes do toque; e a mesma pausa depois, senão o item antigo ainda está na árvore.
-- **Decisões minhas:** alcance da neblina 330; neblina esconde só o número; a IA ignora a neblina; menu de segurar tem 100% e 50% (sem 25%).

@@ -50,6 +50,7 @@ class ParametrosEconomia {
     this.propostasDoJogador = 3,
     this.esperaMercado = 30,
     this.chanceProporIA = 0.2,
+    this.inicioPropostasIA = 35,
     this.avioesPorTroca = 40,
   });
 
@@ -122,6 +123,11 @@ class ParametrosEconomia {
 
   /// Chance, na jogada, de a IA sem proposta aberta pôr uma na mesa.
   final double chanceProporIA;
+
+  /// Segundos de jogo a partir dos quais as IAs põem propostas (aceitar, aceitam desde que jogam,
+  /// aos 30 s). Pedido do dono (v0.21.1): primeiras negociações em até 1:30 de relógio a 0,5×,
+  /// ou seja, 45 s de jogo; com 35, a 1ª sai entre ~35 e ~45 s (simulação no `ECONOMIA_PLANO`).
+  final double inicioPropostasIA;
 
   /// No máximo tantos aviões numa proposta da IA.
   final int avioesPorTroca;

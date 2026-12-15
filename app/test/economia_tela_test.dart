@@ -1,4 +1,5 @@
 import 'package:conquista_mundo/features/jogo/como_jogar_economia.dart';
+import 'package:conquista_mundo/features/jogo/jogadores_panel.dart' show nomeDe;
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/services/recordes.dart';
@@ -195,6 +196,27 @@ void main() {
       // padrão: dou $160, quero 1 Fábrica (neutro pode aceitar; uma IA que perde um 1º nível pede
       // de $126 no fácil a $156 no difícil)
       expect(find.textContaining('recebe ≈ \$120 a \$480'), findsOneWidget);
+      // conferência: nenhuma IA tem Fábrica ainda; com uma de 1º nível, a neutra 1 aceitaria
+      expect(
+        find.text('Nenhuma IA tem 1 nível de Fábrica para dar agora.'),
+        findsOneWidget,
+      );
+      final ia = s.partida.mundo.jogaveis.firstWhere(
+        (i) => s.partida.estado[i].dono == 1,
+      );
+      eco.niveis[Evolucao.fabrica]![ia] = 1;
+      // $120 < $138 (120 × 1,15)
+      for (var k = 0; k < 2; k++) {
+        await tester.tap(find.byKey(const Key('da_menos')));
+        await tester.pump();
+      }
+      expect(find.textContaining('Ninguém aceita agora'), findsOneWidget);
+      for (var k = 0; k < 2; k++) {
+        await tester.tap(find.byKey(const Key('da_mais')));
+        await tester.pump();
+      }
+      expect(find.text('Aceitaria agora: ${nomeDe(1)}.'), findsOneWidget);
+      eco.niveis[Evolucao.fabrica]![ia] = 0;
       expect(
         find.textContaining('Aliados e neutros podem aceitar'),
         findsOneWidget,
@@ -226,7 +248,7 @@ void main() {
     (tester) async {
       final s = await comecar(tester);
       final p = s.partida, eco = p.eco!;
-      eco.p = const ParametrosEconomia(chanceProporIA: 1);
+      eco.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
       final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
       eco.niveis[Evolucao.infra]![ia] = 2;
       eco.divida[1] = Divida(500, p.tempo + 100); // aperto: a IA vende nível

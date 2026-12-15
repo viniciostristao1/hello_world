@@ -118,13 +118,26 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   dos países do doador mais perto dele.
 - **Troca de nível:** o doador perde o nível no país dele de nível mais baixo; o receptor ganha no país onde a IA
   compraria (Fábrica no que mais produz e não está cheio; Infraestrutura na maior base). Sem país com lugar, não troca.
-- **IA na mesa:** na jogada, aceita a primeira proposta que lhe dá lucro; sem proposta aberta, às vezes (20%) põe uma
-  que o jogador pode aceitar: sob ataque, compra aviões (de aliado); com aviões sobrando, vende (a aliado); com
-  dinheiro sobrando, compra um nível; com a dívida apertando, vende um nível. **As IAs não negociam entre si** (cada
-  uma quer lucro, então uma nunca aceita a proposta da outra); o Mercado é entre o jogador e as IAs.
-- **Tela:** botão da loja ao lado do dinheiro (2ª linha, embaixo do voltar), com o número de propostas que você pode
-  aceitar; avisos de proposta aceita e de proposta nova para você. A proposta nova começa em "$160 por 1 nível de
-  Fábrica" (uma IA de qualquer nível que perca um 1º nível aceita).
+- **IA na mesa:** na jogada (desde os 30 s, `kGracaIA`), aceita a primeira proposta que lhe dá lucro. A partir de
+  `inicioPropostasIA` (35 s de jogo), sem proposta aberta, põe uma: com certeza se a mesa não tem proposta de IA,
+  senão às vezes (20%). Sob ataque, compra aviões; com aviões sobrando, vende; com dinheiro sobrando, compra um nível;
+  com a dívida apertando, vende um nível. Prefere o que o jogador pode aceitar já; a de aviões com um neutro fica na
+  mesa com "só aliado" e dá a vez a uma aceitável quando surge. Aviso na tela só da proposta aceitável e, uma vez, da
+  abertura. **As IAs não negociam entre si** (cada uma quer lucro, então uma nunca aceita a proposta da outra); o
+  Mercado é entre o jogador e as IAs.
+- **Quando abre** (v0.21.1, pedido do dono: "1:30 de jogo no ritmo x0,50"). Antes a 1ª proposta de IA saía entre 64 e
+  123 s de jogo (2 a 4 min no relógio a 0,5×), porque só havia os 20% por jogada e quase nenhuma IA tinha o que
+  oferecer. Agora sai entre 35 e 38 s (1:10 a 1:16 a 0,5×; 12 sementes com 4 e com 6 adversários), com 8 a 18
+  propostas nos 5 primeiros minutos. As primeiras são quase todas de aviões (pedem aliança); um jogador parado, sem
+  aliado e sem nível, só tem uma que pode aceitar a partir de ~138 s.
+- **De onde saem os aviões do jogador** (v0.21.1, pergunta do dono): dos países dele mais perto do destino, nunca de
+  país com ataque a caminho (`avioesParaTroca` e `_mandarAvioes` contam só esses), e só quando a troca acontece.
+- **Tela:** botão da loja ao lado do dinheiro, com o número de propostas que você pode aceitar; avisos de proposta
+  aceita e de proposta nova para você. A proposta nova começa em "$160 por 1 nível de Fábrica" (uma IA de qualquer
+  nível que perca um 1º nível aceita). Desde a v0.21.1: a quantidade de aviões diz "N aviões" (era só o número, e o
+  dono leu como preço), o + para no que você tem, e uma linha verde ou laranja confere a proposta antes de pôr na mesa
+  (`previaProposta`): quem aceitaria agora ou, se ninguém, quanto pede a IA mais barata. Ex.: 1 Infraestrutura por 1
+  Fábrica nunca passa (a IA dá $80 à Infraestrutura e pede ≥ $126 pela Fábrica).
 
 ## 5. Dívida e juros
 Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não há calote.
@@ -158,16 +171,18 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   Relâmpago. Campanha e Desafio do dia ficam fora; **nos Recordes entra desde a v0.20.0**, com o ×1,25 do Realista.
 
 ## 7. Interface
-- **2ª linha, embaixo do voltar** (no topo não cabe num celular pequeno deitado): **dinheiro (+ por segundo)** e, se
-  houver, **a dívida** (quanto deve e a contagem até vencer; pisca antes da 3ª falta). Tocar no dinheiro abre o
-  **banco** (empréstimo, pagar, renovar). Ao lado, o botão da loja abre o **Mercado** (mostra quantas propostas você
-  pode aceitar).
+- **Dinheiro e Mercado na linha do topo**, ao lado do voltar, quando a tela tem ≥ 720 de largura útil
+  (`kLarguraEconomiaNoTopo`; v0.21.1, pedido do dono); num celular pequeno deitado (640) vão para a 2ª linha, embaixo
+  do voltar. Mostra **dinheiro (+ por segundo)**, sem o ícone de banco (v0.21.1), e, se houver, **a dívida** (quanto
+  deve e a contagem até vencer; pisca antes da 3ª falta). Tocar no dinheiro abre o **banco** (empréstimo, pagar,
+  renovar). Ao lado, o botão da loja abre o **Mercado** (mostra quantas propostas você pode aceitar).
 - **Evoluções:** o botão ⬆ fica **sempre no topo** (pedido do dono, v0.20.0: sumir e aparecer confundia): apagado sem
   país marcado (tocado, dá a dica), amarelo com um país seu marcado, e abre Fábrica, Infraestrutura e Educação com
   preços em dinheiro. O toque no país continua marcando e mandando aviões (no modo automático, distribuindo).
 - No começo da partida, uma dica de 9 s diz onde ficam banco, Mercado e ⬆.
-- **Guia "Como jogar o Economia"** (v0.21.0, pedido do dono: "assim eu também vou aprendendo"): abre pelo botão ? da 2ª
-  linha (pausa o jogo) e pelo menu, com o Economia marcado. Tem o básico, as 3 evoluções, quanto tempo cada uma leva
+- **Guia "Como jogar o Economia"** (v0.21.0, pedido do dono: "assim eu também vou aprendendo"): abre pelo botão ?
+  (no canto de baixo à esquerda desde a v0.21.1, longe dos botões de jogo; antes ficava na 2ª linha; pausa o jogo) e
+  pelo menu, com o Economia marcado. Tem o básico, as 3 evoluções, quanto tempo cada uma leva
   para se pagar, comprar aviões ou investir, Mercado, banco e um roteiro. Os números vêm de `ParametrosEconomia`
   (`como_jogar_economia.dart`, `minutosParaSePagar`); os conselhos são texto fixo, a acertar se o equilíbrio mudar.
 - Abrir o painel de evoluções ou o Mercado pausa o jogo, como o painel de melhorias do Realista hoje.

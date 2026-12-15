@@ -30,6 +30,11 @@ const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
 /// confundir com o início de um arrasto para atacar. Os 50% vêm do 2º toque, não daqui (v0.19.1).
 const Duration kTempoSegurar = Duration(milliseconds: 900);
 
+/// Economia: largura (sem as bordas da tela) a partir da qual o dinheiro e o Mercado cabem na linha
+/// do topo, ao lado do voltar (v0.21.1). Os botões da direita somam ~500 e o dinheiro com o Mercado
+/// ~210; abaixo disso (celular pequeno deitado, ~640) eles vão para uma 2ª linha.
+const double kLarguraEconomiaNoTopo = 720;
+
 /// Velocidades dos aviões novos (produção) escolhíveis no jogo.
 const List<double> kProducoes = [0.25, 0.5, 1, 1.5, 2.5];
 
@@ -341,7 +346,7 @@ class JogoScreenState extends State<JogoScreen>
     });
     if (partida.economia) {
       _mostrarDica(
-        'Toque no dinheiro (banco), na loja (Mercado) e, com um país marcado, no ⬆ (evoluir)',
+        'Toque no dinheiro (banco), na loja (Mercado), no ⬆ com um país marcado (evoluir) e no ? (como jogar)',
         segundos: 9,
       );
     }
@@ -528,6 +533,40 @@ class JogoScreenState extends State<JogoScreen>
     if (mounted) setState(() {});
   }
 
+  /// Economia: o dinheiro (toque abre o banco) e o botão do Mercado, com o número de propostas que
+  /// você pode aceitar. Vão na linha do topo ou, em celular pequeno, numa 2ª linha.
+  Widget _bancoEMercado() => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _Caixa(
+        partida: partida,
+        repaint: _quadro,
+        aoTocar: partida.acabou ? null : abrirBanco,
+      ),
+      const SizedBox(width: 8),
+      AnimatedBuilder(
+        animation: _quadro,
+        builder: (_, _) {
+          final n = propostasParaVoce(partida);
+          return Badge(
+            isLabelVisible: n > 0,
+            label: Text('$n'),
+            child: IconButton.filled(
+              key: const Key('mercado'),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white70,
+                foregroundColor: Cores.texto,
+              ),
+              onPressed: partida.acabou ? null : abrirMercado,
+              icon: const Icon(Icons.storefront),
+              tooltip: 'Mercado',
+            ),
+          );
+        },
+      ),
+    ],
+  );
+
   /// Economia: abre o guia "Como jogar o Economia" e pausa o jogo.
   Future<void> abrirComoJogar() async {
     setState(() => _pausado = true);
@@ -629,6 +668,14 @@ class JogoScreenState extends State<JogoScreen>
             }
             _ajustado = true;
           }
+          // Economia: dinheiro e Mercado na linha do topo quando cabem (pedido do dono, v0.21.1);
+          // num celular pequeno deitado (< kLarguraEconomiaNoTopo) ficam numa 2ª linha
+          final economia = partida.economia && partida.iniciada;
+          final ecoNoTopo =
+              economia &&
+              caixa.maxWidth - MediaQuery.paddingOf(context).horizontal >=
+                  kLarguraEconomiaNoTopo;
+          final rodape = barraContinentes ? ContinentesBar.altura : 0.0;
           // expand: sem isso a pilha encolhe para o maior filho não posicionado (a barra do topo, 64 px)
           // assim que o aviso "toque no país" some, e o mapa só pinta e só recebe toque nessa faixa
           return Stack(
@@ -698,7 +745,25 @@ class JogoScreenState extends State<JogoScreen>
                           icon: const Icon(Icons.arrow_back),
                           tooltip: 'Menu',
                         ),
-                        const Spacer(),
+                        if (ecoNoTopo)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                // segurança: se o cálculo da largura errar, encolhe em vez de estourar
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: _bancoEMercado(),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          const Spacer(),
                         if (partida.iniciada) ...[
                           IconButton.filled(
                             key: const Key('automatico'),
@@ -908,59 +973,30 @@ class JogoScreenState extends State<JogoScreen>
                   ),
                 ),
               ),
-              // Economia: dinheiro (toque = banco) e Mercado numa 2ª linha, embaixo do voltar; na
-              // linha do topo não cabem num celular pequeno deitado
-              if (partida.economia && partida.iniciada)
+              // celular pequeno deitado: dinheiro e Mercado numa 2ª linha, embaixo do voltar
+              if (economia && !ecoNoTopo)
+                Positioned(top: 64, left: 8, child: _bancoEMercado()),
+              // Economia: o guia no canto de baixo à esquerda, fora das funções do jogo (pedido do
+              // dono, v0.21.1)
+              if (economia)
                 Positioned(
-                  top: 64,
                   left: 8,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _Caixa(
-                        partida: partida,
-                        repaint: _quadro,
-                        aoTocar: partida.acabou ? null : abrirBanco,
-                      ),
-                      const SizedBox(width: 8),
-                      AnimatedBuilder(
-                        animation: _quadro,
-                        builder: (_, _) {
-                          final n = propostasParaVoce(partida);
-                          return Badge(
-                            isLabelVisible: n > 0,
-                            label: Text('$n'),
-                            child: IconButton.filled(
-                              key: const Key('mercado'),
-                              style: IconButton.styleFrom(
-                                backgroundColor: Colors.white70,
-                                foregroundColor: Cores.texto,
-                              ),
-                              onPressed: partida.acabou ? null : abrirMercado,
-                              icon: const Icon(Icons.storefront),
-                              tooltip: 'Mercado',
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton.filled(
-                        key: const Key('como_jogar'),
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white70,
-                          foregroundColor: Cores.texto,
-                        ),
-                        onPressed: abrirComoJogar,
-                        icon: const Icon(Icons.question_mark),
-                        tooltip: 'Como jogar o Economia',
-                      ),
-                    ],
+                  bottom: 8 + rodape,
+                  child: IconButton.filled(
+                    key: const Key('como_jogar'),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white70,
+                      foregroundColor: Cores.texto,
+                    ),
+                    onPressed: abrirComoJogar,
+                    icon: const Icon(Icons.question_mark),
+                    tooltip: 'Como jogar o Economia',
                   ),
                 ),
-              // avisos só informam: o toque passa (embaixo deles fica o mapa e, no Economia, a 2ª
-              // linha do topo, que eles não cobrem)
+              // avisos só informam: o toque passa (embaixo deles fica o mapa e, no Economia de
+              // celular pequeno, a 2ª linha do topo, que eles não cobrem)
               Positioned(
-                top: partida.economia ? 120 : 72,
+                top: economia && !ecoNoTopo ? 120 : 72,
                 left: 0,
                 right: 0,
                 child: IgnorePointer(
@@ -982,7 +1018,8 @@ class JogoScreenState extends State<JogoScreen>
               // pulsando) continua à vista
               Positioned(
                 left: 12,
-                bottom: 12 + (barraContinentes ? ContinentesBar.altura : 0),
+                // no Economia, em cima do ? do canto
+                bottom: 12 + rodape + (economia ? 56 : 0),
                 child: _Convite(
                   partida: partida,
                   repaint: _quadro,
@@ -993,9 +1030,12 @@ class JogoScreenState extends State<JogoScreen>
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
-                    padding: EdgeInsets.only(
-                      bottom:
-                          24 + (barraContinentes ? ContinentesBar.altura : 0),
+                    // no Economia, longe do ? do canto
+                    padding: EdgeInsets.fromLTRB(
+                      economia ? 64 : 0,
+                      0,
+                      economia ? 64 : 0,
+                      24 + rodape,
                     ),
                     child: _Faixa(
                       _fracao < 1
@@ -1012,10 +1052,10 @@ class JogoScreenState extends State<JogoScreen>
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      16,
+                      economia ? 64 : 16,
                       0,
-                      16,
-                      24 + (barraContinentes ? ContinentesBar.altura : 0),
+                      economia ? 64 : 16,
+                      24 + rodape,
                     ),
                     child: _Faixa(_dica!, chave: const Key('dica')),
                   ),
@@ -1025,10 +1065,10 @@ class JogoScreenState extends State<JogoScreen>
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      16,
+                      economia ? 64 : 16,
                       0,
-                      16,
-                      24 + (barraContinentes ? ContinentesBar.altura : 0),
+                      economia ? 64 : 16,
+                      24 + rodape,
                     ),
                     child: const _Faixa(
                       'Modo automático ligado: toque num país seu para dividir os aviões entre os 2 mais fracos',
@@ -1890,11 +1930,10 @@ class _Caixa extends StatelessWidget {
           child: Container(
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 14),
+            // sem o ícone do banco (pedido do dono, v0.21.1): tocar no dinheiro abre o banco
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.account_balance, size: 18, color: Cores.texto),
-                const SizedBox(width: 6),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -2306,7 +2345,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} · aviões: ${p.avioesParaTroca(kJogador)}',
+                      'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} · aviões livres: ${p.avioesParaTroca(kJogador)}',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2530,6 +2569,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               (_quer == ItemMercado.dinheiro && _da.nivel)
         ? 'Aliados e neutros podem aceitar.'
         : 'Só um aliado pode aceitar.';
+    final (prevista, aceita) = _quemAceita(p);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2548,6 +2588,11 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             _qtdDa = _inicial(i);
           }),
           (q) => setState(() => _qtdDa = q),
+          maximo: switch (_da) {
+            ItemMercado.avioes => p.avioesParaTroca(kJogador),
+            ItemMercado.dinheiro => e.dinheiro[kJogador].floor(),
+            _ => null,
+          },
         ),
         _lado(
           'Você quer',
@@ -2559,6 +2604,20 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             _qtdQuer = _inicial(i);
           }),
           (q) => setState(() => _qtdQuer = q),
+        ),
+        // conferência antes de pôr na mesa (pedido do dono, v0.21.1): quem aceitaria agora
+        Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: aceita ? const Color(0xFFD7F5DD) : const Color(0xFFFFE6C7),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            prevista,
+            key: const Key('quem_aceita'),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
         ),
         Text(
           'Valor para a IA: você dá ≈ $valorDa, recebe ≈ $valorQuer. $quem',
@@ -2573,12 +2632,74 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           '${_dinheiro(e.p.custoFabrica.first.toDouble())}, Infraestrutura '
           '${_dinheiro(e.p.custoInfra.first.toDouble())}) e cobra o custo do nível que ela perde. '
           'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se negocia. '
-          'Aviões voam de verdade: se o seu país cair no caminho, vão para outro país seu; se a '
+          'O número ao lado de "Aviões" é a quantidade (cada avião vale '
+          '~${_dinheiro(e.p.valorAviao)}). Os aviões que você dá saem dos seus países mais perto de '
+          'quem aceitar, nunca de país sob ataque, e só quando a troca acontece. Aviões voam de '
+          'verdade: se o país de destino cair no caminho, vão para outro país do comprador; se a '
           'aliança acabar, atacam.',
           style: const TextStyle(fontSize: 11, color: Colors.black54),
         ),
       ],
     );
+  }
+
+  /// Texto da conferência (`Partida.previaProposta`) e se alguém aceitaria agora.
+  (String, bool) _quemAceita(Partida p) {
+    final e = p.eco!;
+    final da = Oferta(_da, _qtdDa), quer = Oferta(_quer, _qtdQuer);
+    if (_da == _quer) {
+      return ('Escolha itens diferentes nos dois lados.', false);
+    }
+    if (!p.temParaTrocar(kJogador, da)) {
+      return (
+        switch (_da) {
+          ItemMercado.avioes =>
+            'Você tem só ${p.avioesParaTroca(kJogador)} aviões livres (fora de país sob ataque).',
+          ItemMercado.dinheiro =>
+            'Você tem só ${_dinheiro(e.dinheiro[kJogador])}.',
+          _ => 'Você não tem ${_da.nome} para dar.',
+        },
+        false,
+      );
+    }
+    if (_quer.nivel && p.paisQueGanha(kJogador, _quer.evolucao!) == null) {
+      return ('Você não tem país com lugar para mais um ${_quer.nome}.', false);
+    }
+    final r = p.previaProposta(da, quer);
+    if (r.aceitam.isNotEmpty) {
+      return ('Aceitaria agora: ${r.aceitam.map(nomeDe).join(', ')}.', true);
+    }
+    if (r.minimo != null) {
+      final avioes = _da == ItemMercado.avioes
+          ? ' (${(r.minimo! / e.p.valorAviao).ceil()} aviões)'
+          : '';
+      return (
+        'Ninguém aceita agora: a IA mais barata pede o valor de '
+            '≈ ${_dinheiro(r.minimo!.ceilToDouble())}$avioes, e você dá '
+            '≈ ${_dinheiro(p.valorRecebido(da))}.',
+        false,
+      );
+    }
+    if (_quer == ItemMercado.avioes && r.maxAvioes > 0) {
+      return (
+        'Nenhum aliado tem $_qtdQuer aviões sobrando agora: no máximo ${r.maxAvioes}.',
+        false,
+      );
+    }
+    final soAliado =
+        !((_da == ItemMercado.dinheiro && _quer.nivel) ||
+            (_quer == ItemMercado.dinheiro && _da.nivel));
+    final temAliado = [
+      for (var f = 1; f < p.faccoes; f++)
+        if (p.viva(f) && p.aliados(kJogador, f)) f,
+    ].isNotEmpty;
+    if (soAliado && !temAliado) {
+      return (
+        'Só um aliado faz essa troca, e você não tem aliado agora (painel Jogadores).',
+        false,
+      );
+    }
+    return ('Nenhuma IA tem $quer para dar agora.', false);
   }
 
   Widget _lado(
@@ -2587,8 +2708,9 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     ItemMercado item,
     int qtd,
     ValueChanged<ItemMercado> aoItem,
-    ValueChanged<int> aoQtd,
-  ) => Padding(
+    ValueChanged<int> aoQtd, {
+    int? maximo,
+  }) => Padding(
     padding: const EdgeInsets.only(bottom: 4),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2609,15 +2731,19 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                     : null,
                 icon: const Icon(Icons.remove_circle_outline),
               ),
+              // quantidade, com a unidade: "70 aviões" (o dono leu "70" como preço por avião)
               Text(
-                item == ItemMercado.dinheiro ? '\$$qtd' : '$qtd',
+                item == ItemMercado.dinheiro ? '\$$qtd' : '$qtd aviões',
                 key: Key('${chave}_qtd'),
                 style: const TextStyle(fontWeight: FontWeight.w900),
               ),
               IconButton(
                 key: Key('${chave}_mais'),
                 visualDensity: VisualDensity.compact,
-                onPressed: () => aoQtd(qtd + _passo(item)),
+                // do seu lado, para no que você tem
+                onPressed: maximo == null || qtd + _passo(item) <= maximo
+                    ? () => aoQtd(qtd + _passo(item))
+                    : null,
                 icon: const Icon(Icons.add_circle_outline),
               ),
             ] else
