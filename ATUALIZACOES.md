@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.22.0 — 2026-12-15
+- **Salvar o jogo:** no mapa, ao lado do ? (canto de baixo, à esquerda), o botão de disquete guarda o jogo daquele momento. Cada toque é uma cópia nova; cabem 20, e passou disso o mais antigo sai. O desafio do dia não se salva (vale uma tentativa).
+- **JOGOS SALVOS no menu:** abaixo de Campanha, Desafio do dia e Recordes, com o número de jogos guardados. A lista mostra o tipo de jogo, quando foi salvo, os minutos jogados e quanto do mundo era seu. Tocar abre o jogo pausado; a lixeira apaga (pede um 2º toque). O RETOMAR continua igual, com o jogo em andamento.
+
 ## v0.21.4 — 2026-12-15
 - **Mercado novo, com menos texto e mais figura** (o layout que você escolheu): as propostas ficam em linhas à esquerda, com o símbolo de quem propõe (visto azul = aliado), o que dá ⇄ o que quer em ícones, um selo com quanto você ganha ("+$30"), um anel com o tempo que falta e o botão Aceitar (ou o cadeado "Aliança", se só aliado pode aceitar). À direita você monta a sua: Dou e Quero tocando nos ícones, o selo do seu ganho com uma linha curta ("vira o 2º nível de Fábrica em Brasil") e cada IA pelo símbolo, acesa se aceita agora ou apagada com o quanto pediria. As regras foram para o botão ?.
 - **Aviões vendidos não esvaziam país:** saem dos seus 2 países com mais aviões, metade de cada, e nunca mais que a metade dos aviões de um país. A proposta mostra de onde saem ("Brasil 20 · Argentina 10"). Vale também para as IAs, e a IA atacada pede no máximo o que você pode dar.

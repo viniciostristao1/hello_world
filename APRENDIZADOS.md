@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.22.0 (salvar jogo e JOGOS SALVOS; 3 layouts do menu em PNG)
+- **Causa:** o dono pediu um disquete ao lado do ? para salvar o jogo e, no início, um lugar para buscar um jogo salvo numa lista; e 3 layouts novos para os botões do menu e as perguntas do NOVO JOGO.
+- **Mudou:** `services/jogos_salvos.dart` (`JogosSalvos`, `JogoGuardado`, até 20, `tipo` e `quando` para a lista); `JogoScreenState._paraSalvar` (o mesmo mapa do Retomar) e `salvarJogo`; o disquete no canto de baixo com o ? numa `Row`; faixas e convite afastados do canto; progresso da missão à direita do disquete; no menu, `_Pequeno` JOGOS SALVOS, `_jogosSalvos` e `_JogosSalvosDialog`. Os 3 layouts estão só na galeria (§7), sem código.
+- **Lição:** antes de pôr um botão num canto, procurar tudo que já mora nele (`bottomLeft`, `left:`): o progresso da missão ficaria embaixo do disquete, e um teste de `overlaps` agora trava isso. Nas prévias, a arte do menu entra decodificada com `ui.instantiateImageCodec` dentro de `tester.runAsync` e desenhada com `RawImage` (o `Image.asset` não carrega no tempo falso do teste); e o `SharedPreferences` sem mock faz o salvar falhar, o que serviu para ver a mensagem de erro.
+
 ## 2026-12-15 — v0.21.4 (Mercado no layout A, aviões dos 2 maiores países)
 - **Causa:** o dono achou o Mercado escrito demais e pediu sugestões em figura; escolheu pelo print o layout A (não sabia a letra). E pediu que avião vendido não esvaziasse país: "tirar 50% dos 2 países com mais aviões".
 - **Mudou:** `_MercadoDialog` reescrito (`_Ficha`, `_EmblemaMercado`, `_seloGanho`, `_linha` com anel e origem, `_lado` com botões de ícone, `_conferencia`/`_quem` com `previaProposta.porIA`, regras no ?); `origensDosAvioes` e `_fontesDaTroca` (2 maiores sem ataque, metade da troca de cada, teto de 50% por país) usados por `avioesParaTroca` e `_mandarAvioes`; a IA atacada pede no máximo o que o jogador pode dar.

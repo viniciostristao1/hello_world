@@ -185,6 +185,13 @@ void main() {
         await tester.tap(find.byKey(const Key('comecar')));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.byKey(const Key('missao_progresso')), findsOneWidget);
+        // o progresso fica ao lado do disquete do canto, sem ficar embaixo dele
+        expect(
+          tester
+              .getRect(find.byKey(const Key('missao_progresso')))
+              .overlaps(tester.getRect(find.byKey(const Key('salvar_jogo')))),
+          isFalse,
+        );
         expect(find.textContaining('Só falta tirar dos aliados'), findsNothing);
         // todos os alvos ficam com o jogador e um aliado, menos a Argentina
         final p = s.partida;

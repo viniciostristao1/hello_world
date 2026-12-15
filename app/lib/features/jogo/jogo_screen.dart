@@ -12,6 +12,7 @@ import '../../models/continente.dart';
 import '../../models/mundo.dart';
 import '../../game/pontuacao.dart';
 import '../../services/jogo_salvo.dart';
+import '../../services/jogos_salvos.dart';
 import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
 import '../../services/som.dart';
@@ -187,12 +188,35 @@ class JogoScreenState extends State<JogoScreen>
       JogoSalvo.apagar();
       return;
     }
-    JogoSalvo.salvar({
-      ...partida.toJson(),
-      'jogado': jogado,
-      'dom': partida.dominio(kJogador),
-      'vel': velocidade,
-    });
+    JogoSalvo.salvar(_paraSalvar());
+  }
+
+  /// O jogo como fica guardado (o mesmo para o Retomar e para o disquete): a partida, o tempo
+  /// jogado, quanto do mundo é seu e a velocidade.
+  Map<String, dynamic> _paraSalvar() => {
+    ...partida.toJson(),
+    'jogado': jogado,
+    'dom': partida.dominio(kJogador),
+    'vel': velocidade,
+  };
+
+  /// Disquete (pedido do dono, v0.22.0): guarda uma cópia do jogo agora na lista JOGOS SALVOS do
+  /// menu. O desafio do dia não se salva: ele vale uma tentativa, e com cópias daria para voltar atrás.
+  Future<void> salvarJogo() async {
+    if (partida.config.desafio != null) {
+      _mostrarDica('O desafio do dia não se salva: vale uma tentativa só');
+      return;
+    }
+    if (!partida.iniciada || partida.acabou) return;
+    final r = await JogosSalvos.salvar(_paraSalvar());
+    if (!mounted) return;
+    _mostrarDica(
+      !r.ok
+          ? 'Não deu para salvar o jogo neste aparelho'
+          : r.saiu
+          ? 'Jogo salvo. O mais antigo saiu da lista (cabem ${JogosSalvos.maximo}). No menu: JOGOS SALVOS'
+          : 'Jogo salvo. Para abrir depois: JOGOS SALVOS, no menu',
+    );
   }
 
   @override
@@ -977,21 +1001,46 @@ class JogoScreenState extends State<JogoScreen>
               // celular pequeno deitado: dinheiro e Mercado numa 2ª linha, embaixo do voltar
               if (economia && !ecoNoTopo)
                 Positioned(top: 64, left: 8, child: _bancoEMercado()),
-              // Economia: o guia no canto de baixo à esquerda, fora das funções do jogo (pedido do
-              // dono, v0.21.1)
-              if (economia)
+              // canto de baixo à esquerda, fora das funções do jogo: o guia do Economia (pedido do
+              // dono, v0.21.1) e, ao lado, o disquete (v0.22.0), apagado no desafio do dia (tocado,
+              // explica) e no fim da partida
+              if (partida.iniciada)
                 Positioned(
                   left: 8,
                   bottom: 8 + rodape,
-                  child: IconButton.filled(
-                    key: const Key('como_jogar'),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white70,
-                      foregroundColor: Cores.texto,
-                    ),
-                    onPressed: abrirComoJogar,
-                    icon: const Icon(Icons.question_mark),
-                    tooltip: 'Como jogar o Economia',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (economia) ...[
+                        IconButton.filled(
+                          key: const Key('como_jogar'),
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white70,
+                            foregroundColor: Cores.texto,
+                          ),
+                          onPressed: abrirComoJogar,
+                          icon: const Icon(Icons.question_mark),
+                          tooltip: 'Como jogar o Economia',
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      IconButton.filled(
+                        key: const Key('salvar_jogo'),
+                        style: IconButton.styleFrom(
+                          backgroundColor:
+                              partida.config.desafio == null && !partida.acabou
+                              ? Colors.white70
+                              : Colors.white38,
+                          foregroundColor:
+                              partida.config.desafio == null && !partida.acabou
+                              ? Cores.texto
+                              : Colors.black38,
+                        ),
+                        onPressed: partida.acabou ? null : salvarJogo,
+                        icon: const Icon(Icons.save),
+                        tooltip: 'Salvar o jogo',
+                      ),
+                    ],
                   ),
                 ),
               // avisos só informam: o toque passa (embaixo deles fica o mapa e, no Economia de
@@ -1019,8 +1068,8 @@ class JogoScreenState extends State<JogoScreen>
               // pulsando) continua à vista
               Positioned(
                 left: 12,
-                // no Economia, em cima do ? do canto
-                bottom: 12 + rodape + (economia ? 56 : 0),
+                // em cima do disquete (e do ?, no Economia) do canto
+                bottom: 12 + rodape + (partida.iniciada ? 56 : 0),
                 child: _Convite(
                   partida: partida,
                   repaint: _quadro,
@@ -1031,11 +1080,11 @@ class JogoScreenState extends State<JogoScreen>
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: Padding(
-                    // no Economia, longe do ? do canto
+                    // longe do disquete (e do ?, no Economia) do canto
                     padding: EdgeInsets.fromLTRB(
-                      economia ? 64 : 0,
+                      economia ? 120 : 64,
                       0,
-                      economia ? 64 : 0,
+                      economia ? 120 : 64,
                       24 + rodape,
                     ),
                     child: _Faixa(
@@ -1053,9 +1102,9 @@ class JogoScreenState extends State<JogoScreen>
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      economia ? 64 : 16,
+                      economia ? 120 : 64,
                       0,
-                      economia ? 64 : 16,
+                      economia ? 120 : 64,
                       24 + rodape,
                     ),
                     child: _Faixa(_dica!, chave: const Key('dica')),
@@ -1066,9 +1115,9 @@ class JogoScreenState extends State<JogoScreen>
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      economia ? 64 : 16,
+                      economia ? 120 : 64,
                       0,
-                      economia ? 64 : 16,
+                      economia ? 120 : 64,
                       24 + rodape,
                     ),
                     child: const _Faixa(
@@ -1114,7 +1163,11 @@ class JogoScreenState extends State<JogoScreen>
                   ),
                 ),
               if (partida.missao != null)
-                _MissaoAvisos(partida: partida, repaint: _quadro),
+                _MissaoAvisos(
+                  partida: partida,
+                  repaint: _quadro,
+                  rodape: rodape,
+                ),
               if (barraContinentes)
                 Align(
                   alignment: Alignment.bottomCenter,
@@ -1833,10 +1886,17 @@ class _PulsarState extends State<_Pulsar> with SingleTickerProviderStateMixin {
 /// Da missão: o progresso (quantos alvos já são seus) no canto de baixo e, quando só falta tirar o
 /// que é dos aliados, a faixa que manda abrir Jogadores e declarar guerra.
 class _MissaoAvisos extends StatelessWidget {
-  const _MissaoAvisos({required this.partida, required this.repaint});
+  const _MissaoAvisos({
+    required this.partida,
+    required this.repaint,
+    this.rodape = 0,
+  });
 
   final Partida partida;
   final Listenable repaint;
+
+  /// Altura da barra de continentes (o progresso fica acima dela).
+  final double rodape;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -1848,7 +1908,8 @@ class _MissaoAvisos extends StatelessWidget {
           Align(
             alignment: Alignment.bottomLeft,
             child: Padding(
-              padding: const EdgeInsets.only(left: 10, bottom: 6),
+              // à direita do disquete do canto (v0.22.0), na altura dele
+              padding: EdgeInsets.only(left: 66, bottom: 22 + rodape),
               child: IgnorePointer(
                 child: Text(
                   '${partida.missao!.nome}: ${partida.alvosMeus}/${partida.alvos.length}',

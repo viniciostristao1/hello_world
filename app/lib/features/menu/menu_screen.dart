@@ -6,6 +6,7 @@ import '../../game/campanha.dart';
 import '../../game/partida.dart';
 import '../../models/mundo.dart';
 import '../../services/jogo_salvo.dart';
+import '../../services/jogos_salvos.dart';
 import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
 import '../../services/som.dart';
@@ -55,6 +56,9 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Jogo em andamento salvo (botão Retomar); nulo se não há.
   Map<String, dynamic>? _salvo;
 
+  /// Quantos jogos o jogador guardou pelo disquete (botão JOGOS SALVOS).
+  int _guardados = 0;
+
   @override
   void initState() {
     super.initState();
@@ -85,8 +89,12 @@ class _MenuScreenState extends State<MenuScreen> {
 
   Future<void> _recarregarSalvo() async {
     final s = await JogoSalvo.carregar();
+    final g = await JogosSalvos.carregar();
     if (!mounted) return;
-    setState(() => _salvo = s);
+    setState(() {
+      _salvo = s;
+      _guardados = g.length;
+    });
     await _validarSalvo();
   }
 
@@ -112,7 +120,8 @@ class _MenuScreenState extends State<MenuScreen> {
         builder: (ctx) => AlertDialog(
           title: const Text('Começar um jogo novo?'),
           content: Text(
-            'O jogo salvo (${JogoSalvo.resumo(_salvo!)}) será apagado.',
+            'O jogo em andamento (${JogoSalvo.resumo(_salvo!)}) será apagado. Para guardá-lo, '
+            'retome e toque no disquete.',
           ),
           actions: [
             TextButton(
@@ -275,6 +284,57 @@ class _MenuScreenState extends State<MenuScreen> {
     ].join(' · ');
   }
 
+  /// JOGOS SALVOS (pedido do dono, v0.22.0): a lista dos jogos guardados pelo disquete; tocar num
+  /// abre o jogo, e cada um pode ser apagado.
+  Future<void> _jogosSalvos(Mundo mundo) async {
+    final lista = await JogosSalvos.carregar();
+    if (!mounted) return;
+    final g = await showDialog<JogoGuardado>(
+      context: context,
+      builder: (_) => _JogosSalvosDialog(lista: lista, mundo: mundo),
+    );
+    await _recarregarSalvo(); // a lista pode ter perdido jogos apagados
+    if (g == null || !mounted) return;
+    final p = Partida.deJson(mundo, g.jogo);
+    if (p == null) return;
+    if (_salvo != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Abrir o jogo salvo?'),
+          content: Text(
+            'Ele toma o lugar do jogo em andamento (${JogoSalvo.resumo(_salvo!)}), que será '
+            'apagado. Para guardá-lo, retome e toque no disquete.',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('cancelar_abrir'),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              key: const Key('confirmar_abrir'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Abrir'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await JogoSalvo.apagar();
+      setState(() => _salvo = null);
+    }
+    await _abrir(
+      JogoScreen(
+        mundo: mundo,
+        config: p.config,
+        retomada: p,
+        jogadoInicial: ((g.jogo['jogado'] as num?) ?? 0).toDouble(),
+        velocidadeInicial: ((g.jogo['vel'] as num?) ?? 1).toDouble(),
+      ),
+    );
+  }
+
   /// RETOMAR continua o jogo salvo de onde parou.
   Future<void> _retomar(Mundo mundo) async {
     final salvo = _salvo;
@@ -354,6 +414,8 @@ class _MenuScreenState extends State<MenuScreen> {
                           aoJogar: _jogar,
                           salvo: _salvo,
                           aoRetomar: _retomar,
+                          guardados: _guardados,
+                          aoJogosSalvos: _jogosSalvos,
                         ),
                       ),
                     ),
@@ -468,6 +530,8 @@ class _Painel extends StatelessWidget {
     required this.aoJogar,
     required this.salvo,
     required this.aoRetomar,
+    required this.guardados,
+    required this.aoJogosSalvos,
   });
 
   final int jogadores;
@@ -496,6 +560,8 @@ class _Painel extends StatelessWidget {
   final ValueChanged<Mundo> aoJogar;
   final Map<String, dynamic>? salvo;
   final ValueChanged<Mundo> aoRetomar;
+  final int guardados;
+  final ValueChanged<Mundo> aoJogosSalvos;
 
   @override
   Widget build(BuildContext context) {
@@ -620,6 +686,14 @@ class _Painel extends StatelessWidget {
           ),
         ),
       ],
+    ),
+    const SizedBox(height: 8),
+    // sempre à vista (com 0 jogos, a lista explica como salvar)
+    _Pequeno(
+      key: const Key('jogos_salvos'),
+      texto: guardados > 0 ? 'JOGOS SALVOS · $guardados' : 'JOGOS SALVOS',
+      icone: Icons.save,
+      aoTocar: mundo == null ? null : () => aoJogosSalvos(mundo!),
     ),
     const _BotaoSom(),
   ];
@@ -1089,5 +1163,98 @@ class _BotaoSomState extends State<_BotaoSom> {
     label: Text(
       Som.ligado ? 'Som e vibração: ligados' : 'Som e vibração: desligados',
     ),
+  );
+}
+
+/// A lista dos jogos salvos pelo disquete: o símbolo do jogador, o tipo de jogo, quando foi salvo e
+/// o resumo; tocar abre (devolve o jogo), a lixeira pede confirmação e apaga. Jogo de outra versão
+/// do mapa aparece apagado ("não abre mais").
+class _JogosSalvosDialog extends StatefulWidget {
+  const _JogosSalvosDialog({required this.lista, required this.mundo});
+
+  final List<JogoGuardado> lista;
+  final Mundo mundo;
+
+  @override
+  State<_JogosSalvosDialog> createState() => _JogosSalvosDialogState();
+}
+
+class _JogosSalvosDialogState extends State<_JogosSalvosDialog> {
+  late final List<JogoGuardado> _lista = [...widget.lista];
+
+  /// Jogo com a lixeira já tocada, esperando o "Apagar".
+  int? _confirmando;
+
+  bool _abre(JogoGuardado g) =>
+      g.jogo['v'] == 1 && g.jogo['sig'] == Partida.assinaturaDe(widget.mundo);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Jogos salvos'),
+    content: SizedBox(
+      width: 460,
+      child: _lista.isEmpty
+          ? const Text(
+              'Nenhum jogo salvo ainda. No jogo, toque no disquete (canto de baixo, à esquerda) '
+              'para guardar o jogo daquele momento.',
+              key: Key('sem_jogos_salvos'),
+            )
+          : ListView(
+              shrinkWrap: true,
+              children: [
+                for (final g in _lista)
+                  ListTile(
+                    key: Key('guardado_${g.id}'),
+                    dense: true,
+                    enabled: _abre(g),
+                    contentPadding: const EdgeInsets.only(left: 4),
+                    leading: EmblemaIcone(
+                      ((g.jogo['cor'] as int?) ?? 0) % Cores.faccoes.length,
+                      tamanho: 30,
+                      bruto: true,
+                    ),
+                    title: Text(
+                      JogosSalvos.tipo(g.jogo),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: Text(
+                      _abre(g)
+                          ? '${JogosSalvos.quando(g.data)} · ${JogoSalvo.resumo(g.jogo)}'
+                          : '${JogosSalvos.quando(g.data)} · não abre mais (versão antiga do mapa)',
+                    ),
+                    trailing: _confirmando == g.id
+                        ? TextButton(
+                            key: Key('confirmar_apagar_${g.id}'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFFC62828),
+                            ),
+                            onPressed: () async {
+                              await JogosSalvos.apagar(g.id);
+                              if (!mounted) return;
+                              setState(() {
+                                _lista.remove(g);
+                                _confirmando = null;
+                              });
+                            },
+                            child: const Text('Apagar'),
+                          )
+                        : IconButton(
+                            key: Key('apagar_${g.id}'),
+                            tooltip: 'Apagar',
+                            onPressed: () =>
+                                setState(() => _confirmando = g.id),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                    onTap: () => Navigator.pop(context, g),
+                  ),
+              ],
+            ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Fechar'),
+      ),
+    ],
   );
 }

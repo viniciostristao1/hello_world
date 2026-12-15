@@ -1,4 +1,5 @@
 import 'package:conquista_mundo/services/jogo_salvo.dart';
+import 'package:conquista_mundo/services/jogos_salvos.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,5 +38,77 @@ void main() {
       '60 min jogados · 100% do mundo',
     );
     expect(JogoSalvo.resumo({}), 'menos de 1 min jogados · 0% do mundo');
+  });
+
+  group('jogos salvos pelo disquete (v0.22.0, pedido do dono)', () {
+    test('cada salvar entra no topo; apagar tira só aquele', () async {
+      expect(await JogosSalvos.carregar(), isEmpty);
+      final a = DateTime(2026, 12, 15, 18, 42);
+      expect((await JogosSalvos.salvar({'jogado': 60.0}, agora: a)).ok, isTrue);
+      await JogosSalvos.salvar({
+        'jogado': 120.0,
+      }, agora: a.add(const Duration(minutes: 5)));
+      var l = await JogosSalvos.carregar();
+      expect(l.map((g) => g.jogo['jogado']), [120.0, 60.0]);
+      expect(JogosSalvos.quando(l.last.data), '15/12 18:42');
+      await JogosSalvos.apagar(l.first.id);
+      l = await JogosSalvos.carregar();
+      expect(l.single.jogo['jogado'], 60.0);
+    });
+
+    test(
+      'cabem ${JogosSalvos.maximo}: o mais velho sai e salvar avisa',
+      () async {
+        final a = DateTime(2026, 12, 15);
+        for (var k = 0; k < JogosSalvos.maximo; k++) {
+          final r = await JogosSalvos.salvar({
+            'k': k,
+          }, agora: a.add(Duration(minutes: k)));
+          expect(r.saiu, isFalse);
+        }
+        final r = await JogosSalvos.salvar({
+          'k': 99,
+        }, agora: a.add(const Duration(hours: 1)));
+        expect(r, (ok: true, saiu: true));
+        final l = await JogosSalvos.carregar();
+        expect(l, hasLength(JogosSalvos.maximo));
+        expect(l.first.jogo['k'], 99);
+        expect(l.last.jogo['k'], 1, reason: 'o 0, mais velho, saiu');
+      },
+    );
+
+    test('dois salvos no mesmo instante não se confundem', () async {
+      final a = DateTime(2026, 12, 15, 9);
+      await JogosSalvos.salvar({'k': 1}, agora: a);
+      await JogosSalvos.salvar({'k': 2}, agora: a);
+      final l = await JogosSalvos.carregar();
+      expect(l.map((g) => g.jogo['k']), [2, 1]);
+      expect(l.first.id, isNot(l.last.id));
+    });
+
+    test('lista corrompida vira lista vazia, sem estourar', () async {
+      SharedPreferences.setMockInitialValues({JogosSalvos.chave: 'xyz'});
+      expect(await JogosSalvos.carregar(), isEmpty);
+      SharedPreferences.setMockInitialValues({
+        JogosSalvos.chave:
+            '[1, {"id": "a"}, {"id": 5, "data": "2026-12-15", "jogo": {}}]',
+      });
+      expect((await JogosSalvos.carregar()).single.id, 5);
+    });
+
+    test('o tipo do jogo na lista', () {
+      expect(
+        JogosSalvos.tipo({'modo': 'economia', 'dif': 'normal', 'adv': 5}),
+        'Economia · Normal · 6 jogadores',
+      );
+      expect(
+        JogosSalvos.tipo({'modo': 'classico', 'dif': 'dificil', 'adv': 1}),
+        'Simples · Difícil · 2 jogadores',
+      );
+      expect(
+        JogosSalvos.tipo({'mis': 2, 'modo': 'realista'}),
+        'Campanha: missão 3',
+      );
+    });
   });
 }

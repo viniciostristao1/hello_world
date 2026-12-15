@@ -3,6 +3,7 @@ import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
 import 'package:conquista_mundo/models/continente.dart';
 import 'package:conquista_mundo/theme/cores.dart';
 import 'package:conquista_mundo/game/partida.dart';
+import 'package:conquista_mundo/services/jogos_salvos.dart';
 import 'package:flutter/material.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
 import 'package:conquista_mundo/services/recordes.dart';
@@ -1556,7 +1557,67 @@ void main() {
       final ajuda = tester.getRect(find.byKey(const Key('como_jogar')));
       expect(ajuda.left, lessThan(20));
       expect(ajuda.bottom, greaterThan(400 - 20), reason: 'canto de baixo');
+      // o disquete ao lado do ? (pedido do dono, v0.22.0)
+      final disquete = tester.getRect(find.byKey(const Key('salvar_jogo')));
+      expect(disquete.left, greaterThan(ajuda.right));
+      expect(disquete.left - ajuda.right, lessThan(20));
+      expect(disquete.center.dy, closeTo(ajuda.center.dy, 1));
       await tester.pump(const Duration(seconds: 10));
+    },
+  );
+
+  testWidgets(
+    'o disquete (v0.22.0) guarda o jogo daquele momento na lista JOGOS SALVOS; cada toque, uma cópia',
+    (tester) async {
+      final s = await abrir(tester);
+      expect(
+        find.byKey(const Key('salvar_jogo')),
+        findsNothing,
+        reason: 'antes de escolher o país não há o que salvar',
+      );
+      await comecarEm(tester, s, bra);
+      s.partida.estado[bra].tropas = 42;
+      await tester.tap(find.byKey(const Key('salvar_jogo')));
+      for (var k = 0; k < 3; k++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.textContaining('Jogo salvo'), findsOneWidget);
+      s.partida.estado[bra].tropas = 7;
+      await tester.tap(find.byKey(const Key('salvar_jogo')));
+      for (var k = 0; k < 3; k++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final l = (await tester.runAsync(JogosSalvos.carregar))!;
+      expect(l, hasLength(2));
+      expect(
+        [for (final g in l) Partida.deJson(mundo, g.jogo)!.estado[bra].tropas],
+        [closeTo(7, 1), closeTo(42, 1)],
+        reason: 'o mais novo primeiro',
+      );
+    },
+  );
+
+  testWidgets(
+    'no desafio do dia o disquete fica apagado e, tocado, explica que não se salva',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 800);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: JogoScreen(
+            mundo: mundo,
+            config: Config.doDia(DateTime(2026, 12, 15)),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final s = tester.state<JogoScreenState>(find.byType(JogoScreen));
+      await comecarEm(tester, s, bra);
+      await tester.tap(find.byKey(const Key('salvar_jogo')));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('O desafio do dia não se salva: vale uma tentativa só'), findsOneWidget);
+      expect(await tester.runAsync(JogosSalvos.carregar), isEmpty);
     },
   );
 

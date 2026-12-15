@@ -5,6 +5,7 @@ import 'package:conquista_mundo/features/menu/menu_screen.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/models/mundo.dart';
 import 'package:conquista_mundo/services/jogo_salvo.dart';
+import 'package:conquista_mundo/services/jogos_salvos.dart';
 import 'package:conquista_mundo/services/recordes.dart';
 import 'package:conquista_mundo/services/velocidade_salva.dart';
 import 'package:flutter/material.dart';
@@ -319,6 +320,112 @@ void main() {
         isNull,
         reason: 'o salvo inválido foi apagado',
       );
+    },
+  );
+
+  /// Uma lista de jogos salvos pelo disquete, como o `JogosSalvos` grava.
+  String guardados(List<(int, Map<String, dynamic>)> l) => jsonEncode([
+    for (final (id, jogo) in l)
+      {
+        'id': id,
+        'data': DateTime.fromMillisecondsSinceEpoch(id).toIso8601String(),
+        'jogo': jogo,
+      },
+  ]);
+
+  testWidgets(
+    'JOGOS SALVOS (v0.22.0): sem jogos, explica o disquete; com jogos, lista, apaga com confirmação '
+    'e abre o escolhido',
+    (tester) async {
+      await abrir(tester);
+      await tester.tap(find.byKey(const Key('jogos_salvos')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('sem_jogos_salvos')), findsOneWidget);
+      await tester.tap(find.text('Fechar'));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final mundo = carregarMundoDeTeste();
+      final velho = DateTime(2026, 12, 14, 20, 5).millisecondsSinceEpoch;
+      final novo = DateTime(2026, 12, 15, 18, 42).millisecondsSinceEpoch;
+      SharedPreferences.setMockInitialValues({
+        JogosSalvos.chave: guardados([
+          (novo, jogoSalvo(mundo, jogado: 7 * 60.0, dom: 0.77)),
+          (velho, {...jogoSalvo(mundo), 'sig': 'mapa-antigo'}),
+        ]),
+      });
+      await tester.pumpWidget(const SizedBox());
+      await abrir(tester);
+      expect(find.text('JOGOS SALVOS · 2'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('jogos_salvos')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Simples · Normal · 6 jogadores'), findsNWidgets(2));
+      expect(
+        find.text('15/12 18:42 · 7 min jogados · 77% do mundo'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('não abre mais'),
+        findsOneWidget,
+        reason: 'o de outro mapa fica apagado',
+      );
+      // apagar pede um 2º toque
+      await tester.tap(find.byKey(Key('apagar_$velho')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.byKey(Key('confirmar_apagar_$velho')));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(Key('guardado_$velho')), findsNothing);
+      expect((await tester.runAsync(JogosSalvos.carregar))!.single.id, novo);
+      // abrir: o jogo volta de onde foi salvo, pausado
+      await tester.tap(find.byKey(Key('guardado_$novo')));
+      for (var k = 0; k < 4; k++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      final tela = tester.state<JogoScreenState>(find.byType(JogoScreen));
+      expect(
+        tela.partida.estado[mundo.indiceDe('BRA')!].tropas,
+        closeTo(77, 0.5),
+      );
+      expect(tela.jogado, closeTo(420, 1));
+      expect(tela.pausado, isTrue);
+      expect(
+        (await tester.runAsync(JogosSalvos.carregar))!,
+        hasLength(1),
+        reason: 'abrir não tira o jogo da lista: dá para voltar a ele',
+      );
+    },
+  );
+
+  testWidgets(
+    'abrir um jogo salvo com um jogo em andamento pergunta antes (o em andamento será apagado)',
+    (tester) async {
+      final mundo = carregarMundoDeTeste();
+      final id = DateTime(2026, 12, 15, 9).millisecondsSinceEpoch;
+      SharedPreferences.setMockInitialValues({
+        JogoSalvo.chave: jsonEncode(jogoSalvo(mundo)),
+        JogosSalvos.chave: guardados([(id, jogoSalvo(mundo, jogado: 60))]),
+      });
+      await abrir(tester);
+      await tester.tap(find.byKey(const Key('jogos_salvos')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(Key('guardado_$id')));
+      for (var k = 0; k < 3; k++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(find.text('Abrir o jogo salvo?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cancelar_abrir')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(JogoScreen), findsNothing);
+      expect(await tester.runAsync(JogoSalvo.carregar), isNotNull);
     },
   );
 
