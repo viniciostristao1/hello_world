@@ -190,18 +190,62 @@ extension RegrasMercado on Partida {
     Dificuldade.dificil => _em.p.margemMercado.dificil,
   };
 
-  /// Aviões que [f] pode dar agora: os dos países sem ataque a caminho (v0.21.1: antes o jogador dava
-  /// também os de país sob ataque e podia esvaziar a defesa sem ver). A IA, além disso, só o que
-  /// sobra, como no reforço: até a fração `reforcoAliado` do nível.
+  /// Aviões que [f] pode dar agora: metade dos aviões de cada um dos 2 países dele com mais aviões e
+  /// sem ataque a caminho (`origensDosAvioes`). A IA, além disso, só o que sobra, como no reforço:
+  /// até a fração `reforcoAliado` do nível.
+  ///
+  /// História: até a v0.21.0 saíam também de país sob ataque; até a v0.21.3, dos países mais perto
+  /// de quem comprava, e o mais perto podia ficar vazio. Pedido do dono (v0.21.4): "aviões vendidos
+  /// não pode esvaziar país. Sugiro tirar 50% dos 2 países com mais aviões".
   int avioesParaTroca(int f) {
-    var total = 0, livres = 0;
-    for (final i in _palco) {
-      if (estado[i].dono != f) continue;
-      total += estado[i].inteiras;
-      if (_hostilIndo(f, i) == 0) livres += estado[i].inteiras;
+    var livres = 0;
+    for (final i in _fontesDaTroca(f)) {
+      livres += estado[i].inteiras ~/ 2;
     }
     if (f == kJogador) return livres;
+    var total = 0;
+    for (final i in _palco) {
+      if (estado[i].dono == f) total += estado[i].inteiras;
+    }
     return math.min(livres, (total * nivel(f).reforcoAliado).floor());
+  }
+
+  /// Os até 2 países de [f] com mais aviões e sem ataque a caminho (os que dão aviões numa troca).
+  List<int> _fontesDaTroca(int f) {
+    final l = [
+      for (final i in _palco)
+        if (estado[i].dono == f &&
+            estado[i].inteiras >= 2 &&
+            _hostilIndo(f, i) == 0)
+          i,
+    ];
+    l.sort((a, b) {
+      final c = estado[b].inteiras.compareTo(estado[a].inteiras);
+      return c != 0 ? c : a.compareTo(b);
+    });
+    return l.take(2).toList();
+  }
+
+  /// De onde sairiam agora [qtd] aviões que [f] dá numa troca, como (país, aviões): dos 2 países
+  /// dele com mais aviões, metade de cada, nunca mais que a metade dos aviões de um país (o outro
+  /// completa o que faltar). Pedido do dono (v0.21.4): nenhum país fica vazio. A tela mostra isso
+  /// antes de aceitar ("Brasil 20 · Argentina 10").
+  List<(int, int)> origensDosAvioes(int f, int qtd) {
+    final fontes = _fontesDaTroca(f);
+    if (fontes.isEmpty || qtd < 1) return const [];
+    final teto = [for (final i in fontes) estado[i].inteiras ~/ 2];
+    final q = List.filled(fontes.length, 0);
+    if (fontes.length == 1) {
+      q[0] = math.min(qtd, teto[0]);
+    } else {
+      q[0] = math.min((qtd + 1) ~/ 2, teto[0]);
+      q[1] = math.min(qtd - q[0], teto[1]);
+      q[0] = math.min(qtd - q[1], teto[0]);
+    }
+    return [
+      for (var k = 0; k < fontes.length; k++)
+        if (q[k] > 0) (fontes[k], q[k]),
+    ];
   }
 
   /// Dinheiro que [f] pode dar agora (a IA guarda o da dívida que está para vencer).
@@ -293,7 +337,9 @@ extension RegrasMercado on Partida {
   /// a quantidade com que ela aceitaria ([precisa]); para aviões pedidos, quantos o aliado com mais
   /// sobra dá ([maxAvioes]). [podem] = IAs com quem a troca é possível (relação, item e lugar).
   /// Conferência pedida pelo dono (v0.21.1): a tela avisa antes de pôr na mesa uma proposta que
-  /// ninguém aceita.
+  /// ninguém aceita. [porIA] (v0.21.4, a tela mostra cada IA pelo símbolo): para cada IA de [podem],
+  /// se aceita e, se não, com quanto aceitaria: dando pelo menos [darPeloMenos] (você dá dinheiro ou
+  /// aviões) ou pedindo até [receberAte] (você pede dinheiro ou aviões); nível por nível, nenhum dos dois.
   ({
     List<int> aceitam,
     List<int> podem,
@@ -302,9 +348,12 @@ extension RegrasMercado on Partida {
     double vale,
     int? precisa,
     int maxAvioes,
+    List<({int f, bool aceita, int? darPeloMenos, int? receberAte})> porIA,
   })
   previaProposta(Oferta da, Oferta quer) {
     final aceitam = <int>[], podem = <int>[];
+    final porIA =
+        <({int f, bool aceita, int? darPeloMenos, int? receberAte})>[];
     int? perto;
     var falta = double.infinity, pede = 0.0, vale = 0.0;
     var maxAvioes = 0;
@@ -317,9 +366,22 @@ extension RegrasMercado on Partida {
       }
       if (!_temOferta(f, quer) || !_cabeOferta(f, da)) continue;
       podem.add(f);
-      final p = valorDado(f, quer) * (1 + margemMercado(f));
+      final m = 1 + margemMercado(f);
+      final p = valorDado(f, quer) * m;
       final v = valorRecebido(f, da);
       if (v >= p) aceitam.add(f);
+      int? dar, ate;
+      if (!da.item.nivel) {
+        final u = da.item == ItemMercado.avioes ? valorAviaoPara(f) : 1.0;
+        dar = (p / u - 1e-9).ceil();
+      } else if (!quer.item.nivel) {
+        final u = valorDado(f, Oferta(quer.item, 1));
+        final tem = quer.item == ItemMercado.avioes
+            ? avioesParaTroca(f)
+            : dinheiroParaTroca(f).floor();
+        ate = math.min(tem, (v / (u * m) + 1e-9).floor());
+      }
+      porIA.add((f: f, aceita: v >= p, darPeloMenos: dar, receberAte: ate));
       if (p - v < falta) {
         falta = p - v;
         perto = f;
@@ -342,6 +404,7 @@ extension RegrasMercado on Partida {
       vale: vale,
       precisa: precisa,
       maxAvioes: maxAvioes,
+      porIA: porIA,
     );
   }
 
@@ -411,32 +474,15 @@ extension RegrasMercado on Partida {
   }
 
   /// Aviões da troca voam de verdade, como o reforço: para o país de [para] que mais precisa, saindo
-  /// dos países de [de] mais perto dele, nunca de país com ataque a caminho. Levam a marca
+  /// dos 2 países de [de] com mais aviões, no máximo metade de cada (`origensDosAvioes`), nunca de
+  /// país com ataque a caminho. Levam a marca
   /// da entrega: se o país de destino não é mais de [para] quando chegam, seguem para outro país
   /// dele (`_chegada`).
   void _mandarAvioes(int de, int para, int qtd) {
     final destino = destinoDeReforco(para);
     if (destino == null) return;
-    final alvo = mundo.territorios[destino].ancora;
-    final fontes =
-        [
-          for (final i in _palco)
-            if (estado[i].dono == de &&
-                estado[i].inteiras >= 1 &&
-                _hostilIndo(de, i) == 0)
-              i,
-        ]..sort((a, b) {
-          final da = (mundo.territorios[a].ancora - alvo).distance;
-          final db = (mundo.territorios[b].ancora - alvo).distance;
-          return da.compareTo(db);
-        });
-    var falta = qtd;
-    for (final o in fontes) {
-      if (falta <= 0) break;
-      final q = math.min(falta, estado[o].inteiras);
-      if (q < 1) continue;
+    for (final (o, q) in origensDosAvioes(de, qtd)) {
       _decolar(o, destino, q, entrega: para);
-      falta -= q;
     }
   }
 
@@ -571,10 +617,16 @@ extension RegrasMercado on Partida {
     final ameacada = sobAtaque(f);
     final livre = dinheiroParaTroca(f);
     final vaIA = valorAviaoPara(f), vaJog = valorAviaoPara(kJogador);
-    // sob ataque: compra aviões (de aliado). Paga entre o que vale para você e o máximo dela.
+    // sob ataque: compra aviões (de aliado). Paga entre o que vale para você e o máximo dela. Pede
+    // no máximo o que você pode dar (v0.21.4: metade dos seus 2 países com mais aviões).
     if (ameacada && livre >= 20) {
       final n = dez(
-        math.min(p.avioesPorTroca, livre * (1 + m) / vaIA).toDouble(),
+        math
+            .min(
+              math.min(p.avioesPorTroca, livre * (1 + m) / vaIA),
+              avioesParaTroca(kJogador),
+            )
+            .toDouble(),
       );
       final preco = math.min(
         meio(n * vaJog, n * vaIA / (1 + m)),

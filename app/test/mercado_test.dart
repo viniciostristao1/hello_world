@@ -8,7 +8,9 @@ import 'ajuda.dart';
 /// Mercado mundial do modo Economia (fase 3 do plano; skill `mercado-mundial`).
 void main() {
   final mundo = carregarMundoDeTeste();
-  final bra = idx(mundo, 'BRA'), arg = idx(mundo, 'ARG');
+  final bra = idx(mundo, 'BRA'),
+      arg = idx(mundo, 'ARG'),
+      bol = idx(mundo, 'BOL');
 
   Partida nova({int adversarios = 2}) {
     final p = Partida.nova(
@@ -410,31 +412,48 @@ void main() {
       },
     );
 
-    test(
-      'o jogador dá aviões ao aliado: saem do país dele mais perto do destino',
-      () {
-        final p = nova();
-        final e = p.eco!;
-        p.aliancas.add({kJogador, 1});
-        p.estado[bra].tropas = 30;
-        p.estado[arg]
-          ..dono = kJogador
-          ..tropas = 30;
-        e.dinheiro[1] = 500;
+    test('o jogador dá aviões ao aliado: saem dos 2 países com mais aviões, no máximo metade de cada '
+        '(pedido do dono, v0.21.4: nenhum país fica vazio)', () {
+      final p = nova();
+      final e = p.eco!;
+      p.aliancas.add({kJogador, 1});
+      p.estado[bra].tropas = 60;
+      p.estado[arg]
+        ..dono = kJogador
+        ..tropas = 30;
+      p.estado[bol]
+        ..dono = kJogador
+        ..tropas = 10;
+      // metade do Brasil (30) + metade da Argentina (15); a Bolívia, 3ª, não entra
+      expect(p.avioesParaTroca(kJogador), 45);
+      // metade de 40 de cada; a Argentina só tem 15 para dar, o Brasil completa
+      expect(p.origensDosAvioes(kJogador, 40), [(bra, 25), (arg, 15)]);
+      expect(p.origensDosAvioes(kJogador, 20), [(bra, 10), (arg, 10)]);
+      e.dinheiro[1] = 500;
+      expect(
         p.publicarProposta(
           kJogador,
-          const Oferta(avi, 40),
+          const Oferta(avi, 50),
           const Oferta(din, 60),
-        );
-        expect(
-          p.aceitarProposta(e.propostas.single.id, 1),
-          RespostaMercado.trocou,
-        );
-        expect(p.esquadroes.fold<int>(0, (s, x) => s + x.quantidade), 40);
-        expect(p.esquadroes.every((x) => x.dono == kJogador), isTrue);
-        expect(e.dinheiro[kJogador], 60);
-      },
-    );
+        ),
+        RespostaMercado.semRecurso,
+      );
+      p.publicarProposta(
+        kJogador,
+        const Oferta(avi, 40),
+        const Oferta(din, 60),
+      );
+      expect(
+        p.aceitarProposta(e.propostas.single.id, 1),
+        RespostaMercado.trocou,
+      );
+      expect(p.esquadroes.fold<int>(0, (s, x) => s + x.quantidade), 40);
+      expect(p.esquadroes.every((x) => x.dono == kJogador), isTrue);
+      expect(p.estado[bra].tropas, closeTo(35, 1e-9));
+      expect(p.estado[arg].tropas, closeTo(15, 1e-9));
+      expect(p.estado[bol].tropas, closeTo(10, 1e-9));
+      expect(e.dinheiro[kJogador], 60);
+    });
   });
 
   group('conferência da proposta (v0.21.1)', () {
@@ -445,13 +464,17 @@ void main() {
       p.estado[bra].tropas = 50;
       p.estado[arg]
         ..dono = kJogador
-        ..tropas = 30;
+        ..tropas = 60;
       // um ataque da IA 2 a caminho do Brasil
       final ia2 = paisDa(p, 2);
       p.estado[ia2].tropas = 60;
       p.enviar([ia2], bra, 2);
       expect(p.ataquesA(kJogador), isNotEmpty);
-      expect(p.avioesParaTroca(kJogador), 30, reason: 'só os da Argentina');
+      expect(
+        p.avioesParaTroca(kJogador),
+        30,
+        reason: 'só a metade da Argentina',
+      );
       expect(
         p.publicarProposta(
           kJogador,
@@ -473,6 +496,7 @@ void main() {
       final saidas = p.esquadroes.where((x) => x.dono == kJogador).toList();
       expect(saidas.map((x) => x.origem).toSet(), {arg});
       expect(p.estado[bra].tropas, closeTo(50, 1e-9));
+      expect(p.estado[arg].tropas, closeTo(30, 1e-9));
     });
 
     test(
@@ -561,7 +585,8 @@ void main() {
         final e = p.eco!;
         e.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
         final ia = paisDa(p, 1), ia2 = paisDa(p, 2);
-        p.estado[bra].tropas = 50;
+        // 60 no Brasil: você pode dar a metade, 30 (v0.21.4); com 50, ela pediria só 20
+        p.estado[bra].tropas = 60;
         // a IA 1 sob ataque da IA 2: avião vale \$3 para ela, \$2 para você
         p.estado[ia].tropas = 10;
         p.estado[ia2].tropas = 60;

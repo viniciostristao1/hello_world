@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-15 — v0.21.4 (Mercado no layout A, aviões dos 2 maiores países)
+- **Causa:** o dono achou o Mercado escrito demais e pediu sugestões em figura; escolheu pelo print o layout A (não sabia a letra). E pediu que avião vendido não esvaziasse país: "tirar 50% dos 2 países com mais aviões".
+- **Mudou:** `_MercadoDialog` reescrito (`_Ficha`, `_EmblemaMercado`, `_seloGanho`, `_linha` com anel e origem, `_lado` com botões de ícone, `_conferencia`/`_quem` com `previaProposta.porIA`, regras no ?); `origensDosAvioes` e `_fontesDaTroca` (2 maiores sem ataque, metade da troca de cada, teto de 50% por país) usados por `avioesParaTroca` e `_mandarAvioes`; a IA atacada pede no máximo o que o jogador pode dar.
+- **Lição:** as sugestões de layout saíram dos próprios widgets do jogo renderizados em PNG (fonte Roboto e ícones carregados com `FontLoader` no teste), e a tela real depois ficou igual ao desenho aprovado; o mesmo arquivo de prévia virou a conferência em 640×360 e 900×405. Mudar a regra de quantos aviões o jogador pode dar mexe na proposta da IA (ela pedia 30 e o jogador só tinha 25: nenhuma proposta), por isso a IA passou a pedir o que cabe.
+
 ## 2026-12-15 — v0.21.3 (graça das IAs por nível)
 - **Causa:** o dono achou 30 s sem ataque das IAs vantagem demais para ele e pediu fácil 30 s, normal 25 s, difícil 20 s.
 - **Mudou:** `kGracaIA` saiu; `Dificuldade.graca` (30/25/20) e a jogada da IA confere `nivel(f).graca`; guia do Economia ("Primeiros 20 a 30 s") e teste da graça nos 3 níveis.

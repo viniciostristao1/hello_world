@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.21.4 — 2026-12-15
+- **Mercado novo, com menos texto e mais figura** (o layout que você escolheu): as propostas ficam em linhas à esquerda, com o símbolo de quem propõe (visto azul = aliado), o que dá ⇄ o que quer em ícones, um selo com quanto você ganha ("+$30"), um anel com o tempo que falta e o botão Aceitar (ou o cadeado "Aliança", se só aliado pode aceitar). À direita você monta a sua: Dou e Quero tocando nos ícones, o selo do seu ganho com uma linha curta ("vira o 2º nível de Fábrica em Brasil") e cada IA pelo símbolo, acesa se aceita agora ou apagada com o quanto pediria. As regras foram para o botão ?.
+- **Aviões vendidos não esvaziam país:** saem dos seus 2 países com mais aviões, metade de cada, e nunca mais que a metade dos aviões de um país. A proposta mostra de onde saem ("Brasil 20 · Argentina 10"). Vale também para as IAs, e a IA atacada pede no máximo o que você pode dar.
+
 ## v0.21.3 — 2026-12-15
 - **As IAs começam a jogar mais cedo nos níveis mais altos:** fácil aos 30 s de jogo (como antes), normal aos 25 s e difícil aos 20 s (no relógio a 0,5×: 1:00, 0:50 e 0:40). Antes eram 30 s em todos, e dava tempo de você pegar vários países sem resposta. Vale para todos os modos, a campanha e o desafio do dia.
 

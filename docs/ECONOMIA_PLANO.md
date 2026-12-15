@@ -148,11 +148,19 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   a da IA atacada comprando aviões, e o 1º ataque a uma IA sai entre 36 e 45 s. Com a mesa conferida a cada 1 s, a
   1ª proposta sai entre 36 e 49 s (mediana 39 s: 1:18 no relógio a 0,5×; 21 de 24 sementes até 45 s), todas de
   aviões (pedem aliança). Mais cedo, só com propostas que não fazem sentido ou com as IAs atacando antes dos 30 s.
-- **De onde saem os aviões do jogador** (v0.21.1, pergunta do dono): dos países dele mais perto do destino, nunca de
-  país com ataque a caminho (`avioesParaTroca` e `_mandarAvioes` contam só esses), e só quando a troca acontece.
-- **Tela (v0.21.2):** a linha "Para você: dá ≈ $X (…) e recebe ≈ $Y (vira o 2º nível de Fábrica, em Brasil). Ganha
-  ≈ $Z." (custo de reposição do jogador) substitui o "valor para a IA"; cada proposta de IA na mesa diz "para você:
-  +$X"; a conferência diz com quanto a IA mais perto aceitaria ("Com $138, Vermelhos aceitaria").
+- **De onde saem os aviões de quem dá** (v0.21.1, pergunta do dono; regra da v0.21.4, pedido do dono: "aviões
+  vendidos não pode esvaziar país. Sugiro tirar 50% dos 2 países com mais aviões"): dos 2 países com mais aviões e
+  sem ataque a caminho, metade da troca de cada, nunca mais que a metade dos aviões de um país (o outro completa);
+  vale para o jogador e para as IAs (`origensDosAvioes`, `avioesParaTroca`, `_mandarAvioes`), e só quando a troca
+  acontece. A IA atacada pede no máximo o que o jogador pode dar. Até a v0.21.3 saíam dos mais perto do destino, e
+  o mais perto podia ficar vazio.
+- **Tela (v0.21.4, layout A escolhido pelo dono entre 3 desenhos: "menos escrito e mais figuras"):** mesa à
+  esquerda, uma linha por proposta (símbolo de quem propõe com visto azul se aliado, ícone e quantidade do que dá ⇄
+  do que quer, selo do ganho do jogador "+$30", anel do prazo, Aceitar ou cadeado "Aliança"; embaixo, de onde saem
+  os aviões do jogador); à direita, Dou e Quero em 4 botões de ícone com − e +, o selo do ganho com uma linha curta
+  ("vira o 2º nível de Fábrica em Brasil · saem de Brasil 20") e cada IA pelo símbolo (acesa com anel verde se
+  aceita; apagada com o quanto pediria, `previaProposta.porIA`). O texto das regras foi para o botão ?. Substitui
+  as frases "Para você: dá ≈ …" da v0.21.2.
 - **Tela:** botão da loja ao lado do dinheiro, com o número de propostas que você pode aceitar; avisos de proposta
   aceita e de proposta nova para você. A proposta nova começa em "$160 por 1 nível de Fábrica" (uma IA de qualquer
   nível que perca um 1º nível aceita). Desde a v0.21.1: a quantidade de aviões diz "N aviões" (era só o número, e o

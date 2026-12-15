@@ -228,7 +228,8 @@ class ComoJogarEconomia extends StatelessWidget {
                       'A IA aceita se ganhar com a troca: a fácil quer ${pct(p.margemMercado.facil)} '
                       'de lucro, a normal ${pct(p.margemMercado.normal)} e a difícil '
                       '${pct(p.margemMercado.dificil)}. As propostas das IAs só aparecem se valem '
-                      'para os dois, e dividem o ganho com você: cada uma diz "para você: +\$X". '
+                      'para os dois, e dividem o ganho com você: o selo verde em cada uma diz '
+                      'quanto você ganha ("+\$30"). '
                       'Na sua proposta, dá para pedir mais (até o mínimo da IA).',
                     ),
                     _Item(
@@ -249,10 +250,11 @@ class ComoJogarEconomia extends StatelessWidget {
                       'acabar no caminho, eles atacam você.',
                     ),
                     const _P(
-                      'Os aviões que você dá saem dos seus países mais perto de quem aceitar, nunca '
-                      'de país sob ataque, e só quando a troca acontece. Ao montar a proposta, a '
-                      'janela diz quanto você ganha ou perde e se alguém aceitaria agora; se não, '
-                      'com quanto a IA mais perto aceitaria.',
+                      'Os aviões que você dá saem dos seus 2 países com mais aviões, no máximo a '
+                      'metade de cada (nenhum fica vazio), nunca de país sob ataque, e só quando a '
+                      'troca acontece; a proposta mostra de onde ("Brasil 20 · Argentina 10"). Ao '
+                      'montar a sua, o selo diz quanto você ganha ou perde, e cada IA aparece pelo '
+                      'símbolo: acesa se aceita agora, apagada com o quanto pediria.',
                     ),
                     _P(
                       'Quando abre: as IAs aceitam propostas desde que começam a jogar (fácil aos '

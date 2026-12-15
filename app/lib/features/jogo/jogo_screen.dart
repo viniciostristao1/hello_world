@@ -2411,9 +2411,158 @@ String _textoPublicar(RespostaMercado r) => switch (r) {
   _ => 'O jogo acabou.',
 };
 
-/// Economia: o Mercado mundial. À esquerda, as propostas na mesa (aceitar as dos outros, retirar as
-/// suas); à direita, montar uma proposta nova. Regras do dono: aliado troca tudo; neutro, só nível por
-/// dinheiro; em guerra, nada; Educação nunca.
+/// Cor e ícone de cada item do Mercado. Pedido do dono (v0.21.4, layout A escolhido entre 3
+/// desenhos): menos escrito e mais figura; as IAs só pelo símbolo.
+const Map<ItemMercado, Color> _corItem = {
+  ItemMercado.avioes: Color(0xFF1E88E5),
+  ItemMercado.dinheiro: Color(0xFF2E7D32),
+  ItemMercado.fabrica: Color(0xFFE65100),
+  ItemMercado.infra: Color(0xFF00897B),
+};
+
+const Map<ItemMercado, IconData> _iconeItem = {
+  ItemMercado.avioes: Icons.flight,
+  ItemMercado.dinheiro: Icons.attach_money,
+  ItemMercado.fabrica: Icons.factory,
+  ItemMercado.infra: Icons.add_road,
+};
+
+const Map<ItemMercado, String> _rotuloItem = {
+  ItemMercado.avioes: 'Aviões',
+  ItemMercado.dinheiro: 'Dinheiro',
+  ItemMercado.fabrica: 'Fábrica',
+  ItemMercado.infra: 'Infraestrutura',
+};
+
+/// A quantidade de uma oferta ao lado do ícone: "$110", "30", "1".
+String _qtdDaOferta(Oferta o) =>
+    o.item == ItemMercado.dinheiro ? '\$${o.qtd}' : '${o.qtd}';
+
+/// Ícone de um item num quadradinho da cor dele, com a quantidade ao lado.
+class _Ficha extends StatelessWidget {
+  const _Ficha(
+    this.item,
+    this.texto, {
+    super.key,
+    this.tamanho = 24,
+    this.fonte = 15,
+  });
+
+  final ItemMercado item;
+  final String texto;
+  final double tamanho;
+  final double fonte;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: tamanho,
+        height: tamanho,
+        decoration: BoxDecoration(
+          color: _corItem[item],
+          borderRadius: BorderRadius.circular(tamanho * 0.28),
+        ),
+        child: Icon(_iconeItem[item], color: Colors.white, size: tamanho * 0.7),
+      ),
+      if (texto.isNotEmpty) ...[
+        SizedBox(width: tamanho * 0.22),
+        Text(
+          texto,
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: fonte),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Símbolo de uma IA (o nome aparece ao segurar o dedo), com o visto azul de aliado.
+class _EmblemaMercado extends StatelessWidget {
+  const _EmblemaMercado(
+    this.f, {
+    this.aliado = false,
+    this.apagado = false,
+    this.tamanho = 28,
+  });
+
+  final int f;
+  final bool aliado;
+  final bool apagado;
+  final double tamanho;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: aliado ? '${nomeDe(f)} (aliado)' : nomeDe(f),
+    child: Opacity(
+      opacity: apagado ? 0.35 : 1,
+      child: SizedBox(
+        width: tamanho + 5,
+        height: tamanho + 3,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            EmblemaIcone(f, tamanho: tamanho),
+            if (aliado)
+              Positioned(
+                right: 0,
+                top: -2,
+                child: Container(
+                  width: tamanho * 0.45,
+                  height: tamanho * 0.45,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E88E5),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Icon(
+                    Icons.check,
+                    size: tamanho * 0.32,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Selo do seu ganho numa troca: verde "+$30", laranja "−$11", cinza "±$0".
+Widget _seloGanho(double g, {double fonte = 13, Key? key}) {
+  final v = g.round();
+  final cor = v > 0
+      ? const Color(0xFF2E7D32)
+      : v < 0
+      ? const Color(0xFFE65100)
+      : Colors.black45;
+  return Container(
+    key: key,
+    padding: EdgeInsets.symmetric(horizontal: fonte * 0.55, vertical: 2),
+    decoration: BoxDecoration(
+      color: cor,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      '${v > 0 ? '+' : (v < 0 ? '−' : '±')}\$${v.abs()}',
+      style: TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w900,
+        fontSize: fonte,
+      ),
+    ),
+  );
+}
+
+/// "Brasil 20 · Argentina 10": de onde saem os seus aviões.
+String _textoOrigens(Partida p, List<(int, int)> o) =>
+    o.map((x) => '${p.mundo.territorios[x.$1].nome} ${x.$2}').join(' · ');
+
+/// Economia: o Mercado mundial (layout A do dono, v0.21.4). À esquerda, a mesa: uma linha por
+/// proposta (símbolo de quem propõe, o que dá ⇄ o que quer, o seu ganho, o tempo que falta e
+/// Aceitar); à direita, montar a sua: Dou e Quero pelos ícones, o seu ganho e quais IAs aceitariam.
+/// Regras do dono: aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada; Educação nunca.
 class _MercadoDialog extends StatefulWidget {
   const _MercadoDialog({required this.partida});
 
@@ -2438,13 +2587,6 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     _ => 1,
   };
 
-  static const _rotulos = {
-    ItemMercado.avioes: 'Aviões',
-    ItemMercado.dinheiro: 'Dinheiro',
-    ItemMercado.fabrica: 'Fábrica',
-    ItemMercado.infra: 'Infra',
-  };
-
   @override
   Widget build(BuildContext context) {
     final p = widget.partida, e = p.eco!;
@@ -2453,29 +2595,45 @@ class _MercadoDialogState extends State<_MercadoDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 900),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
+                  const Icon(Icons.storefront, size: 22),
+                  const SizedBox(width: 6),
                   const Text(
                     'Mercado',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} · aviões livres: ${p.avioesParaTroca(kJogador)}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  const SizedBox(width: 10),
+                  _chip(
+                    'mercado_dinheiro',
+                    'Seu dinheiro',
+                    ItemMercado.dinheiro,
+                    '${e.dinheiro[kJogador].floor()}',
                   ),
-                  TextButton(
+                  _chip(
+                    'mercado_avioes',
+                    'Aviões que você pode dar: metade dos seus 2 países com mais aviões, '
+                        'fora os que estão sob ataque',
+                    ItemMercado.avioes,
+                    '${p.avioesParaTroca(kJogador)}',
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    key: const Key('regras_mercado'),
+                    tooltip: 'Como funciona',
+                    onPressed: () => _regras(context, p),
+                    icon: const Icon(Icons.help_outline),
+                  ),
+                  IconButton(
                     key: const Key('fechar_mercado'),
+                    tooltip: 'Fechar',
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Fechar'),
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),
@@ -2495,9 +2653,20 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: SingleChildScrollView(child: mesa)),
-                        const VerticalDivider(),
-                        Expanded(child: SingleChildScrollView(child: nova)),
+                        Expanded(
+                          flex: 11,
+                          child: SingleChildScrollView(child: mesa),
+                        ),
+                        const VerticalDivider(width: 18),
+                        Expanded(
+                          flex: 9,
+                          child: SingleChildScrollView(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: nova,
+                            ),
+                          ),
+                        ),
                       ],
                     );
                   },
@@ -2505,39 +2674,100 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               ),
               // rodapé fixo: na tela deitada (~360 de altura) o corpo rola, e o botão de pôr na mesa
               // não pode sumir embaixo
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _mensagem ?? '',
-                      key: const Key('mercado_msg'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _mensagem ?? '',
+                        key: const Key('mercado_msg'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    key: const Key('publicar_proposta'),
-                    onPressed: _da == _quer || p.acabou
-                        ? null
-                        : () => setState(() {
-                            _mensagem = _textoPublicar(
-                              p.publicarProposta(
-                                kJogador,
-                                Oferta(_da, _qtdDa),
-                                Oferta(_quer, _qtdQuer),
-                              ),
-                            );
-                          }),
-                    child: const Text('Pôr na mesa'),
-                  ),
-                  const SizedBox(width: 8),
-                ],
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: const Key('publicar_proposta'),
+                      onPressed: _da == _quer || p.acabou
+                          ? null
+                          : () => setState(() {
+                              _mensagem = _textoPublicar(
+                                p.publicarProposta(
+                                  kJogador,
+                                  Oferta(_da, _qtdDa),
+                                  Oferta(_quer, _qtdQuer),
+                                ),
+                              );
+                            }),
+                      child: const Text('Pôr na mesa'),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Valor no topo da janela (dinheiro, aviões que você pode dar), com o ícone do item.
+  Widget _chip(String chave, String dica, ItemMercado item, String valor) =>
+      Tooltip(
+        message: dica,
+        child: Container(
+          key: Key(chave),
+          margin: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.fromLTRB(3, 3, 9, 3),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: _Ficha(item, valor, tamanho: 20, fonte: 14),
+        ),
+      );
+
+  /// O texto das regras, que saiu da janela (pedido do dono: menos escrito), no botão ?.
+  void _regras(BuildContext context, Partida p) {
+    final e = p.eco!;
+    String pct(double m) => '${(m * 100).round()}%';
+    String precos(List<int> c) =>
+        c.map((v) => _dinheiro(v.toDouble())).join(', ');
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Como funciona o Mercado'),
+        content: SingleChildScrollView(
+          child: Text(
+            'Cada proposta mostra quem propõe (o símbolo; o visto azul é aliado), o que dá ⇄ o '
+            'que quer e, no selo, quanto você ganha. O anel é o tempo que falta para ela sair da '
+            'mesa; o cadeado diz que só um aliado pode aceitar.\n\n'
+            'Cada lado vale o que custaria repor, para quem troca: dinheiro 1 por 1; avião '
+            '~${_dinheiro(e.p.valorAviao)} (~${_dinheiro(e.p.valorAviao * (1 + e.p.urgenciaAviao))} '
+            'para quem está sob ataque); um nível vale, para quem recebe, o preço do próximo nível no '
+            'país onde ele cai (Fábrica ${precos(e.p.custoFabrica)}; Infraestrutura '
+            '${precos(e.p.custoInfra)}) e, para quem dá, o do nível que perde. A IA aceita se ganhar '
+            'de ${pct(e.p.margemMercado.facil)} a ${pct(e.p.margemMercado.dificil)} (pelo nível '
+            'dela). As propostas das IAs só aparecem se valem para os dois.\n\n'
+            'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se '
+            'negocia.\n\n'
+            'Os aviões que você dá saem dos seus 2 países com mais aviões, no máximo a metade de '
+            'cada (nunca de país sob ataque), e só quando a troca acontece. Eles voam de verdade: se '
+            'o país de destino cair no caminho, vão para outro país de quem comprou; se a aliança '
+            'acabar, atacam.',
+            key: const Key('regras_mercado_texto'),
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Fechar'),
+          ),
+        ],
       ),
     );
   }
@@ -2565,15 +2795,11 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'NA MESA',
-          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-        ),
         if (outras.isEmpty && minhas.isEmpty)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Nenhuma proposta agora. As IAs põem propostas aos poucos; ponha a sua ao lado.',
+              'Nenhuma proposta agora. As IAs põem as delas aos poucos; monte a sua ao lado.',
               style: TextStyle(fontSize: 13, color: Colors.black54),
             ),
           ),
@@ -2582,156 +2808,189 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     );
   }
 
+  /// Uma proposta na mesa, numa linha: quem ⇄ o quê, o seu ganho, o tempo e o botão; embaixo, de
+  /// onde saem os seus aviões e por que não dá para aceitar (se for o caso).
   Widget _linha(Partida p, Proposta x) {
+    final e = p.eco!;
     final minha = x.de == kJogador;
     final r = minha ? RespostaMercado.naoPode : p.podeAceitar(x, kJogador);
-    final rel = minha
-        ? ''
-        : switch (p.relacao(x.de, kJogador)) {
-            Relacao.aliada => ' (aliado)',
-            Relacao.neutra => ' (neutro)',
-            Relacao.guerra => ' (em guerra)',
-          };
+    final pode = r == RespostaMercado.trocou;
+    final soAlianca =
+        !minha &&
+        r == RespostaMercado.naoPode &&
+        !p.emGuerra(x.de, kJogador) &&
+        p.viva(x.de);
+    // o seu ganho: na sua, recebe o que quer e dá o que oferece; na da IA, ao contrário
+    final g = minha
+        ? p.ganhoDe(kJogador, da: x.da, recebe: x.quer)
+        : p.ganhoDe(kJogador, da: x.quer, recebe: x.da);
+    final seus = minha ? x.da : x.quer;
+    final origens = seus.item == ItemMercado.avioes
+        ? p.origensDosAvioes(kJogador, seus.qtd)
+        : const <(int, int)>[];
+    final motivo = !minha && !pode && !soAlianca ? _motivoMercado(p, x, r) : '';
+    final resto = ((x.expira - p.tempo) / e.p.prazoProposta).clamp(0.0, 1.0);
     return Container(
       key: Key('proposta_${x.id}'),
       margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+      padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
       decoration: BoxDecoration(
-        color: minha ? const Color(0xFFEDE7F6) : const Color(0xFFFFF3C4),
-        borderRadius: BorderRadius.circular(12),
+        color: minha
+            ? const Color(0xFFEDE7F6)
+            : pode
+            ? const Color(0xFFFFF3C4)
+            : const Color(0xFFF1ECDD),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: Cores.cor(x.de),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  minha ? 'Sua proposta' : '${nomeDe(x.de)}$rel',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (minha)
+                        Tooltip(
+                          message: 'Sua proposta',
+                          child: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: Cores.cor(kJogador),
+                            child: const Icon(
+                              Icons.person,
+                              size: 17,
+                              color: Colors.white,
+                            ),
+                          ),
+                        )
+                      else
+                        _EmblemaMercado(
+                          x.de,
+                          aliado: p.aliados(kJogador, x.de),
+                        ),
+                      const SizedBox(width: 8),
+                      _Ficha(x.da.item, _qtdDaOferta(x.da)),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 5),
+                        child: Icon(
+                          Icons.swap_horiz,
+                          size: 18,
+                          color: Colors.black54,
+                        ),
+                      ),
+                      _Ficha(x.quer.item, _qtdDaOferta(x.quer)),
+                      const SizedBox(width: 8),
+                      _seloGanho(g, key: Key('ganho_${x.id}')),
+                    ],
                   ),
                 ),
-                Text(
-                  minha
-                      ? 'Você dá ${x.da}, quer ${x.quer}'
-                      : 'Dá ${x.da}, quer ${x.quer}',
-                  style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(width: 6),
+              Tooltip(
+                message: 'Sai da mesa em ${_mmss(x.expira - p.tempo)}',
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    key: Key('prazo_${x.id}'),
+                    value: resto,
+                    strokeWidth: 2.5,
+                    backgroundColor: Colors.black12,
+                    color: Colors.black45,
+                  ),
                 ),
-                Text(
-                  '${!minha && r != RespostaMercado.trocou ? _motivoMercado(p, x, r) : 'Sai da mesa em ${_mmss(x.expira - p.tempo)}'}'
-                  '${minha ? '' : _ganhoNaMesa(p.ganhoDe(kJogador, da: x.quer, recebe: x.da))}',
-                  key: Key('linha2_${x.id}'),
-                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+              const SizedBox(width: 6),
+              if (minha)
+                IconButton(
+                  key: Key('retirar_${x.id}'),
+                  tooltip: 'Retirar da mesa',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(() {
+                    p.retirarProposta(x.id, kJogador);
+                    _mensagem = 'Proposta retirada.';
+                  }),
+                  icon: const Icon(Icons.delete_outline),
+                )
+              else
+                FilledButton(
+                  key: Key('aceitar_${x.id}'),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: pode
+                      ? () => setState(() {
+                          final ok =
+                              p.aceitarProposta(x.id, kJogador) ==
+                              RespostaMercado.trocou;
+                          _mensagem = ok
+                              ? 'Troca feita: você deu ${x.quer} e recebeu ${x.da}.'
+                              : 'Não deu para trocar.';
+                        })
+                      : null,
+                  child: soAlianca
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.lock, size: 15),
+                            SizedBox(width: 4),
+                            Text('Aliança'),
+                          ],
+                        )
+                      : const Text('Aceitar'),
                 ),
-              ],
-            ),
+            ],
           ),
-          if (minha)
-            TextButton(
-              key: Key('retirar_${x.id}'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+          if (origens.isNotEmpty || motivo.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 38, top: 1),
+              child: Row(
+                key: Key('linha2_${x.id}'),
+                children: [
+                  if (origens.isNotEmpty) ...[
+                    const Icon(
+                      Icons.flight_takeoff,
+                      size: 13,
+                      color: Colors.black54,
+                    ),
+                    const SizedBox(width: 3),
+                  ],
+                  Flexible(
+                    child: Text(
+                      [
+                        if (origens.isNotEmpty) _textoOrigens(p, origens),
+                        if (motivo.isNotEmpty) motivo,
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              onPressed: () => setState(() {
-                p.retirarProposta(x.id, kJogador);
-                _mensagem = 'Proposta retirada.';
-              }),
-              child: const Text('Retirar'),
-            )
-          else
-            FilledButton(
-              key: Key('aceitar_${x.id}'),
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              onPressed: r == RespostaMercado.trocou
-                  ? () => setState(() {
-                      final ok =
-                          p.aceitarProposta(x.id, kJogador) ==
-                          RespostaMercado.trocou;
-                      _mensagem = ok
-                          ? 'Troca feita: você deu ${x.quer} e recebeu ${x.da}.'
-                          : 'Não deu para trocar.';
-                    })
-                  : null,
-              child: const Text('Aceitar'),
             ),
         ],
       ),
     );
   }
 
-  /// Quanto a proposta de uma IA vale para você, na linha de baixo dela (v0.21.2).
-  static String _ganhoNaMesa(double g) => g.abs() < 0.5
-      ? ''
-      : ' · para você: ${g > 0 ? '+' : '−'}${_dinheiro(g.abs().roundToDouble())}';
-
-  /// Um nível, para a tela: "o 2º nível de Fábrica, em Brasil".
-  String _qualNivel(Partida p, ItemMercado item, int? pais, {int soma = 0}) {
-    final ev = item.evolucao!;
-    if (pais == null) return item.nome;
-    final n = p.eco!.nivel(ev, pais) + soma;
-    return 'o $nº nível de ${ev.nome}, em ${p.mundo.territorios[pais].nome}';
-  }
-
-  /// "Para você": quanto você dá e recebe pelo custo de reposição (o que custaria repor ou construir)
-  /// e se ganha ou perde. Substitui o "valor para a IA" da v0.21.0 (pedido do dono, v0.21.2: conferir
-  /// se os valores fazem sentido).
-  String _paraVoce(Partida p) {
-    final da = Oferta(_da, _qtdDa), quer = Oferta(_quer, _qtdQuer);
-    final dou = p.valorDado(kJogador, da),
-        recebo = p.valorRecebido(kJogador, quer);
-    final qualDa = _da.nivel
-        ? ' (${_qualNivel(p, _da, p.paisQuePerde(kJogador, _da.evolucao!))})'
-        : '';
-    final qualQuer = _quer.nivel
-        ? ' (vira ${_qualNivel(p, _quer, p.paisQueGanha(kJogador, _quer.evolucao!), soma: 1)})'
-        : '';
-    final g = recebo - dou;
-    final saldo = g.abs() < 0.5
-        ? 'Empata.'
-        : '${g > 0 ? 'Ganha' : 'Perde'} ≈ ${_dinheiro(g.abs().roundToDouble())}.';
-    return 'Para você: dá ≈ ${_dinheiro(dou.roundToDouble())}$qualDa e recebe '
-        '≈ ${_dinheiro(recebo.roundToDouble())}$qualQuer. $saldo';
-  }
-
-  /// Montar uma proposta: o que você dá, o que quer, quanto vale para você e quem pode aceitar.
+  /// Montar uma proposta: Dou e Quero pelos ícones, o seu ganho e quem aceitaria.
   Widget _nova(Partida p) {
     final e = p.eco!;
-    String pct(double m) => '${(m * 100).round()}%';
-    final cf = e.p.custoFabrica, ci = e.p.custoInfra;
-    String precos(List<int> c) =>
-        c.map((v) => _dinheiro(v.toDouble())).join(', ');
-    final quem = _da == _quer
-        ? 'Escolha itens diferentes.'
-        : (_da == ItemMercado.dinheiro && _quer.nivel) ||
-              (_quer == ItemMercado.dinheiro && _da.nivel)
-        ? 'Aliados e neutros podem aceitar.'
-        : 'Só um aliado pode aceitar.';
-    final (prevista, aceita) = _quemAceita(p);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'NOVA PROPOSTA (fica ${_mmss(e.p.prazoProposta)} na mesa)',
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-        ),
         const SizedBox(height: 4),
         _lado(
-          'Você dá',
+          'Dou',
           'da',
           _da,
           _qtdDa,
@@ -2746,8 +3005,9 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             _ => null,
           },
         ),
+        const SizedBox(height: 6),
         _lado(
-          'Você quer',
+          'Quero',
           'quer',
           _quer,
           _qtdQuer,
@@ -2757,93 +3017,206 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           }),
           (q) => setState(() => _qtdQuer = q),
         ),
-        // conferência antes de pôr na mesa (pedido do dono, v0.21.1): quem aceitaria agora
-        Container(
-          margin: const EdgeInsets.only(bottom: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: aceita ? const Color(0xFFD7F5DD) : const Color(0xFFFFE6C7),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            prevista,
-            key: const Key('quem_aceita'),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-        ),
-        if (_da != _quer)
-          Text(
-            '${_paraVoce(p)} $quem',
-            key: const Key('valor_justo'),
-            style: const TextStyle(fontSize: 12),
-          ),
-        const SizedBox(height: 4),
-        Text(
-          'Cada lado vale o que custaria repor, para quem troca: dinheiro 1 por 1; avião '
-          '~${_dinheiro(e.p.valorAviao)} (~${_dinheiro(e.p.valorAviao * (1 + e.p.urgenciaAviao))} '
-          'para quem está sob ataque); um nível vale, para quem recebe, o preço do próximo nível no '
-          'país onde ele cai (Fábrica ${precos(cf)}; Infraestrutura ${precos(ci)}) e, para quem dá, '
-          'o do nível que perde. A IA aceita se ganhar de ${pct(e.p.margemMercado.facil)} a '
-          '${pct(e.p.margemMercado.dificil)} (pelo nível dela). As propostas das IAs só aparecem se '
-          'valem para os dois, e dividem o ganho com você; na sua, dá para pedir mais. '
-          'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se negocia. '
-          'O número ao lado de "Aviões" é a quantidade. Os aviões que você dá saem dos seus países '
-          'mais perto de quem aceitar, nunca de país sob ataque, e só quando a troca acontece. Aviões '
-          'voam de verdade: se o país de destino cair no caminho, vão para outro país do comprador; '
-          'se a aliança acabar, atacam.',
-          style: const TextStyle(fontSize: 11, color: Colors.black54),
-        ),
+        const SizedBox(height: 8),
+        _conferencia(p),
       ],
     );
   }
 
-  /// Texto da conferência (`Partida.previaProposta`) e se alguém aceitaria agora.
-  (String, bool) _quemAceita(Partida p) {
+  /// Por que a proposta nem dá para pôr na mesa (itens iguais, você não tem, sem lugar); null = dá.
+  String? _bloqueio(Partida p) {
     final e = p.eco!;
-    final da = Oferta(_da, _qtdDa), quer = Oferta(_quer, _qtdQuer);
-    if (_da == _quer) {
-      return ('Escolha itens diferentes nos dois lados.', false);
-    }
-    if (!p.temParaTrocar(kJogador, da)) {
-      return (
-        switch (_da) {
-          ItemMercado.avioes =>
-            'Você tem só ${p.avioesParaTroca(kJogador)} aviões livres (fora de país sob ataque).',
-          ItemMercado.dinheiro =>
-            'Você tem só ${_dinheiro(e.dinheiro[kJogador])}.',
-          _ => 'Você não tem ${_da.nome} para dar.',
-        },
-        false,
-      );
+    if (_da == _quer) return 'Escolha itens diferentes nos dois lados.';
+    if (!p.temParaTrocar(kJogador, Oferta(_da, _qtdDa))) {
+      return switch (_da) {
+        ItemMercado.avioes =>
+          'Você pode dar só ${p.avioesParaTroca(kJogador)} aviões agora (metade dos seus 2 '
+              'países com mais aviões, fora os sob ataque).',
+        ItemMercado.dinheiro =>
+          'Você tem só ${_dinheiro(e.dinheiro[kJogador])}.',
+        _ => 'Você não tem ${_da.nome} para dar.',
+      };
     }
     if (_quer.nivel && p.paisQueGanha(kJogador, _quer.evolucao!) == null) {
-      return ('Você não tem país com lugar para mais um ${_quer.nome}.', false);
+      return 'Você não tem país com lugar para mais um ${_quer.nome}.';
     }
+    return null;
+  }
+
+  /// O que acontece com você, em poucas palavras: "vira o 2º nível de Fábrica em Brasil",
+  /// "saem de Brasil 20 · Argentina 10".
+  String _detalhe(Partida p) {
+    final partes = <String>[];
+    if (_quer.nivel) {
+      final ev = _quer.evolucao!, i = p.paisQueGanha(kJogador, ev);
+      if (i != null) {
+        partes.add(
+          'vira o ${p.eco!.nivel(ev, i) + 1}º nível de ${ev.nome} em '
+          '${p.mundo.territorios[i].nome}',
+        );
+      }
+    }
+    if (_da.nivel) {
+      final ev = _da.evolucao!, i = p.paisQuePerde(kJogador, ev);
+      if (i != null) {
+        partes.add(
+          'sai o ${p.eco!.nivel(ev, i)}º nível de ${ev.nome} de '
+          '${p.mundo.territorios[i].nome}',
+        );
+      }
+    }
+    if (_da == ItemMercado.avioes) {
+      final o = p.origensDosAvioes(kJogador, _qtdDa);
+      if (o.isNotEmpty) partes.add('saem de ${_textoOrigens(p, o)}');
+    }
+    if (_quer == ItemMercado.avioes) {
+      partes.add(
+        'cada avião vale ${_dinheiro(p.valorAviaoPara(kJogador))} para você',
+      );
+    }
+    return partes.join(' · ');
+  }
+
+  /// O seu ganho com a proposta e, embaixo, cada IA que pode fazer a troca: acesa com o anel verde
+  /// se aceita agora; apagada com o quanto pediria (ou "—" se nada a faz aceitar).
+  Widget _conferencia(Partida p) {
+    final bloqueio = _bloqueio(p);
+    if (bloqueio != null) {
+      return Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFE6C7),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          bloqueio,
+          key: const Key('quem_aceita'),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+      );
+    }
+    final da = Oferta(_da, _qtdDa), quer = Oferta(_quer, _qtdQuer);
+    final g = p.ganhoDe(kJogador, da: da, recebe: quer);
     final r = p.previaProposta(da, quer);
-    if (r.aceitam.isNotEmpty) {
-      return ('Aceitaria agora: ${r.aceitam.map(nomeDe).join(', ')}.', true);
-    }
-    final perto = r.maisPerto;
-    if (perto != null) {
-      final nome = nomeDe(perto);
-      return (
-        switch (_da) {
-          ItemMercado.dinheiro =>
-            'Ninguém aceita agora. Com ${_dinheiro(r.precisa!.toDouble())}, $nome aceitaria.',
-          ItemMercado.avioes =>
-            'Ninguém aceita agora. Com ${r.precisa} aviões, $nome aceitaria.',
-          _ =>
-            'Ninguém aceita agora: o seu nível vale ≈ ${_dinheiro(r.vale.roundToDouble())} '
-                'para $nome, que pede ≈ ${_dinheiro(r.pede.ceilToDouble())}.',
-        },
-        false,
-      );
-    }
-    if (_quer == ItemMercado.avioes && r.maxAvioes > 0) {
-      return (
-        'Nenhum aliado tem $_qtdQuer aviões sobrando agora: no máximo ${r.maxAvioes}.',
-        false,
-      );
+    final detalhe = _detalhe(p);
+    final ias = [...r.porIA]
+      ..sort((a, b) => (a.aceita ? 0 : 1).compareTo(b.aceita ? 0 : 1));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          key: const Key('conferencia'),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: g >= -0.5
+                ? const Color(0xFFD7F5DD)
+                : const Color(0xFFFFE6C7),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              _seloGanho(g, fonte: 18, key: const Key('ganho_proposta')),
+              if (detalhe.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    detalhe,
+                    key: const Key('detalhe_proposta'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (ias.isEmpty)
+          Text(
+            _ninguemPode(p, r.maxAvioes),
+            key: const Key('quem_aceita'),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Colors.black54,
+            ),
+          )
+        else
+          Wrap(
+            key: const Key('quem_aceita'),
+            spacing: 6,
+            runSpacing: 4,
+            children: [for (final x in ias) _quem(p, x)],
+          ),
+      ],
+    );
+  }
+
+  /// Uma IA na conferência: o símbolo e "aceita" ou o quanto ela pediria.
+  Widget _quem(
+    Partida p,
+    ({int f, bool aceita, int? darPeloMenos, int? receberAte}) x,
+  ) {
+    const cinza = TextStyle(
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+      color: Colors.black45,
+    );
+    Widget valor(String prefixo, ItemMercado item, int n) =>
+        item == ItemMercado.dinheiro
+        ? Text('$prefixo\$$n', style: cinza)
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$prefixo$n', style: cinza),
+              const Icon(Icons.flight, size: 11, color: Colors.black45),
+            ],
+          );
+    final Widget legenda = x.aceita
+        ? const Text(
+            'aceita',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF2E7D32),
+            ),
+          )
+        : x.darPeloMenos != null
+        ? valor('', _da, x.darPeloMenos!)
+        : x.receberAte != null && x.receberAte! > 0
+        ? valor('até ', _quer, x.receberAte!)
+        : const Text('—', style: cinza);
+    return Column(
+      key: Key('ia_${x.f}'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: x.aceita ? const Color(0xFF2E7D32) : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
+          child: _EmblemaMercado(
+            x.f,
+            aliado: p.aliados(kJogador, x.f),
+            apagado: !x.aceita,
+            tamanho: 24,
+          ),
+        ),
+        legenda,
+      ],
+    );
+  }
+
+  /// Nenhuma IA pode fazer a troca: por quê.
+  String _ninguemPode(Partida p, int maxAvioes) {
+    if (_quer == ItemMercado.avioes && maxAvioes > 0) {
+      return 'Nenhum aliado tem $_qtdQuer aviões sobrando agora: no máximo $maxAvioes.';
     }
     final soAliado =
         !((_da == ItemMercado.dinheiro && _quer.nivel) ||
@@ -2853,14 +3226,12 @@ class _MercadoDialogState extends State<_MercadoDialog> {
         if (p.viva(f) && p.aliados(kJogador, f)) f,
     ].isNotEmpty;
     if (soAliado && !temAliado) {
-      return (
-        'Só um aliado faz essa troca, e você não tem aliado agora (painel Jogadores).',
-        false,
-      );
+      return 'Só um aliado faz essa troca, e você não tem aliado agora (painel Jogadores).';
     }
-    return ('Nenhuma IA tem $quer para dar agora.', false);
+    return 'Nenhuma IA tem ${Oferta(_quer, _qtdQuer)} para dar agora.';
   }
 
+  /// Uma linha de Dou ou Quero: os 4 itens em botões de ícone e a quantidade (− e +).
   Widget _lado(
     String titulo,
     String chave,
@@ -2869,19 +3240,29 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     ValueChanged<ItemMercado> aoItem,
     ValueChanged<int> aoQtd, {
     int? maximo,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  }) {
+    final seletor = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Text(
-              titulo,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+        for (final i in ItemMercado.values)
+          Padding(
+            padding: const EdgeInsets.only(right: 5),
+            child: _botaoItem(chave, i, i == item, () => aoItem(i)),
+          ),
+      ],
+    );
+    final Widget quantidade = item.nivel
+        ? Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            child: Text(
+              '1 nível',
+              key: Key('${chave}_qtd'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
-            const Spacer(),
-            if (!item.nivel) ...[
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               IconButton(
                 key: Key('${chave}_menos'),
                 visualDensity: VisualDensity.compact,
@@ -2890,12 +3271,25 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                     : null,
                 icon: const Icon(Icons.remove_circle_outline),
               ),
-              // quantidade, com a unidade: "70 aviões" (o dono leu "70" como preço por avião)
-              Text(
-                item == ItemMercado.dinheiro ? '\$$qtd' : '$qtd aviões',
-                key: Key('${chave}_qtd'),
-                style: const TextStyle(fontWeight: FontWeight.w900),
-              ),
+              // a quantidade com a unidade: "$140" ou o avião e "30" (o dono leu "70" sozinho
+              // como preço por avião)
+              if (item == ItemMercado.dinheiro)
+                Text(
+                  '\$$qtd',
+                  key: Key('${chave}_qtd'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                  ),
+                )
+              else
+                _Ficha(
+                  item,
+                  '$qtd',
+                  key: Key('${chave}_qtd'),
+                  tamanho: 20,
+                  fonte: 16,
+                ),
               IconButton(
                 key: Key('${chave}_mais'),
                 visualDensity: VisualDensity.compact,
@@ -2905,29 +3299,73 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                     : null,
                 icon: const Icon(Icons.add_circle_outline),
               ),
-            ] else
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('1 nível', style: TextStyle(fontSize: 13)),
-              ),
-          ],
-        ),
-        Wrap(
-          spacing: 6,
+            ],
+          );
+    final rotulo = SizedBox(
+      width: 50,
+      child: Text(
+        titulo,
+        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth >= 350) {
+          return Row(children: [rotulo, seletor, const Spacer(), quantidade]);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final i in ItemMercado.values)
-              ChoiceChip(
-                key: Key('${chave}_${i.name}'),
-                label: Text(_rotulos[i]!),
-                selected: item == i,
-                showCheckmark: false,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) => aoItem(i),
-              ),
+            Row(
+              children: [
+                rotulo,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: seletor,
+                  ),
+                ),
+              ],
+            ),
+            Align(alignment: Alignment.centerRight, child: quantidade),
           ],
+        );
+      },
+    );
+  }
+
+  /// Botão de um item: o ícone na cor dele; escolhido, cheio.
+  Widget _botaoItem(
+    String chave,
+    ItemMercado i,
+    bool marcado,
+    VoidCallback aoTocar,
+  ) {
+    final cor = _corItem[i]!;
+    return Tooltip(
+      message: _rotuloItem[i]!,
+      child: Material(
+        key: Key('${chave}_${i.name}'),
+        color: marcado ? cor : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: marcado ? cor : Colors.black12, width: 1.5),
         ),
-      ],
-    ),
-  );
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: aoTocar,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Icon(
+              _iconeItem[i],
+              size: 22,
+              color: marcado ? Colors.white : cor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
