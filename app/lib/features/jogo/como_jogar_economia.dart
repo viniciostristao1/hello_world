@@ -217,18 +217,27 @@ class ComoJogarEconomia extends StatelessWidget {
                       'Neutro só troca nível por dinheiro. Em guerra, nada. Educação não se negocia.',
                     ),
                     _P(
+                      'Cada lado vale o que custaria repor, para quem troca. Dinheiro, 1 por 1. '
+                      'Avião, ${d(p.valorAviao)}, e ${d(p.valorAviao * (1 + p.urgenciaAviao))} para '
+                      'quem está sob ataque. Um nível vale, para quem recebe, o preço do próximo '
+                      'nível no país onde ele cai (Fábrica ${d(fab[0])}, ${d(fab[1])}, ${d(fab[2])}; '
+                      'Infraestrutura ${d(inf[0])}, ${d(inf[1])}, ${d(inf[2])}) e, para quem dá, o '
+                      'do nível que perde.',
+                    ),
+                    _P(
                       'A IA aceita se ganhar com a troca: a fácil quer ${pct(p.margemMercado.facil)} '
                       'de lucro, a normal ${pct(p.margemMercado.normal)} e a difícil '
-                      '${pct(p.margemMercado.dificil)}. Avião vale ${d(p.valorAviao)}. Um nível: a '
-                      'IA paga o preço do 1º nível (Fábrica ${d(fab.first)}, Infraestrutura '
-                      '${d(inf.first)}) e cobra o custo do nível que ela perde, mais o lucro.',
+                      '${pct(p.margemMercado.dificil)}. As propostas das IAs só aparecem se valem '
+                      'para os dois, e dividem o ganho com você: cada uma diz "para você: +\$X". '
+                      'Na sua proposta, dá para pedir mais (até o mínimo da IA).',
                     ),
                     _Item(
                       'Onde está a vantagem',
-                      'comprar da IA um nível que vira o seu 2º ou 3º. Ex.: a IA normal vende um 1º '
-                          'nível de Fábrica por ${d(compraNivelNormal)}; no seu país ele vira o 2º, '
-                          'que custaria ${d(fab[1])} construir. Os dois lados ganham. Construir para '
-                          'vender, ao contrário, sempre perde.',
+                      'um nível que vira o 2º ou 3º de quem recebe. Ex.: a IA normal vende um 1º '
+                          'nível de Fábrica por pelo menos ${d(compraNivelNormal)}; no seu país ele '
+                          'vira o 2º, que custaria ${d(fab[1])} construir. Ao contrário também: '
+                          'quem já tem Fábrica paga mais pela sua. A IA atacada paga mais por '
+                          'avião, e a segura vende a você quando você está sob ataque.',
                     ),
                     const _P(
                       'O nível comprado cai no país que o jogo escolhe: a Fábrica no seu país que '
@@ -242,12 +251,15 @@ class ComoJogarEconomia extends StatelessWidget {
                     const _P(
                       'Os aviões que você dá saem dos seus países mais perto de quem aceitar, nunca '
                       'de país sob ataque, e só quando a troca acontece. Ao montar a proposta, a '
-                      'janela diz se alguém aceitaria agora e, se não, quanto a IA mais barata pede.',
+                      'janela diz quanto você ganha ou perde e se alguém aceitaria agora; se não, '
+                      'com quanto a IA mais perto aceitaria.',
                     ),
                     _P(
                       'Quando abre: as IAs aceitam propostas desde os ${kGracaIA.round()} s de jogo e '
-                      'põem as delas a partir dos ${p.inicioPropostasIA.round()} s (no relógio, o '
-                      'dobro a 0,5×). Algumas só um aliado pode aceitar: faça a aliança para pegar.',
+                      'põem as delas a partir dos ${p.inicioPropostasIA.round()} s, quando têm uma '
+                      'troca boa para os dois: no começo, a IA atacada comprando aviões (a 1ª costuma '
+                      'sair perto dos 40 s; no relógio, o dobro a 0,5×). Troca de aviões só um aliado '
+                      'aceita: faça a aliança para pegar.',
                     ),
                     _P(
                       'Depois de uma troca, a mesma IA espera ${p.esperaMercado.round()} s para '

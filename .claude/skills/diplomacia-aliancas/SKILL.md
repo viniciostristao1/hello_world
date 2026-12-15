@@ -81,6 +81,6 @@ Resposta curta para o celular: o que mudou na regra, em quais níveis, o que é 
 Não existem mais (tirados em 14/12/2026): só aliado, neutro e inimigo; guerra declarada faz a IA atacar esse inimigo de preferência; sair de uma aliança não tem punição. Resta uma regra do Realista: a IA bem mais forte às vezes declara guerra a um aliado fraco (`_traicaoDaIA`, 1/2,5/5% por rodada), inclusive ao jogador; na missão isso só antecipa a guerra que ele teria de declarar. A skill `modo-realista` guarda os tipos de território.
 
 ## Alianças dinâmicas (v0.11.0)
-- Eliminado sai da aliança em `_recontar` e libera a vaga (máx. 3 vivos); o painel o mostra só no rodapé.
+- Eliminado sai da aliança em `_recontar` e libera a vaga (máx. 3 vivos); o painel o mostra apagado no rodapé "Eliminados". Sem território mas com aviões no ar (ainda vivo e na aliança): apagado no grupo, "sem território: só aviões no ar", e grupo todo assim fica "Sem território" com os botões apagados (v0.21.2, pedido do dono; `_fora`, chave `fora_N`). Fora do Mercado também.
 - A IA aliada sai da aliança com `kChanceSairAlianca` (4% por rodada); não subir sem pedido do dono.
 - Convite pendente de IA cai se a aliança dela ganha um inimigo do jogador.

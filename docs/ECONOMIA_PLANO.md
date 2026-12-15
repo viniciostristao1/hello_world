@@ -12,7 +12,7 @@ alcance saiu e de onde vêm os números).
 
 ## 1. Ideia
 Um terceiro modo, **Economia**, ao lado de Simples e Realista. Ele **nasce do Realista**: herda os 3 tipos de
-território (Potência, Comum, Remoto), a neblina, o número do mapa já com a defesa e as regras da v0.18.3 (capital ×2,
+território (Potência, Comum, Remoto), a neblina, o número do mapa já com a defesa e as regras da v0.18.3 (capital ×2, ×3 desde a v0.21.2,
 IAs só jogam após 30 s). **Não herda as melhorias do Realista** (Fortaleza, Porto, Aeroporto, Depósito): no Economia as
 evoluções são só Fábrica, Infraestrutura e Educação. **O Simples e o Realista não mudam em nada.**
 
@@ -94,10 +94,23 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   Vender a um neutro pode fortalecer quem vai atacar.
 - Imposto de importação/exportação: **fora** da primeira versão (ideia da fase 5).
 
-### 4.1 Como ficou no jogo (v0.20.0, nível pelo custo real na v0.21.0; números em `ParametrosEconomia`, regras em `mercado.dart`)
+### 4.1 Como ficou no jogo (v0.20.0; custo real na v0.21.0; custo de reposição para os dois lados na v0.21.2; números em `ParametrosEconomia`, regras em `mercado.dart`)
 - **Valor justo:** avião = $2. A IA aceita se recebe ≥ dá × (1 + margem): fácil 5%, normal 15%, difícil 30%. Com
   margem dos dois lados, comprar e revender à mesma IA sempre perde.
-- **Nível pelo custo real** (v0.21.0, decisão do dono: "pode corrigir"). Na v0.20.0 o nível tinha preço fixo
+- **Custo de reposição para os dois lados** (v0.21.2, pedido do dono: "Infraestrutura custa $80, não faz sentido a IA
+  me oferecer $69"; "as propostas têm que fazer sentido para as IAs, elas devem ver vantagem"). Cada lado vale o que
+  custaria repor **para quem troca**: dinheiro 1 por 1; avião $2, ou $3 para quem está sob ataque (`urgenciaAviao`
+  0,5; sob ataque = avião inimigo a caminho de um país seu, `sobAtaque`); nível, para quem recebe, o preço do próximo
+  nível no país onde ele cai (`valorRecebido(f, …)`: 1º, 2º ou 3º) e, para quem dá, o do nível que perde
+  (`valorDado`). A IA aceita se recebe ≥ dá × (1 + margem). **A IA só propõe o que serve aos dois** (`_propostasDaIA`):
+  lucro dela pela margem, ganho do jogador (`ganhoDe`) e o jogador tem o que ela pede; o preço **divide o ganho ao
+  meio** entre o mínimo dela e o máximo do jogador (na própria proposta, o jogador pode pedir até o mínimo dela). Ex.:
+  sua Infraestrutura de 1º nível (repor: $80) para uma IA cuja Infraestrutura vira o 2º ($160; paga até $139): $110.
+  Sem Infraestrutura, a dela viraria o 1º ($80; pagaria até $69, e você perde $80): não propõe. Construir para vender
+  a quem já tem o nível dá lucro, mas o dinheiro sai da IA (que tem pouco: $12 a $60 aos 50 s) e ela fica mais forte;
+  é comércio, não dinheiro do nada. Entre IAs não há troca; quem fica **sem território** sai do Mercado (a proposta
+  dele sai da mesa), mesmo com aviões no ar.
+- **Nível pelo custo real** (v0.21.0, decisão do dono: "pode corrigir"; o lado de quem recebe mudou na v0.21.2, acima). Na v0.20.0 o nível tinha preço fixo
   (Fábrica $180, Infraestrutura $120), e isso abria uma bomba de dinheiro: construir uma Fábrica de 1º nível por $120 e
   vender a uma IA normal por $156 dava +$36, repetível a cada 30 s com cada IA, até neutra. Agora:
   - o nível que a IA **recebe** vale o preço do 1º nível (Fábrica $120, Infraestrutura $80), o jeito mais barato de ter
@@ -119,10 +132,11 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
 - **Troca de nível:** o doador perde o nível no país dele de nível mais baixo; o receptor ganha no país onde a IA
   compraria (Fábrica no que mais produz e não está cheio; Infraestrutura na maior base). Sem país com lugar, não troca.
 - **IA na mesa:** na jogada (desde os 30 s, `kGracaIA`), aceita a primeira proposta que lhe dá lucro. A partir de
-  `inicioPropostasIA` (35 s de jogo), sem proposta aberta, põe uma: com certeza se a mesa não tem proposta de IA,
-  senão às vezes (20%). Sob ataque, compra aviões; com aviões sobrando, vende; com dinheiro sobrando, compra um nível;
-  com a dívida apertando, vende um nível. Prefere o que o jogador pode aceitar já; a de aviões com um neutro fica na
-  mesa com "só aliado" e dá a vez a uma aceitável quando surge. Aviso na tela só da proposta aceitável e, uma vez, da
+  `inicioPropostasIA` (35 s de jogo), sem proposta aberta, põe uma: com certeza se a mesa não tem proposta de IA
+  (conferido a cada 1 s, sem esperar a vez da IA, v0.21.2), senão às vezes (20%). Sob ataque, compra aviões; segura e
+  com aviões sobrando, vende a você quando você está sob ataque; com dinheiro, compra um nível que vira o 2º ou 3º
+  dela; com a dívida apertando, vende um nível. Escolhe a que mais vale para você (sem sortear) e prefere a que você
+  pode aceitar já; a de aviões com um neutro fica na mesa com "só aliado" e dá a vez a uma aceitável quando surge. Aviso na tela só da proposta aceitável e, uma vez, da
   abertura. **As IAs não negociam entre si** (cada uma quer lucro, então uma nunca aceita a proposta da outra); o
   Mercado é entre o jogador e as IAs.
 - **Quando abre** (v0.21.1, pedido do dono: "1:30 de jogo no ritmo x0,50"). Antes a 1ª proposta de IA saía entre 64 e
@@ -130,8 +144,15 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   oferecer. Agora sai entre 35 e 38 s (1:10 a 1:16 a 0,5×; 12 sementes com 4 e com 6 adversários), com 8 a 18
   propostas nos 5 primeiros minutos. As primeiras são quase todas de aviões (pedem aliança); um jogador parado, sem
   aliado e sem nível, só tem uma que pode aceitar a partir de ~138 s.
+  **Na v0.21.2**, com só as propostas que servem aos dois, no começo (ninguém tem nível; IAs com $12 a $60) só existe
+  a da IA atacada comprando aviões, e o 1º ataque a uma IA sai entre 36 e 45 s. Com a mesa conferida a cada 1 s, a
+  1ª proposta sai entre 36 e 49 s (mediana 39 s: 1:18 no relógio a 0,5×; 21 de 24 sementes até 45 s), todas de
+  aviões (pedem aliança). Mais cedo, só com propostas que não fazem sentido ou com as IAs atacando antes dos 30 s.
 - **De onde saem os aviões do jogador** (v0.21.1, pergunta do dono): dos países dele mais perto do destino, nunca de
   país com ataque a caminho (`avioesParaTroca` e `_mandarAvioes` contam só esses), e só quando a troca acontece.
+- **Tela (v0.21.2):** a linha "Para você: dá ≈ $X (…) e recebe ≈ $Y (vira o 2º nível de Fábrica, em Brasil). Ganha
+  ≈ $Z." (custo de reposição do jogador) substitui o "valor para a IA"; cada proposta de IA na mesa diz "para você:
+  +$X"; a conferência diz com quanto a IA mais perto aceitaria ("Com $138, Vermelhos aceitaria").
 - **Tela:** botão da loja ao lado do dinheiro, com o número de propostas que você pode aceitar; avisos de proposta
   aceita e de proposta nova para você. A proposta nova começa em "$160 por 1 nível de Fábrica" (uma IA de qualquer
   nível que perca um 1º nível aceita). Desde a v0.21.1: a quantidade de aviões diz "N aviões" (era só o número, e o
@@ -165,7 +186,7 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 ## 6. Vitória e derrota
 - Vitória: **conquistar o mundo** (não resta inimigo vivo), igual ao jogo livre. Derrota: ficar sem território ou a
   3ª falta da dívida.
-- A economia só decide **quem chega lá**. As regras da v0.18.3 continuam valendo no Economia: capital defende ×2 e as
+- A economia só decide **quem chega lá**. As regras da v0.18.3 continuam valendo no Economia: capital defende ×3 (era ×2; v0.21.2) e as
   IAs só jogam após 30 s (a trava bloqueia a jogada inteira, compras incluídas; com dinheiro inicial 0 não pesa: §14).
 - **Só partida sem limite de tempo** (decisão do dono): no Economia, o passo 4 do NOVO JOGO não oferece 10 min nem
   Relâmpago. Campanha e Desafio do dia ficam fora; **nos Recordes entra desde a v0.20.0**, com o ×1,25 do Realista.
@@ -176,6 +197,9 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   do voltar. Mostra **dinheiro (+ por segundo)**, sem o ícone de banco (v0.21.1), e, se houver, **a dívida** (quanto
   deve e a contagem até vencer; pisca antes da 3ª falta). Tocar no dinheiro abre o **banco** (empréstimo, pagar,
   renovar). Ao lado, o botão da loja abre o **Mercado** (mostra quantas propostas você pode aceitar).
+- **Cartões de evolução (v0.21.2, pedido do dono):** o nível que o país já tem num círculo à direita do nome (era
+  "nível 1/3", que parecia o nível à venda), o preço com "pelo Nº nível", cartão apagado sem dinheiro (o toque diz
+  quanto falta) e confirmação no próprio cartão por 2 s ("Confirmado: 2º nível").
 - **Evoluções:** o botão ⬆ fica **sempre no topo** (pedido do dono, v0.20.0: sumir e aparecer confundia): apagado sem
   país marcado (tocado, dá a dica), amarelo com um país seu marcado, e abre Fábrica, Infraestrutura e Educação com
   preços em dinheiro. O toque no país continua marcando e mandando aviões (no modo automático, distribuindo).
@@ -280,6 +304,13 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
     comprados seguem para outro país do comprador se o destino cai no caminho (§4); avião continua a $2 (o dono achou
     que trocar com aliado "deveria ser mais vantagem"; a vantagem real ficou no nível que cai como 2º ou 3º, e o
     avião de aliado vale pela pressa, não pelo preço; se, jogando, parecer caro, é um número: `valorAviao`).
+
+17. **"Leia o mercado e confira os valores e propostas… elas têm que fazer sentido para as IAs"** (15/12/2026, v0.21.2,
+    com 7 prints): custo de reposição para os dois lados e IA propondo só o que serve aos dois (§4.1); cartões de
+    evolução com o nível num círculo e confirmação de 2 s (§7); jogador sem território apagado no painel; capital ×3
+    (era ×2; "para eu conquistar quero que apareça 150", e o dono da capital continua com os aviões reais). Escolhas
+    do Claude dentro do pedido: avião a $3 sob ataque, preço no meio do ganho, conferir a mesa a cada 1 s; a 1ª
+    proposta ficou em ~39 s de jogo (até 49 s), e não em até 45 s sempre, porque mais cedo nenhuma troca serve aos dois.
 
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem

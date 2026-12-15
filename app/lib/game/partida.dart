@@ -24,8 +24,11 @@ const double kTetoProducao = 99;
 /// Aeroporto: os aviões que saem do território voam nesta vez mais rápido.
 const double kBonusAeroporto = 1.5;
 
-/// Defesa do último território de uma facção (a "capital"): ninguém cai num ataque só.
-const double kDefesaCapital = 2.0;
+/// Defesa do último território de uma facção (a "capital"): ninguém cai num ataque só. Era ×2 na
+/// v0.18.3; ×3 desde a v0.21.2 (pedido do dono: "o jogo como um todo durar mais"). Só pesa para quem
+/// ataca: a capital com 50 aviões precisa de 150 para cair, e o mapa mostra 150 a quem ataca; o dono
+/// dela continua com 50 para jogar.
+const double kDefesaCapital = 3.0;
 
 /// Segundos de jogo em que as IAs ainda não atacam (o jogador se organiza).
 const double kGracaIA = 30;
@@ -393,14 +396,17 @@ class Partida {
   /// Tipo do território [i]: no modo clássico todos são planície (nada muda).
   TipoTerritorio tipo(int i) => _herdaTipos ? _tipos[i] : TipoTerritorio.comum;
 
-  /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza. É o que multiplica a tropa de
-  /// quem é atacado (e o que o mapa mostra como número do alvo).
+  /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza, vezes [kDefesaCapital] se é o
+  /// último da facção. É o que multiplica a tropa de quem é atacado (e o que o mapa mostra como
+  /// número do alvo).
   double defesaDe(int i) =>
       tipo(i).defesa *
       (estado[i].tem(Melhoria.fortaleza) ? 1.5 : 1.0) *
       (_ehCapital(i) ? kDefesaCapital : 1.0);
 
-  /// O último território de uma facção defende em dobro.
+  /// O último território de uma facção é a capital ([kDefesaCapital]).
+  bool ehCapital(int i) => _ehCapital(i);
+
   bool _ehCapital(int i) {
     final d = estado[i].dono;
     return d != kNeutro && d < contagem.length && contagem[d] == 1;

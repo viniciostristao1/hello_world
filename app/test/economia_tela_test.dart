@@ -95,6 +95,14 @@ void main() {
       await tester.tap(find.byKey(const Key('evolucao_fabrica')));
       await bomba(tester);
       expect(find.textContaining('Dinheiro insuficiente'), findsOneWidget);
+      expect(find.text('Faltam \$70'), findsOneWidget, reason: 'no cartão');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('nivel_fabrica')),
+          matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
       eco.dinheiro[kJogador] = 500;
       final tropas = s.partida.estado[bra].tropas;
       await tester.tap(find.byKey(const Key('evolucao_fabrica')));
@@ -103,6 +111,23 @@ void main() {
       expect(eco.dinheiro[kJogador], closeTo(500 - 120, 1e-9));
       expect(s.partida.estado[bra].tropas, tropas);
       expect(find.text('Fábrica nível 1 comprada!'), findsOneWidget);
+      // v0.21.2: o nível num círculo à direita, o preço diz de qual nível é, e o cartão confirma
+      // por 2 s
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('nivel_fabrica')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('pelo 2º nível', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text('Confirmado: 1º nível'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2100));
+      expect(find.byKey(const Key('confirmado_fabrica')), findsNothing);
+      expect(find.byKey(const Key('evolucao_fabrica')), findsOneWidget);
     },
   );
 
@@ -194,8 +219,27 @@ void main() {
       expect(s.pausado, isTrue);
       expect(find.textContaining('Nenhuma proposta agora'), findsOneWidget);
       // padrão: dou $160, quero 1 Fábrica (neutro pode aceitar; uma IA que perde um 1º nível pede
-      // de $126 no fácil a $156 no difícil)
-      expect(find.textContaining('recebe ≈ \$120 a \$480'), findsOneWidget);
+      // de $126 no fácil a $156 no difícil). "Para você": sem Fábrica, ela vira o seu 1º nível,
+      // que custaria $120 construir: perde $40 (v0.21.2, custo de reposição)
+      expect(
+        find.textContaining(
+          'Para você: dá ≈ \$160 e recebe ≈ \$120 (vira o 1º nível de Fábrica, em Brasil). Perde ≈ \$40.',
+        ),
+        findsOneWidget,
+      );
+      eco.niveis[Evolucao.fabrica]![bra] = 1;
+      await tester.tap(find.byKey(const Key('da_menos')));
+      await tester.pump();
+      expect(
+        find.textContaining(
+          'recebe ≈ \$240 (vira o 2º nível de Fábrica, em Brasil). Ganha ≈ \$100.',
+        ),
+        findsOneWidget,
+        reason: 'dá \$140 por um nível que custaria \$240',
+      );
+      await tester.tap(find.byKey(const Key('da_mais')));
+      await tester.pump();
+      eco.niveis[Evolucao.fabrica]![bra] = 0;
       // conferência: nenhuma IA tem Fábrica ainda; com uma de 1º nível, a neutra 1 aceitaria
       expect(
         find.text('Nenhuma IA tem 1 nível de Fábrica para dar agora.'),
@@ -210,7 +254,10 @@ void main() {
         await tester.tap(find.byKey(const Key('da_menos')));
         await tester.pump();
       }
-      expect(find.textContaining('Ninguém aceita agora'), findsOneWidget);
+      expect(
+        find.text('Ninguém aceita agora. Com \$138, ${nomeDe(1)} aceitaria.'),
+        findsOneWidget,
+      );
       for (var k = 0; k < 2; k++) {
         await tester.tap(find.byKey(const Key('da_mais')));
         await tester.pump();
@@ -251,8 +298,12 @@ void main() {
       eco.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
       final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
       eco.niveis[Evolucao.infra]![ia] = 2;
+      // o seu 2º nível: o próximo (o 3º, $320) é o que a Infraestrutura dela vira em Brasil
+      eco.niveis[Evolucao.infra]![bra] = 2;
       eco.divida[1] = Divida(500, p.tempo + 100); // aperto: a IA vende nível
       eco.dinheiro[1] = 0;
+      // a IA só propõe o que você tem para dar
+      eco.dinheiro[kJogador] = 1000;
       p.mercadoIAParaTeste(1);
       final x = eco.propostas.single;
       expect(x.da.item, ItemMercado.infra);
@@ -263,16 +314,22 @@ void main() {
         findsWidgets,
         reason: 'número no botão do Mercado',
       );
-      eco.dinheiro[kJogador] = 1000;
       await tester.tap(find.byKey(const Key('mercado')));
       await bomba(tester);
+      expect(
+        find.textContaining('para você: +\$68'),
+        findsOneWidget,
+        reason: 'vale \$320 para você, paga \$252',
+      );
       await tester.tap(find.byKey(Key('aceitar_${x.id}')));
       await bomba(tester);
-      expect(eco.nivel(Evolucao.infra, bra), 1);
+      expect(eco.nivel(Evolucao.infra, bra), 3);
       expect(eco.nivel(Evolucao.infra, ia), 1);
-      expect(eco.dinheiro[kJogador], 1000 - x.quer.qtd);
-      // a IA perde o 2º nível de Infraestrutura: cobra $160 × 1,15
-      expect(x.quer.qtd, 184);
+      // + a renda dos poucos quadros antes do Mercado pausar
+      expect(eco.dinheiro[kJogador], closeTo(1000 - x.quer.qtd, 1));
+      // a IA perde o 2º nível ($160; pede no mínimo × 1,15 = $184) e para você ele vira o 3º
+      // ($320): divide o ganho ao meio, $252
+      expect(x.quer.qtd, 252);
       expect(find.textContaining('Troca feita'), findsOneWidget);
     },
   );

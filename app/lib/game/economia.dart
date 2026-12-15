@@ -45,6 +45,7 @@ class ParametrosEconomia {
     this.iaUsaEmprestimo = true,
     this.pesosIA = const (fabrica: 1, educacao: 1, infra: 2),
     this.valorAviao = 2,
+    this.urgenciaAviao = 0.5,
     this.margemMercado = const (facil: 0.05, normal: 0.15, dificil: 0.3),
     this.prazoProposta = 90,
     this.propostasDoJogador = 3,
@@ -108,6 +109,11 @@ class ParametrosEconomia {
   /// e o dinheiro não pode virar loja de aviões (plano §2). O nível de Fábrica e de Infraestrutura
   /// não tem valor fixo: vale o custo real (`valorRecebido` e `valorDado` em `mercado.dart`).
   final double valorAviao;
+
+  /// Quanto a mais vale um avião para quem está sob ataque (0,5 = $3 em vez de $2). É o que faz a
+  /// troca de aviões valer para os dois lados (v0.21.2, pedido do dono: "as propostas têm que fazer
+  /// sentido"): quem está seguro dá avião por mais de $2 a quem está sob ataque, e os dois ganham.
+  final double urgenciaAviao;
 
   /// Lucro que a IA exige numa troca, por nível (aceita se recebe ≥ dá × (1 + margem)). Com margem
   /// dos dois lados, comprar e revender à mesma IA sempre perde.
@@ -245,6 +251,9 @@ class EstadoEconomia {
 
   /// Fatos do Mercado para os avisos da tela (propostas aceitas e novas da IA).
   final List<EventoMercado> eventosMercado = [];
+
+  /// Segundos até as IAs conferirem de novo a mesa vazia (`_mercadoAvancar`; não vai no jogo salvo).
+  double relogioMercado = 0;
 
   /// Para o jogo salvo (os números de `p` não vão: são os padrões).
   Map<String, dynamic> toJson() => {
@@ -484,7 +493,7 @@ extension RegrasEconomia on Partida {
         );
       }
     }
-    _mercadoAvancar();
+    _mercadoAvancar(dt);
   }
 
   /// 3ª falta (decisão do dono): o jogador perde; a IA sai do jogo e os países dela ficam neutros

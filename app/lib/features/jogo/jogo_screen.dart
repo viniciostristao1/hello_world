@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -1984,18 +1985,41 @@ class _EvolucoesDialog extends StatefulWidget {
 class _EvolucoesDialogState extends State<_EvolucoesDialog> {
   String? _mensagem;
 
+  /// Confirmação no próprio cartão tocado, por 2 s (pedido do dono, v0.21.2: "ao menos dizer algo
+  /// tipo confirmado por 2 s"): verde ao comprar, laranja quando falta dinheiro.
+  ({Evolucao ev, String texto, bool ok})? _aviso;
+  Timer? _fimAviso;
+
+  @override
+  void dispose() {
+    _fimAviso?.cancel();
+    super.dispose();
+  }
+
+  void _avisar(Evolucao ev, String texto, bool ok) {
+    _aviso = (ev: ev, texto: texto, ok: ok);
+    _fimAviso?.cancel();
+    _fimAviso = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _aviso = null);
+    });
+  }
+
   void _comprar(Evolucao ev) => setState(() {
     final p = widget.partida, i = widget.territorio, e = p.eco!;
     final custo = e.custo(ev, i);
     if (p.evoluir(i, ev, kJogador)) {
       _mensagem = '${ev.nome} nível ${e.nivel(ev, i)} comprada!';
+      _avisar(ev, 'Confirmado: ${e.nivel(ev, i)}º nível', true);
     } else if (p.estado[i].dono != kJogador) {
       _mensagem = 'Este país não é mais seu.';
+      _avisar(ev, 'Não é mais seu', false);
     } else if (custo == null) {
       _mensagem = '${ev.nome} já está no máximo.';
+      _avisar(ev, 'Já no máximo', false);
     } else {
-      _mensagem =
-          'Dinheiro insuficiente: faltam ${_dinheiro((custo - e.dinheiro[kJogador]).ceilToDouble())}.';
+      final falta = _dinheiro((custo - e.dinheiro[kJogador]).ceilToDouble());
+      _mensagem = 'Dinheiro insuficiente: faltam $falta.';
+      _avisar(ev, 'Faltam $falta', false);
     }
   });
 
@@ -2063,59 +2087,157 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
     );
   }
 
-  /// Uma evolução: nome, nível, efeito e o preço do próximo nível (toque compra).
+  /// Uma evolução: nome com o nível que o país já tem num círculo à direita, efeito e o preço do
+  /// próximo nível (toque compra). Pedido do dono (v0.21.2): "nível 1/3" confundia (parecia o nível
+  /// à venda); agora o círculo diz o que já tem e o preço diz de qual nível é. Sem dinheiro, o
+  /// cartão fica apagado, mas o toque explica quanto falta (botão fixo, nunca some).
   Widget _cartao(Evolucao ev) {
     final e = widget.partida.eco!, i = widget.territorio;
     final custo = e.custo(ev, i);
-    final max = e.p.custos(ev).length;
+    final nivel = e.nivel(ev, i);
+    final semDinheiro = custo != null && e.dinheiro[kJogador] < custo;
+    final aviso = _aviso?.ev == ev ? _aviso : null;
     return Material(
-      color: custo == null ? const Color(0xFFE0E0E0) : const Color(0xFFFFF3C4),
+      color: custo == null
+          ? const Color(0xFFE0E0E0)
+          : semDinheiro
+          ? const Color(0xFFF1EBD6)
+          : const Color(0xFFFFF3C4),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: Colors.black12),
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: Key('evolucao_${ev.name}'),
-        borderRadius: BorderRadius.circular(14),
-        onTap: custo == null ? null : () => _comprar(ev),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                ev.nome,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
+        onTap: () => _comprar(ev),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ev.nome,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Container(
+                        key: Key('nivel_${ev.name}'),
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: nivel > 0
+                              ? const Color(0xFFFFC94D)
+                              : Colors.white,
+                          border: Border.all(
+                            color: nivel > 0
+                                ? const Color(0xFF8A5A00)
+                                : Colors.black26,
+                            width: 2,
+                          ),
+                        ),
+                        child: Text(
+                          '$nivel',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            color: nivel > 0 ? Colors.black : Colors.black38,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 44,
+                    child: Text(
+                      ev.efeito,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: custo == null
+                              ? 'Máximo'
+                              : _dinheiro(custo.toDouble()),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: semDinheiro ? Colors.black45 : null,
+                          ),
+                        ),
+                        if (custo != null)
+                          TextSpan(
+                            text: '  pelo ${nivel + 1}º nível',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.black54,
+                            ),
+                          ),
+                      ],
+                    ),
+                    key: Key('preco_${ev.name}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            if (aviso != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Container(
+                    key: Key('confirmado_${ev.name}'),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(6),
+                    color: aviso.ok
+                        ? const Color(0xEE2E7D32)
+                        : const Color(0xEEE65100),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          aviso.ok ? Icons.check_circle : Icons.info_outline,
+                          color: Colors.white,
+                          size: 26,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          aviso.texto,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              Text(
-                'nível ${e.nivel(ev, i)}/$max',
-                style: const TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 2),
-              SizedBox(
-                height: 44,
-                child: Text(
-                  ev.efeito,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: Colors.black87),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                custo == null ? 'Máximo' : _dinheiro(custo.toDouble()),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                ),
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -2507,9 +2629,9 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                   style: const TextStyle(fontSize: 13),
                 ),
                 Text(
-                  !minha && r != RespostaMercado.trocou
-                      ? _motivoMercado(p, x, r)
-                      : 'Sai da mesa em ${_mmss(x.expira - p.tempo)}',
+                  '${!minha && r != RespostaMercado.trocou ? _motivoMercado(p, x, r) : 'Sai da mesa em ${_mmss(x.expira - p.tempo)}'}'
+                  '${minha ? '' : _ganhoNaMesa(p.ganhoDe(kJogador, da: x.quer, recebe: x.da))}',
+                  key: Key('linha2_${x.id}'),
                   style: const TextStyle(fontSize: 11, color: Colors.black54),
                 ),
               ],
@@ -2552,17 +2674,47 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     );
   }
 
-  /// Montar uma proposta: o que você dá, o que quer, o valor de cada lado e quem pode aceitar.
+  /// Quanto a proposta de uma IA vale para você, na linha de baixo dela (v0.21.2).
+  static String _ganhoNaMesa(double g) => g.abs() < 0.5
+      ? ''
+      : ' · para você: ${g > 0 ? '+' : '−'}${_dinheiro(g.abs().roundToDouble())}';
+
+  /// Um nível, para a tela: "o 2º nível de Fábrica, em Brasil".
+  String _qualNivel(Partida p, ItemMercado item, int? pais, {int soma = 0}) {
+    final ev = item.evolucao!;
+    if (pais == null) return item.nome;
+    final n = p.eco!.nivel(ev, pais) + soma;
+    return 'o $nº nível de ${ev.nome}, em ${p.mundo.territorios[pais].nome}';
+  }
+
+  /// "Para você": quanto você dá e recebe pelo custo de reposição (o que custaria repor ou construir)
+  /// e se ganha ou perde. Substitui o "valor para a IA" da v0.21.0 (pedido do dono, v0.21.2: conferir
+  /// se os valores fazem sentido).
+  String _paraVoce(Partida p) {
+    final da = Oferta(_da, _qtdDa), quer = Oferta(_quer, _qtdQuer);
+    final dou = p.valorDado(kJogador, da),
+        recebo = p.valorRecebido(kJogador, quer);
+    final qualDa = _da.nivel
+        ? ' (${_qualNivel(p, _da, p.paisQuePerde(kJogador, _da.evolucao!))})'
+        : '';
+    final qualQuer = _quer.nivel
+        ? ' (vira ${_qualNivel(p, _quer, p.paisQueGanha(kJogador, _quer.evolucao!), soma: 1)})'
+        : '';
+    final g = recebo - dou;
+    final saldo = g.abs() < 0.5
+        ? 'Empata.'
+        : '${g > 0 ? 'Ganha' : 'Perde'} ≈ ${_dinheiro(g.abs().roundToDouble())}.';
+    return 'Para você: dá ≈ ${_dinheiro(dou.roundToDouble())}$qualDa e recebe '
+        '≈ ${_dinheiro(recebo.roundToDouble())}$qualQuer. $saldo';
+  }
+
+  /// Montar uma proposta: o que você dá, o que quer, quanto vale para você e quem pode aceitar.
   Widget _nova(Partida p) {
     final e = p.eco!;
-    // valor para a IA: o que ela recebe de você e o que ela dá (um nível vale o custo do nível que
-    // ela perde: do 1º ao 3º)
-    final valorDa = _dinheiro(p.valorRecebido(Oferta(_da, _qtdDa)));
-    final c = _quer.nivel ? e.p.custos(_quer.evolucao!) : null;
-    final valorQuer = c == null
-        ? _dinheiro(p.valorRecebido(Oferta(_quer, _qtdQuer)))
-        : '${_dinheiro(c.first.toDouble())} a ${_dinheiro(c.last.toDouble())}';
     String pct(double m) => '${(m * 100).round()}%';
+    final cf = e.p.custoFabrica, ci = e.p.custoInfra;
+    String precos(List<int> c) =>
+        c.map((v) => _dinheiro(v.toDouble())).join(', ');
     final quem = _da == _quer
         ? 'Escolha itens diferentes.'
         : (_da == ItemMercado.dinheiro && _quer.nivel) ||
@@ -2619,24 +2771,26 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
           ),
         ),
-        Text(
-          'Valor para a IA: você dá ≈ $valorDa, recebe ≈ $valorQuer. $quem',
-          key: const Key('valor_justo'),
-          style: const TextStyle(fontSize: 12),
-        ),
+        if (_da != _quer)
+          Text(
+            '${_paraVoce(p)} $quem',
+            key: const Key('valor_justo'),
+            style: const TextStyle(fontSize: 12),
+          ),
         const SizedBox(height: 4),
         Text(
-          'A IA aceita se ganhar com a troca (quer de ${pct(e.p.margemMercado.facil)} a '
-          '${pct(e.p.margemMercado.dificil)} de lucro, pelo nível dela). Um avião vale '
-          '~${_dinheiro(e.p.valorAviao)}. Um nível: a IA paga o preço do 1º nível (Fábrica '
-          '${_dinheiro(e.p.custoFabrica.first.toDouble())}, Infraestrutura '
-          '${_dinheiro(e.p.custoInfra.first.toDouble())}) e cobra o custo do nível que ela perde. '
+          'Cada lado vale o que custaria repor, para quem troca: dinheiro 1 por 1; avião '
+          '~${_dinheiro(e.p.valorAviao)} (~${_dinheiro(e.p.valorAviao * (1 + e.p.urgenciaAviao))} '
+          'para quem está sob ataque); um nível vale, para quem recebe, o preço do próximo nível no '
+          'país onde ele cai (Fábrica ${precos(cf)}; Infraestrutura ${precos(ci)}) e, para quem dá, '
+          'o do nível que perde. A IA aceita se ganhar de ${pct(e.p.margemMercado.facil)} a '
+          '${pct(e.p.margemMercado.dificil)} (pelo nível dela). As propostas das IAs só aparecem se '
+          'valem para os dois, e dividem o ganho com você; na sua, dá para pedir mais. '
           'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se negocia. '
-          'O número ao lado de "Aviões" é a quantidade (cada avião vale '
-          '~${_dinheiro(e.p.valorAviao)}). Os aviões que você dá saem dos seus países mais perto de '
-          'quem aceitar, nunca de país sob ataque, e só quando a troca acontece. Aviões voam de '
-          'verdade: se o país de destino cair no caminho, vão para outro país do comprador; se a '
-          'aliança acabar, atacam.',
+          'O número ao lado de "Aviões" é a quantidade. Os aviões que você dá saem dos seus países '
+          'mais perto de quem aceitar, nunca de país sob ataque, e só quando a troca acontece. Aviões '
+          'voam de verdade: se o país de destino cair no caminho, vão para outro país do comprador; '
+          'se a aliança acabar, atacam.',
           style: const TextStyle(fontSize: 11, color: Colors.black54),
         ),
       ],
@@ -2669,14 +2823,19 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     if (r.aceitam.isNotEmpty) {
       return ('Aceitaria agora: ${r.aceitam.map(nomeDe).join(', ')}.', true);
     }
-    if (r.minimo != null) {
-      final avioes = _da == ItemMercado.avioes
-          ? ' (${(r.minimo! / e.p.valorAviao).ceil()} aviões)'
-          : '';
+    final perto = r.maisPerto;
+    if (perto != null) {
+      final nome = nomeDe(perto);
       return (
-        'Ninguém aceita agora: a IA mais barata pede o valor de '
-            '≈ ${_dinheiro(r.minimo!.ceilToDouble())}$avioes, e você dá '
-            '≈ ${_dinheiro(p.valorRecebido(da))}.',
+        switch (_da) {
+          ItemMercado.dinheiro =>
+            'Ninguém aceita agora. Com ${_dinheiro(r.precisa!.toDouble())}, $nome aceitaria.',
+          ItemMercado.avioes =>
+            'Ninguém aceita agora. Com ${r.precisa} aviões, $nome aceitaria.',
+          _ =>
+            'Ninguém aceita agora: o seu nível vale ≈ ${_dinheiro(r.vale.roundToDouble())} '
+                'para $nome, que pede ≈ ${_dinheiro(r.pede.ceilToDouble())}.',
+        },
         false,
       );
     }

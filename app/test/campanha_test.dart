@@ -592,24 +592,32 @@ void main() {
   });
 
   group('partida mais longa (v0.18.3)', () {
-    test('o último país de uma facção defende em dobro; com 2 países, não', () {
-      final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
-        ..iaAtiva = false
-        ..diplomaciaAtiva = false
-        ..iniciar(bra);
-      expect(p.contagem[kJogador], 1);
-      expect(p.defesaDe(bra), kDefesaCapital);
-      final outro = mundo.jogaveis.firstWhere(
-        (i) => p.estado[i].dono == kNeutro,
-      );
-      p.estado[outro].dono = kJogador;
-      p.avancar(0.1);
-      expect(p.defesaDe(bra), 1.0);
-      expect(p.defesaDe(outro), 1.0);
-      // neutro nunca é capital
-      final n = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro);
-      expect(p.defesaDe(n), 1.0);
-    });
+    test(
+      'o último país de uma facção defende ×3 (v0.21.2; era ×2); com 2 países, não',
+      () {
+        final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
+          ..iaAtiva = false
+          ..diplomaciaAtiva = false
+          ..iniciar(bra);
+        expect(p.contagem[kJogador], 1);
+        expect(p.defesaDe(bra), kDefesaCapital);
+        expect(
+          kDefesaCapital,
+          3,
+          reason: 'pedido do dono: capital de 50 pede 150',
+        );
+        final outro = mundo.jogaveis.firstWhere(
+          (i) => p.estado[i].dono == kNeutro,
+        );
+        p.estado[outro].dono = kJogador;
+        p.avancar(0.1);
+        expect(p.defesaDe(bra), 1.0);
+        expect(p.defesaDe(outro), 1.0);
+        // neutro nunca é capital
+        final n = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro);
+        expect(p.defesaDe(n), 1.0);
+      },
+    );
 
     test('um ataque que venceria o país comum não derruba a capital', () {
       final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))

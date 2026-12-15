@@ -344,8 +344,52 @@ void main() {
       expect(s.partida.membrosAlianca(kJogador), {kJogador, 1});
       expect(s.partida.cabeAlianca(kJogador, 3), isTrue, reason: 'vaga livre');
       await abrirPainel(tester);
-      expect(find.byKey(const Key('jogador_2')), findsNothing);
-      expect(find.textContaining('Eliminados: Marrons'), findsOneWidget);
+      // v0.21.2: o eliminado aparece apagado no rodapé "Eliminados", fora dos grupos
+      expect(find.byKey(const Key('grupo_2')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('eliminados')),
+          matching: find.byKey(const Key('fora_2')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('eliminado'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'sem território, com aviões no ar: aparece apagado e com os botões apagados (não joga mais)',
+    (tester) async {
+      final s = await comPartida(tester);
+      final p = s.partida;
+      p.estado[bra].tropas = 99;
+      p.exigeAvioesForcado = 0;
+      expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+      final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      p.estado[ia].tropas = 30;
+      final alvo = p.mundo.jogaveis.firstWhere(
+        (i) => p.estado[i].dono == kNeutro,
+      );
+      p.enviar([ia], alvo, 1);
+      for (final i in p.mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.estado[i].dono = kNeutro;
+      }
+      p.avancar(0.05);
+      expect(p.contagem[1], 0);
+      expect(p.viva(1), isTrue, reason: 'aviões no ar');
+      await abrirPainel(tester);
+      expect(find.byKey(const Key('fora_1')), findsOneWidget);
+      expect(find.text('sem território: só aviões no ar'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('estado_1'))).data,
+        'Sem território',
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(find.byKey(const Key('reforcos')))
+            .onPressed,
+        isNull,
+      );
     },
   );
 

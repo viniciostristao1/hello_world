@@ -5,7 +5,8 @@ part of 'partida.dart';
 // troca direta de aviões, dinheiro e níveis de Fábrica e Infraestrutura; com neutro, só nível por
 // dinheiro (nunca aviões); em guerra, nada; Educação nunca. Aviões trocados voam de verdade (e atacam
 // se a aliança acaba no caminho; se o país de destino cai no caminho, seguem para outro país de quem
-// comprou). Nível vale o custo real (`valorRecebido`, `valorDado`). Só roda com `Modo.economia`.
+// comprou). Cada lado vale o custo de reposição para quem troca (`valorRecebido`, `valorDado`), e a IA
+// só propõe o que serve aos dois (v0.21.2). Só roda com `Modo.economia`.
 
 /// O que se troca no Mercado (a Educação nunca se negocia: decisão do dono).
 enum ItemMercado {
@@ -130,30 +131,57 @@ extension RegrasMercado on Partida {
     };
   }
 
-  /// Quanto vale [o] para a IA que **recebe**: dinheiro 1 por 1, avião `valorAviao` e nível pelo
-  /// preço do 1º nível (o jeito mais barato de ter +1 nível é construir um 1º nível).
+  /// [f] está sob ataque: algum país dele tem aviões inimigos a caminho (o mesmo critério que tira
+  /// os aviões desse país da troca, em [avioesParaTroca]).
+  bool sobAtaque(int f) =>
+      _palco.any((i) => estado[i].dono == f && _hostilIndo(f, i) > 0);
+
+  /// Quanto vale um avião para [f]: `valorAviao`, e `urgenciaAviao` a mais sob ataque.
+  double valorAviaoPara(int f) =>
+      _em.p.valorAviao * (sobAtaque(f) ? 1 + _em.p.urgenciaAviao : 1);
+
+  /// Quanto vale [o] para [f] **receber**, pelo custo de reposição: dinheiro 1 por 1, avião
+  /// [valorAviaoPara] e nível pelo preço do próximo nível no país onde ele cai (`paisQueGanha`):
+  /// o que [f] pagaria para construir aquele mesmo nível ali.
   ///
-  /// Nível pelo custo real (decisão do dono, 15/12/2026), no lugar do preço fixo da v0.20.0. Com o
-  /// preço fixo, construir uma Fábrica de 1º nível por $120 e vender por $156 dava lucro, e dava para
-  /// repetir sem parar. Agora quem constrói para vender sempre perde: a IA paga no máximo
-  /// $120 ÷ (1 + margem). E comprar da IA um nível que cai como o seu 2º ou 3º sai mais barato que
-  /// construir: é a vantagem real da troca.
-  double valorRecebido(Oferta o) => switch (o.item) {
-    ItemMercado.dinheiro => o.qtd.toDouble(),
-    ItemMercado.avioes => o.qtd * _em.p.valorAviao,
-    _ => o.qtd * _em.p.custos(o.item.evolucao!).first.toDouble(),
-  };
+  /// História: a v0.20.0 tinha preço fixo (bomba de dinheiro); a v0.21.0 dava ao nível recebido o
+  /// preço do 1º nível, e a IA oferecia $69 por uma Infraestrutura que custa $80 ("não faz sentido",
+  /// o dono, v0.21.2). Agora cada lado vale o que custa a quem troca: a IA paga mais por um nível que
+  /// vira o 2º ou 3º dela, e só propõe o que vale para os dois (`_propostasDaIA`). Construir para
+  /// vender a quem já tem o nível dá lucro, mas o dinheiro sai da IA (que tem pouco) e ela fica
+  /// mais forte: é comércio, não dinheiro do nada.
+  double valorRecebido(int f, Oferta o) {
+    switch (o.item) {
+      case ItemMercado.dinheiro:
+        return o.qtd.toDouble();
+      case ItemMercado.avioes:
+        return o.qtd * valorAviaoPara(f);
+      case ItemMercado.fabrica:
+      case ItemMercado.infra:
+        final e = o.item.evolucao!;
+        final alvo = paisQueGanha(f, e);
+        final c = alvo == null ? null : _em.custo(e, alvo);
+        return o.qtd * (c ?? _em.p.custos(e).first).toDouble();
+    }
+  }
 
   /// Quanto vale [o] para [f] **dar**: o nível vale o custo de reconstruir o que [f] perde (o país
   /// de nível mais baixo, `_paisQuePerde`), do 1º ao 3º nível. Dinheiro e avião valem como em
   /// [valorRecebido].
   double valorDado(int f, Oferta o) {
-    if (!o.item.nivel) return valorRecebido(o);
+    if (!o.item.nivel) return valorRecebido(f, o);
     final e = o.item.evolucao!;
     final c = _em.p.custos(e);
     final i = _paisQuePerde(f, e);
     return o.qtd * (i == null ? c.first : c[_em.nivel(e, i) - 1]).toDouble();
   }
+
+  /// Quanto [f] ganha (negativo: perde) dando [da] e recebendo [recebe], pelo custo de reposição.
+  double ganhoDe(int f, {required Oferta da, required Oferta recebe}) =>
+      valorRecebido(f, recebe) - valorDado(f, da);
+
+  /// [f] ainda está no jogo para o Mercado: tem território (só com aviões no ar não troca).
+  bool _noMercado(int f) => f >= 0 && f < contagem.length && contagem[f] > 0;
 
   /// Quanto a IA [f] quer ganhar numa troca (o fácil é o mais generoso).
   double margemMercado(int f) => switch (nivel(f)) {
@@ -179,6 +207,9 @@ extension RegrasMercado on Partida {
   /// Dinheiro que [f] pode dar agora (a IA guarda o da dívida que está para vencer).
   double dinheiroParaTroca(int f) =>
       _em.dinheiro[f] - (f == kJogador ? 0 : _reservaDivida(f));
+
+  /// País de [f] que perde o nível de [e] numa troca (para a tela dizer qual).
+  int? paisQuePerde(int f, Evolucao e) => _paisQuePerde(f, e);
 
   /// País de [f] que perde o nível de [e] numa troca: o de nível mais baixo (o mais barato de perder).
   int? _paisQuePerde(int f, Evolucao e) {
@@ -257,31 +288,59 @@ extension RegrasMercado on Partida {
   }
 
   /// Prévia de uma proposta do jogador (dá [da], quer [quer]) como as IAs a veriam agora, sem a
-  /// espera de 30 s: quem aceitaria; se ninguém, quanto pede a IA mais barata que poderia trocar
-  /// ([minimo], no valor que a IA dá ao que recebe) e, para aviões, quantos o aliado com mais
+  /// espera de 30 s: quem aceitaria; se ninguém, a IA mais perto de aceitar ([maisPerto]), quanto
+  /// ela pede ([pede], valor) e quanto vale para ela o que você dá ([vale]); para dinheiro e aviões,
+  /// a quantidade com que ela aceitaria ([precisa]); para aviões pedidos, quantos o aliado com mais
   /// sobra dá ([maxAvioes]). [podem] = IAs com quem a troca é possível (relação, item e lugar).
   /// Conferência pedida pelo dono (v0.21.1): a tela avisa antes de pôr na mesa uma proposta que
   /// ninguém aceita.
-  ({List<int> aceitam, List<int> podem, double? minimo, int maxAvioes})
+  ({
+    List<int> aceitam,
+    List<int> podem,
+    int? maisPerto,
+    double pede,
+    double vale,
+    int? precisa,
+    int maxAvioes,
+  })
   previaProposta(Oferta da, Oferta quer) {
     final aceitam = <int>[], podem = <int>[];
-    double? minimo;
+    int? perto;
+    var falta = double.infinity, pede = 0.0, vale = 0.0;
     var maxAvioes = 0;
     for (var f = 1; f < faccoes; f++) {
-      if (!viva(f) || !podeTrocar(kJogador, f, da.item, quer.item)) continue;
+      if (!_noMercado(f) || !podeTrocar(kJogador, f, da.item, quer.item)) {
+        continue;
+      }
       if (quer.item == ItemMercado.avioes) {
         maxAvioes = math.max(maxAvioes, avioesParaTroca(f));
       }
       if (!_temOferta(f, quer) || !_cabeOferta(f, da)) continue;
       podem.add(f);
-      final pede = valorDado(f, quer) * (1 + margemMercado(f));
-      if (minimo == null || pede < minimo) minimo = pede;
-      if (valorRecebido(da) >= pede) aceitam.add(f);
+      final p = valorDado(f, quer) * (1 + margemMercado(f));
+      final v = valorRecebido(f, da);
+      if (v >= p) aceitam.add(f);
+      if (p - v < falta) {
+        falta = p - v;
+        perto = f;
+        pede = p;
+        vale = v;
+      }
+    }
+    int? precisa;
+    if (perto != null && !da.item.nivel) {
+      final unidade = da.item == ItemMercado.avioes
+          ? valorAviaoPara(perto)
+          : 1.0;
+      precisa = (pede / unidade - 1e-9).ceil();
     }
     return (
       aceitam: aceitam,
       podem: podem,
-      minimo: minimo,
+      maisPerto: perto,
+      pede: pede,
+      vale: vale,
+      precisa: precisa,
       maxAvioes: maxAvioes,
     );
   }
@@ -298,7 +357,8 @@ extension RegrasMercado on Partida {
     if (!economia || !iniciada || acabou) return RespostaMercado.fimDeJogo;
     if (!_em.propostas.contains(p)) return RespostaMercado.naoExiste;
     if (p.de == f ||
-        !viva(p.de) ||
+        !_noMercado(p.de) ||
+        !_noMercado(f) ||
         !podeTrocar(p.de, f, p.da.item, p.quer.item)) {
       return RespostaMercado.naoPode;
     }
@@ -380,9 +440,31 @@ extension RegrasMercado on Partida {
     }
   }
 
-  /// Tira da mesa as propostas vencidas e as de quem saiu do jogo.
-  void _mercadoAvancar() {
-    _em.propostas.removeWhere((p) => tempo >= p.expira || !viva(p.de));
+  /// Tira da mesa as propostas vencidas e as de quem ficou sem território (v0.21.2: antes só saíam
+  /// as de quem não tinha nem aviões no ar, e um aliado sem país seguia "pedindo 40 aviões").
+  ///
+  /// Com a mesa sem proposta de IA, a cada 1 s de jogo uma IA que tenha uma troca que sirva aos dois
+  /// põe a sua, sem esperar a vez dela (~5 s). Pedido do dono (v0.21.2): as primeiras negociações
+  /// até 1:30 no relógio a 0,5× (45 s de jogo); no começo só a IA atacada tem troca boa para os
+  /// dois, e o 1º ataque a uma IA sai entre ~36 e ~45 s.
+  void _mercadoAvancar(double dt) {
+    _em.propostas.removeWhere((p) => tempo >= p.expira || !_noMercado(p.de));
+    if (!iaAtiva ||
+        tempo < _em.p.inicioPropostasIA ||
+        _em.propostas.any((p) => p.de != kJogador)) {
+      _em.relogioMercado = 0;
+      return;
+    }
+    _em.relogioMercado -= dt;
+    if (_em.relogioMercado > 0) return;
+    _em.relogioMercado = 1;
+    final n = faccoes - 1;
+    if (n < 1) return;
+    // começa por uma IA diferente a cada segundo (sem sortear: não mexe no acaso da partida)
+    final ini = tempo.floor() % n;
+    for (var k = 0; k < n; k++) {
+      if (_proporIA(1 + (ini + k) % n)) return;
+    }
   }
 
   @visibleForTesting
@@ -393,21 +475,25 @@ extension RegrasMercado on Partida {
   /// não tem proposta de IA, senão às vezes (`chanceProporIA`). As IAs não fecham negócio entre si:
   /// cada uma quer lucro, então uma não aceita a proposta da outra.
   void _mercadoIA(int f) {
+    if (!_noMercado(f)) return;
     final m = margemMercado(f);
     for (final p in List.of(_em.propostas)) {
       if (p.de == f) continue;
-      if (valorRecebido(p.da) < valorDado(f, p.quer) * (1 + m)) continue;
+      if (valorRecebido(f, p.da) < valorDado(f, p.quer) * (1 + m)) continue;
       if (aceitarProposta(p.id, f) == RespostaMercado.trocou) return;
     }
     if (tempo < _em.p.inicioPropostasIA) return;
-    bool jaDa((Oferta, Oferta) o) =>
-        podeTrocar(f, kJogador, o.$1.item, o.$2.item);
     final aberta = _em.propostas.where((p) => p.de == f).firstOrNull;
     if (aberta != null) {
       // a proposta que pede aliança não segura a vaga: se surge uma que o jogador pode aceitar já,
       // a IA troca uma pela outra
       if (podeTrocar(f, kJogador, aberta.da.item, aberta.quer.item)) return;
-      if (!_propostasDaIA(f, m).any(jaDa)) return;
+      if (!_propostasDaIA(
+        f,
+        m,
+      ).any((o) => podeTrocar(f, kJogador, o.$1.item, o.$2.item))) {
+        return;
+      }
       _em.propostas.remove(aberta);
     } else {
       // mesa sem proposta de IA: a IA põe uma com certeza (pedido do dono, v0.21.1: as primeiras
@@ -415,81 +501,113 @@ extension RegrasMercado on Partida {
       final semIA = !_em.propostas.any((p) => p.de != kJogador);
       if (!semIA && _rng.nextDouble() >= _em.p.chanceProporIA) return;
     }
+    _proporIA(f);
+  }
+
+  /// A IA [f] põe na mesa uma das propostas de [_propostasDaIA] (prefere a que o jogador aceita já).
+  /// Devolve se pôs.
+  bool _proporIA(int f) {
+    if (!_noMercado(f) || _em.propostas.any((p) => p.de == f)) return false;
+    final m = margemMercado(f);
+    bool jaDa((Oferta, Oferta) o) =>
+        podeTrocar(f, kJogador, o.$1.item, o.$2.item);
     final todas = _propostasDaIA(f, m);
     // prefere o que o jogador pode aceitar agora
     final opcoes = todas.any(jaDa) ? todas.where(jaDa).toList() : todas;
-    if (opcoes.isEmpty) return;
-    final (da, quer) = opcoes[_rng.nextInt(opcoes.length)];
+    if (opcoes.isEmpty) return false;
+    // a que mais vale para você (sem sortear: não mexe no acaso da partida)
+    var (da, quer) = opcoes.first;
+    var melhor = ganhoDe(kJogador, da: quer, recebe: da);
+    for (final (d, q) in opcoes.skip(1)) {
+      final g = ganhoDe(kJogador, da: q, recebe: d);
+      if (g > melhor) (da, quer, melhor) = (d, q, g);
+    }
     // avisa a proposta que o jogador pode aceitar agora e, uma vez, a abertura do Mercado
     final abertura = !_em.eventosMercado.any(
       (e) => e.tipo == TipoEventoMercado.nova,
     );
-    if (publicarProposta(f, da, quer) == RespostaMercado.publicada &&
-        (abertura || podeTrocar(f, kJogador, da.item, quer.item))) {
+    if (publicarProposta(f, da, quer) != RespostaMercado.publicada) {
+      return false;
+    }
+    if (abertura || podeTrocar(f, kJogador, da.item, quer.item)) {
       _em.eventosMercado.add(
         EventoMercado(TipoEventoMercado.nova, tempo, f, _em.propostas.last),
       );
     }
+    return true;
   }
 
-  /// Propostas que a IA [f] faria agora, todas com o lucro [m] dela, para o jogador (as IAs não
-  /// negociam entre si). Desde a v0.21.1 entram também as que pedem aliança (aviões com um neutro):
-  /// ficam na mesa com "só um aliado pode aceitar", e o Mercado tem o que mostrar logo no começo,
-  /// quando ninguém tem nível. Com quem está em guerra com o jogador, nada.
+  /// Propostas que a IA [f] faria agora ao jogador (as IAs não negociam entre si). Só as que fazem
+  /// sentido para os dois (pedido do dono, v0.21.2): pelo custo de reposição de cada um, a IA ganha
+  /// pelo menos a margem dela, o jogador também ganha, e o jogador tem o que ela pede. O preço divide
+  /// o ganho da troca ao meio entre o mínimo que serve à IA e o máximo que serve ao jogador (na sua
+  /// própria proposta, você pode pedir mais: a IA aceita até o mínimo dela). Entram também as que
+  /// pedem aliança (aviões com um neutro), com "só um aliado pode aceitar". Em guerra, nada.
+  ///
+  /// Quando cada uma aparece: sob ataque, a IA compra aviões (vale $3 para ela, $2 para você);
+  /// segura e com aviões sobrando, vende a você quando você está sob ataque; com dinheiro, compra
+  /// um nível que vira o 2º ou 3º dela; com a dívida apertando, vende um nível.
   List<(Oferta, Oferta)> _propostasDaIA(int f, double m) {
+    if (emGuerra(f, kJogador) || !_noMercado(f) || !_noMercado(kJogador)) {
+      return const [];
+    }
     final p = _em.p;
     final out = <(Oferta, Oferta)>[];
+
+    // a IA dá `da` e quer `quer`: entra se serve aos dois
     void se(Oferta da, Oferta quer) {
-      if (!emGuerra(f, kJogador) && _temOferta(f, da) && _cabeOferta(f, quer)) {
+      if (_temOferta(f, da) &&
+          _cabeOferta(f, quer) &&
+          _temOferta(kJogador, quer) &&
+          _cabeOferta(kJogador, da) &&
+          valorRecebido(f, quer) >= valorDado(f, da) * (1 + m) - 1e-6 &&
+          ganhoDe(kJogador, da: quer, recebe: da) > 0) {
         out.add((da, quer));
       }
     }
 
     int dez(double v) => math.max(10, (v / 10).floor() * 10);
-    final meus = [
-      for (final i in _palco)
-        if (estado[i].dono == f) i,
-    ];
-    final ameacada = meus.any(
-      (i) => _hostilIndo(f, i) > estado[i].tropas + _jaIndo(f, i),
-    );
+    int meio(double a, double b) => ((a + b) / 2).round();
+    final ameacada = sobAtaque(f);
     final livre = dinheiroParaTroca(f);
-    // sob ataque: compra aviões (só de aliado) com o dinheiro que tem
+    final vaIA = valorAviaoPara(f), vaJog = valorAviaoPara(kJogador);
+    // sob ataque: compra aviões (de aliado). Paga entre o que vale para você e o máximo dela.
     if (ameacada && livre >= 20) {
       final n = dez(
-        math.min(p.avioesPorTroca, livre * (1 + m) / p.valorAviao).toDouble(),
+        math.min(p.avioesPorTroca, livre * (1 + m) / vaIA).toDouble(),
       );
-      se(
-        Oferta(ItemMercado.dinheiro, (n * p.valorAviao / (1 + m)).ceil()),
-        Oferta(ItemMercado.avioes, n),
+      final preco = math.min(
+        meio(n * vaJog, n * vaIA / (1 + m)),
+        livre.floor(),
       );
+      se(Oferta(ItemMercado.dinheiro, preco), Oferta(ItemMercado.avioes, n));
     }
-    // aviões sobrando: vende por dinheiro (só a aliado)
+    // segura e com aviões sobrando: vende (a aliado). Só serve a você se você está sob ataque.
     final sobra = avioesParaTroca(f);
     if (!ameacada && sobra >= 20) {
       final n = dez(math.min(sobra, p.avioesPorTroca).toDouble());
       se(
         Oferta(ItemMercado.avioes, n),
-        Oferta(ItemMercado.dinheiro, (n * p.valorAviao * (1 + m)).ceil()),
+        Oferta(ItemMercado.dinheiro, meio(n * vaIA * (1 + m), n * vaJog)),
       );
     }
-    // dinheiro sobrando: compra um nível; com dívida apertando, vende um nível
+    // dinheiro sobrando: compra um nível; com a dívida apertando, vende um nível
     final aperto =
         _em.divida[f] != null && _em.dinheiro[f] < _em.divida[f]!.devido;
     for (final item in [ItemMercado.fabrica, ItemMercado.infra]) {
-      final compra = valorRecebido(Oferta(item, 1));
-      if (!aperto && livre >= compra) {
-        se(
-          Oferta(ItemMercado.dinheiro, (compra / (1 + m)).floor()),
-          Oferta(item, 1),
+      final um = Oferta(item, 1);
+      if (!aperto) {
+        final preco = meio(
+          valorDado(kJogador, um),
+          valorRecebido(f, um) / (1 + m),
         );
-      }
-      if (aperto) {
+        if (livre >= preco) se(Oferta(ItemMercado.dinheiro, preco), um);
+      } else {
         se(
-          Oferta(item, 1),
+          um,
           Oferta(
             ItemMercado.dinheiro,
-            (valorDado(f, Oferta(item, 1)) * (1 + m)).ceil(),
+            meio(valorDado(f, um) * (1 + m), valorRecebido(kJogador, um)),
           ),
         );
       }

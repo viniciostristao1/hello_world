@@ -2,6 +2,14 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.21.2 — 2026-12-15
+- **Mercado que faz sentido para os dois lados:** cada coisa vale o que custaria repor para quem troca. Avião vale $2, ou $3 para quem está sob ataque. Um nível vale, para quem recebe, o preço do próximo nível no país onde ele cai (por isso quem já tem Fábrica paga mais pela sua). As IAs só põem na mesa propostas em que elas lucram **e você ganha**, com o preço no meio do caminho; acabou a IA oferecendo $69 por uma Infraestrutura que custa $80. Cada proposta na mesa diz "para você: +$X".
+- **Montando a sua proposta:** a linha "Para você" diz quanto você dá e recebe (ex.: "vira o 2º nível de Fábrica, em Brasil") e se ganha ou perde; se ninguém aceita, diz com quanto a IA mais perto aceitaria ("Com $138, Vermelhos aceitaria").
+- **Primeiras negociações:** saem quando uma IA é atacada pela 1ª vez, em geral perto de 40 s de jogo (1:18 no relógio a 0,5×; a mais tarde que vimos, 1:38): é a única troca boa para os dois no começo, a IA atacada comprando aviões (só aliado aceita).
+- **Evoluções:** o nível que o país já tem aparece num círculo ao lado do nome, o preço diz de qual nível é ("$240 pelo 2º nível"), o cartão fica apagado sem dinheiro e, ao tocar, confirma por 2 s ("Confirmado: 2º nível") ou diz quanto falta.
+- **Jogadores:** quem perdeu todos os países aparece apagado ("sem território: só aviões no ar"); os eliminados aparecem apagados no fim da lista. Quem fica sem país sai do Mercado.
+- **Último país 3× mais forte** (era 2×), em todos os modos: uma capital com 50 aviões precisa de 150 para cair, e o mapa mostra 150 para você quando é a capital de outro. Quem tem a capital continua com os 50 para jogar.
+
 ## v0.21.1 — 2026-12-15
 - **Topo do Economia:** num celular comum deitado, o dinheiro e o Mercado sobem para a linha do topo, ao lado da seta de voltar (num celular pequeno continuam embaixo dela). O dinheiro aparece sem o ícone de banco; tocar nele continua abrindo o banco.
 - **Botão ?** (como jogar) no canto de baixo à esquerda, longe dos botões do jogo.

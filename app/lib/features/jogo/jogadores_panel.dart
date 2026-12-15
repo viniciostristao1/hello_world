@@ -111,7 +111,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     final meusAliados = [
       for (final m in p.membrosAlianca(kJogador))
         if (m != kJogador && p.viva(m)) m,
-    ];
+    ]..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
     final feitos = <int>{kJogador, ...meusAliados};
     final porTamanho = [for (var f = 1; f < p.faccoes; f++) f]
       ..sort((a, b) => p.contagem[b].compareTo(p.contagem[a]));
@@ -130,8 +130,14 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     return grupos;
   }
 
-  /// Aliado (da aliança do jogador), em guerra, inimigo (numa aliança de outros) ou neutro.
+  /// Sem território: só tem aviões no ar (ou nem isso). Fica apagado no painel (pedido do dono,
+  /// v0.21.2: "deveria ficar marcado mais fraco, demonstrando que não joga mais").
+  bool _fora(int f) => p.contagem[f] == 0;
+
+  /// Aliado (da aliança do jogador), em guerra, inimigo (numa aliança de outros) ou neutro; o grupo
+  /// todo sem território: "Sem território".
   String _estado(_Grupo g) {
+    if (g.membros.every(_fora)) return 'Sem território';
     if (g.meu) return 'Aliado';
     if (g.membros.any((m) => p.emGuerra(kJogador, m))) return 'Em guerra';
     return g.membros.length > 1 ? 'Inimigo' : 'Neutro';
@@ -225,10 +231,25 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                   if (p.realista || p.economia) _legendaTipos(),
                   if (mortos.isNotEmpty)
                     Padding(
+                      key: const Key('eliminados'),
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                      child: Text(
-                        'Eliminados: ${mortos.map(nomeDe).join(', ')}',
-                        style: const TextStyle(color: Colors.black45),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Eliminados',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: Colors.black45,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 22,
+                            runSpacing: 6,
+                            children: [for (final m in mortos) _coluna(m)],
+                          ),
+                        ],
                       ),
                     ),
                 ],
@@ -249,6 +270,8 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
       _ => Colors.black54,
     };
     final emGuerraComTodos = g.membros.every((m) => p.emGuerra(kJogador, m));
+    // grupo todo sem território: botões ficam, apagados (regra dos botões fixos)
+    final ativo = !g.membros.every(_fora);
     return Padding(
       key: Key('grupo_${g.representante}'),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
@@ -280,27 +303,27 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                     OutlinedButton(
                       key: const Key('reforcos'),
                       style: _estiloBotao(Colors.green.shade700),
-                      onPressed: _reforcos,
+                      onPressed: ativo ? _reforcos : null,
                       child: const Text('Reforços'),
                     ),
                     OutlinedButton(
                       key: Key('guerra_${g.representante}'),
                       style: _estiloBotao(Colors.red.shade700),
-                      onPressed: () => _guerra(g),
+                      onPressed: ativo ? () => _guerra(g) : null,
                       child: const Text('Guerra'),
                     ),
                   ] else ...[
                     OutlinedButton(
                       key: Key('aliar_${g.representante}'),
                       style: _estiloBotao(Colors.blue.shade700),
-                      onPressed: () => _aliar(g),
+                      onPressed: ativo ? () => _aliar(g) : null,
                       child: const Text('Aliar-se'),
                     ),
                     if (!emGuerraComTodos)
                       OutlinedButton(
                         key: Key('guerra_${g.representante}'),
                         style: _estiloBotao(Colors.red.shade700),
-                        onPressed: () => _guerra(g),
+                        onPressed: ativo ? () => _guerra(g) : null,
                         child: const Text('Guerra'),
                       ),
                   ],
@@ -352,8 +375,18 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     );
   }
 
-  /// Uma coluna de jogador: ícone ao lado de nome, territórios e aviões.
-  Widget _coluna(int f) => Row(
+  /// Uma coluna de jogador: ícone ao lado de nome, territórios e aviões. Sem território, apagada:
+  /// "sem território: só aviões no ar" enquanto tem avião voando (pode ainda tomar um país), e
+  /// "eliminado" depois.
+  Widget _coluna(int f) {
+    final fora = _fora(f);
+    final coluna = _colunaCheia(f);
+    return fora
+        ? Opacity(key: Key('fora_$f'), opacity: 0.4, child: coluna)
+        : coluna;
+  }
+
+  Widget _colunaCheia(int f) => Row(
     key: Key('jogador_$f'),
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -368,15 +401,19 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
           ),
           Text(
-            '${p.contagem[f]} territórios',
+            !_fora(f)
+                ? '${p.contagem[f]} territórios'
+                : p.viva(f)
+                ? 'sem território: só aviões no ar'
+                : 'eliminado',
             style: const TextStyle(fontSize: 12.5, color: Colors.black87),
           ),
-          if (!p.neblina || p.aliados(kJogador, f))
+          if (p.viva(f) && (!p.neblina || p.aliados(kJogador, f)))
             Text(
               '${p.forca(f).round()} aviões',
               style: const TextStyle(fontSize: 12.5, color: Colors.black87),
             ),
-          if (p.economia && (!p.neblina || p.aliados(kJogador, f)))
+          if (p.economia && p.viva(f) && (!p.neblina || p.aliados(kJogador, f)))
             Text(
               '\$${p.eco!.dinheiro[f].floor()} (+${p.rendaDe(f).toStringAsFixed(1).replaceAll('.', ',')}/s)',
               key: Key('dinheiro_$f'),
