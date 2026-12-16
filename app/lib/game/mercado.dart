@@ -6,7 +6,8 @@ part of 'partida.dart';
 // dinheiro (nunca aviões); em guerra, nada; Educação nunca. Aviões trocados voam de verdade (e atacam
 // se a aliança acaba no caminho; se o país de destino cai no caminho, seguem para outro país de quem
 // comprou). Cada lado vale o custo de reposição para quem troca (`valorRecebido`, `valorDado`), e a IA
-// só propõe o que serve aos dois (v0.21.2). Só roda com `Modo.economia`.
+// só propõe o que serve aos dois (v0.21.2). As IAs aceitam propostas umas das outras quando dão lucro
+// (medido em 16/12/2026: a IA atacada compra aviões da aliada). Só roda com `Modo.economia`.
 
 /// O que se troca no Mercado (a Educação nunca se negocia: decisão do dono).
 enum ItemMercado {
@@ -101,6 +102,10 @@ enum TipoEventoMercado {
 
   /// uma IA pôs na mesa uma proposta que o jogador pode aceitar
   nova,
+
+  /// a proposta do jogador saiu da mesa sozinha (v0.26.0: ele passou a estar sob ataque e ela dava
+  /// aviões); [EventoMercado.faccao] é o próprio jogador
+  retirada,
 }
 
 class EventoMercado {
@@ -604,6 +609,20 @@ extension RegrasMercado on Partida {
       _em.propostas.removeWhere(
         (p) => p.de != kJogador && !_valeParaOsDois(p.de, p.da, p.quer),
       );
+      // v0.26.0 (plano §15.5a, "concordo com tudo" do dono): você passou a estar sob ataque, e a
+      // sua proposta que dá aviões sai da mesa com aviso (a defesa vem primeiro). A publicada já sob
+      // ataque fica: você sabia.
+      final agora = sobAtaque(kJogador);
+      if (agora && !_em.jogadorSobAtaque) {
+        for (final p in _em.propostas.toList()) {
+          if (p.de != kJogador || p.da.item != ItemMercado.avioes) continue;
+          _em.propostas.remove(p);
+          _em.eventosMercado.add(
+            EventoMercado(TipoEventoMercado.retirada, tempo, kJogador, p),
+          );
+        }
+      }
+      _em.jogadorSobAtaque = agora;
     }
     if (!iaAtiva ||
         tempo < _em.p.inicioPropostasIA ||
@@ -628,8 +647,9 @@ extension RegrasMercado on Partida {
 
   /// Na jogada, a IA [f] aceita a primeira proposta da mesa que lhe dá lucro (pela margem do nível)
   /// e, sem proposta aberta, põe uma na mesa: a partir de `inicioPropostasIA`, com certeza se a mesa
-  /// não tem proposta de IA, senão às vezes (`chanceProporIA`). As IAs não fecham negócio entre si:
-  /// cada uma quer lucro, então uma não aceita a proposta da outra.
+  /// não tem proposta de IA, senão às vezes (`chanceProporIA`). A proposta pode ser de outra IA: elas
+  /// fecham negócio entre si quando os valores diferem (a atacada paga $3 pelo avião que vale $2 para
+  /// a aliada segura; medido em 16/12/2026, `docs/ECONOMIA_PLANO.md` §15.1).
   void _mercadoIA(int f) {
     if (!_noMercado(f)) return;
     final m = margemMercado(f);
@@ -693,9 +713,10 @@ extension RegrasMercado on Partida {
     return true;
   }
 
-  /// Propostas que a IA [f] faria agora ao jogador (as IAs não negociam entre si). Só as que fazem
-  /// sentido para os dois (pedido do dono, v0.21.2): pelo custo de reposição de cada um, a IA ganha
-  /// pelo menos a margem dela, o jogador também ganha, e o jogador tem o que ela pede. O preço divide
+  /// Propostas que a IA [f] faria agora, pensadas para o jogador (outra IA também pode aceitar).
+  /// Só as que fazem sentido para os dois (pedido do dono, v0.21.2): pelo custo de reposição de
+  /// cada um, a IA ganha pelo menos a margem dela, o jogador também ganha, e o jogador tem o que ela
+  /// pede. O preço divide
   /// o ganho da troca ao meio entre o mínimo que serve à IA e o máximo que serve ao jogador (na sua
   /// própria proposta, você pode pedir mais: a IA aceita até o mínimo dela). Entram também as que
   /// pedem aliança (aviões com um neutro), com "só um aliado pode aceitar". Em guerra, nada.

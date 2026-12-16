@@ -1,7 +1,7 @@
 name: conquista_mundo
 description: "Hello World — jogo de conquista de territórios no mapa-múndi inteiro."
 publish_to: 'none'
-version: 0.25.0+41
+version: 0.26.0+42
 
 environment:
   sdk: ^3.12.2

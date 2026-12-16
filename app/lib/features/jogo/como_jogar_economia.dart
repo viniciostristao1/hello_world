@@ -271,7 +271,9 @@ class ComoJogarEconomia extends StatelessWidget {
                     _P(
                       'Depois de uma troca, a mesma IA espera ${p.esperaMercado.round()} s para '
                       'trocar de novo com você. A sua proposta fica ${p.prazoProposta.round()} s na '
-                      'mesa, e dá para ter ${p.propostasDoJogador} ao mesmo tempo.',
+                      'mesa, e dá para ter ${p.propostasDoJogador} ao mesmo tempo. Se você passar a '
+                      'estar sob ataque, a sua que dá aviões sai sozinha, com aviso: a defesa vem '
+                      'primeiro.',
                     ),
                   ],
                 ),

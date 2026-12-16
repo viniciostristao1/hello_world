@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.26.0 — 2026-12-16
+- **Mercado mais honesto:** ao montar a sua proposta, a caixa só fica verde se alguma IA aceita agora e você não sai perdendo. Quando ninguém aceita o preço, a tela diz quanto pede a IA mais barata ("a IA mais barata pede $166") ou até quanto paga a que paga mais.
+- **Sua proposta de aviões sai sozinha no ataque:** se um ataque contra você começa, a sua proposta que dava aviões sai do Mercado, com aviso: a defesa vem primeiro. A que você publicar já sob ataque fica.
+
 ## v0.25.0 — 2026-12-16
 - **Mercado corrigido:** ao montar a sua proposta, o preço se põe sozinho e acompanha o que você dá: 20 aviões pedem $40, 40 aviões pedem $80 (o preço justo, $2 por avião; se algum aliado paga mais, já vem o preço dele). O + do pedido para no máximo que uma IA pagaria: 10 aviões vão no máximo a $28, então "10 aviões por $100" não dá mais. O selo diz com palavras: "lucro $34", "prejuízo $10" ou "justo", e a linha mostra o preço justo. Proposta de IA que fica ruim para você (por exemplo, quando você passa a estar sob ataque e cada avião seu vale $3) sai da mesa. O − e o + ficam na mesma linha dos ícones.
 - **Evoluções 20% mais caras:** Fábrica $144, $288 e $576; Infraestrutura $96, $192 e $384; Educação $120, $240 e $480.
@@ -72,7 +76,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Partidas mais longas (sem mexer na velocidade nem na produção):** o último país de cada facção (a "capital") defende em dobro, então ninguém cai num ataque só; e as IAs só começam a atacar depois de 30 s de jogo.
 - **Aviões bônus:** agora 0, +25, +50 ou +100 (padrão +25).
 - **Menu:** CAMPANHA, DESAFIO DO DIA e RECORDES com o mesmo tamanho e a mesma fonte; a caixa do menu ficou mais larga (até 420).
-
-## v0.18.2 — 2026-12-14
-- **Convite de aliança:** os países de quem convida (e do aliado dele, se a dupla convida o terceiro) pulsam com contorno branco de borda escura, que aparece em qualquer cor de país. Antes era amarelo e sumia sobre países amarelos.
-- **Avisos de aliança/guerra menos poluídos:** no máximo 2 de uma vez, fonte menor, e somem em 3 s (entre IAs) ou 5 s (se envolve você), contados em segundos de verdade, não de jogo (antes eram 3 avisos por 8 s de jogo: a 0,5× passavam de 15 s na tela).

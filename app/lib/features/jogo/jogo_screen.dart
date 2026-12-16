@@ -1461,9 +1461,11 @@ class _PedidoEAvisos extends StatelessWidget {
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: merc.last.tipo == TipoEventoMercado.aceita
-                    ? const Color(0xCC1B5E20)
-                    : const Color(0xCC0D47A1),
+                color: switch (merc.last.tipo) {
+                  TipoEventoMercado.aceita => const Color(0xCC1B5E20),
+                  TipoEventoMercado.nova => const Color(0xCC0D47A1),
+                  TipoEventoMercado.retirada => const Color(0xCCE65100),
+                },
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
@@ -2953,6 +2955,8 @@ String textoDoEventoMercado(EventoMercado e) => switch (e.tipo) {
     '${nomeDe(e.faccao)} aceitou: você deu ${e.proposta.da} e recebeu ${e.proposta.quer}',
   TipoEventoMercado.nova =>
     '${nomeDe(e.faccao)} pôs uma proposta no Mercado: dá ${e.proposta.da}, quer ${e.proposta.quer}',
+  TipoEventoMercado.retirada =>
+    'Você está sob ataque: a sua proposta que dava ${e.proposta.da} saiu do Mercado',
 };
 
 /// Por que o jogador não pode aceitar uma proposta agora (texto curto ao lado dela).
@@ -3341,7 +3345,8 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             'Cada proposta mostra quem propõe (o símbolo; o visto azul é aliado), o que dá ⇄ o '
             'que quer e, no selo, o seu lucro ou prejuízo perto do preço justo (o que vale para '
             'você o outro lado). O anel é o tempo que falta para ela sair da mesa; o cadeado diz que '
-            'só um aliado pode aceitar. Proposta de IA que deixa de valer para você sai da mesa.\n\n'
+            'só um aliado pode aceitar. Proposta de IA que deixa de valer para você sai da mesa; a '
+            'sua que dá aviões sai sozinha se você passar a estar sob ataque.\n\n'
             'Ao montar a sua, o preço se põe sozinho (o dinheiro; ou os aviões contra um nível): o '
             'melhor para você entre o preço justo e o que alguma IA paga agora. Dá para mudar no − e '
             '+, até o máximo que uma IA chegaria a pagar.\n\n'
@@ -3733,6 +3738,9 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     final detalhe = _detalhe(p);
     final ias = [...r.porIA]
       ..sort((a, b) => (a.aceita ? 0 : 1).compareTo(b.aceita ? 0 : 1));
+    // verde só se alguma IA aceita agora (v0.26.0: ficava verde no "justo" que ninguém aceitava)
+    final aceitam = r.aceitam.isNotEmpty;
+    final falta = aceitam || ias.isEmpty ? null : _quantoPedem(r);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -3740,7 +3748,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           key: const Key('conferencia'),
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: g >= -0.5
+            color: aceitam && g >= -0.5
                 ? const Color(0xFFD7F5DD)
                 : const Color(0xFFFFE6C7),
             borderRadius: BorderRadius.circular(12),
@@ -3764,6 +3772,19 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             ],
           ),
         ),
+        if (falta != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              falta,
+              key: const Key('ninguem_aceita'),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFFE65100),
+              ),
+            ),
+          ),
         const SizedBox(height: 8),
         if (ias.isEmpty)
           Text(
@@ -3784,6 +3805,47 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           ),
       ],
     );
+  }
+
+  /// Ninguém aceita a proposta montada: o preço com que a IA mais perto aceitaria ("a mais barata
+  /// pede $188"; pedido do dono, v0.26.0: o sugerido de compra é o justo, que às vezes nenhuma IA
+  /// aceita).
+  String _quantoPedem(
+    ({
+      List<int> aceitam,
+      List<int> podem,
+      int? maisPerto,
+      double pede,
+      double vale,
+      int? precisa,
+      int maxAvioes,
+      List<({int f, bool aceita, int? darPeloMenos, int? receberAte})> porIA,
+    })
+    r,
+  ) {
+    String valor(ItemMercado i, int n) =>
+        i == ItemMercado.dinheiro ? '\$$n' : '$n aviões';
+    switch (precoNoQuero(_da, _quer)) {
+      case false:
+        final dar = [
+          for (final x in r.porIA)
+            if (x.darPeloMenos != null) x.darPeloMenos!,
+        ];
+        if (dar.isEmpty) break;
+        final menor = dar.reduce(math.min);
+        return 'Ninguém aceita esse preço agora: a IA mais barata pede ${valor(_da, menor)}.';
+      case true:
+        final ate = [
+          for (final x in r.porIA)
+            if (x.receberAte != null && x.receberAte! > 0) x.receberAte!,
+        ];
+        if (ate.isEmpty) break;
+        final maior = ate.reduce(math.max);
+        return 'Ninguém paga isso agora: quem paga mais dá até ${valor(_quer, maior)}.';
+      case null:
+        break;
+    }
+    return 'Nenhuma IA aceita essa troca agora.';
   }
 
   /// Uma IA na conferência: o símbolo e "aceita" ou o quanto ela pediria.

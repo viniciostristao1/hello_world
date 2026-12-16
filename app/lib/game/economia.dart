@@ -272,6 +272,10 @@ class EstadoEconomia {
   /// Fatos do Mercado para os avisos da tela (propostas aceitas e novas da IA).
   final List<EventoMercado> eventosMercado = [];
 
+  /// O jogador estava sob ataque no último segundo de jogo (para tirar da mesa, quando o ataque
+  /// começa, a proposta dele que dá aviões). Não vai para o jogo salvo.
+  bool jogadorSobAtaque = false;
+
   /// Segundos até as IAs conferirem de novo a mesa vazia (`_mercadoAvancar`; não vai no jogo salvo).
   double relogioMercado = 0;
 

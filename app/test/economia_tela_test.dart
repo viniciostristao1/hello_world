@@ -556,4 +556,55 @@ void main() {
       ),
     );
   });
+
+  testWidgets(
+    'Mercado (v0.26.0): a caixa só fica verde se alguma IA aceita; senão diz quanto pede a mais barata',
+    (tester) async {
+      final s = await comecar(tester);
+      final p = s.partida, eco = p.eco!;
+      eco.dinheiro[kJogador] = 500;
+      // a IA 1 tem uma Fábrica de 1º nível para vender: pede o custo dele mais a margem
+      final ia1 = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      eco.niveis[Evolucao.fabrica]![ia1] = 1;
+      await tester.tap(find.byKey(const Key('mercado')));
+      await bomba(tester);
+      Color cor() =>
+          ((tester
+                      .widget<Container>(find.byKey(const Key('conferencia')))
+                      .decoration!
+                  as BoxDecoration)
+              .color)!;
+      const verde = Color(0xFFD7F5DD);
+      expect(
+        find.text('\$144'),
+        findsOneWidget,
+        reason: 'o justo: o seu 1º nível',
+      );
+      expect(cor(), isNot(verde));
+      final pede = (144 * (1 + eco.p.margemMercado.normal) - 1e-9).ceil();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('ninguem_aceita'))).data,
+        'Ninguém aceita esse preço agora: a IA mais barata pede \$$pede.',
+      );
+      int qtd() => int.parse(
+        tester.widget<Text>(find.byKey(const Key('da_qtd'))).data!.substring(1),
+      );
+      for (var k = 0; k < 5 && qtd() < pede; k++) {
+        await tester.tap(find.byKey(const Key('da_mais')));
+        await tester.pump();
+      }
+      expect(qtd(), greaterThanOrEqualTo(pede));
+      // agora a IA aceita, mas você paga mais do que custaria construir: laranja, sem a frase
+      expect(find.byKey(const Key('ninguem_aceita')), findsNothing);
+      expect(cor(), isNot(verde));
+      // com uma Fábrica sua, o nível comprado vira o seu 2º ($288): a IA aceita e você lucra, verde
+      eco.niveis[Evolucao.fabrica]![bra] = 1;
+      await tester.tap(find.byKey(const Key('quer_infra')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('quer_fabrica')));
+      await tester.pump();
+      expect(qtd(), pede);
+      expect(cor(), verde);
+    },
+  );
 }

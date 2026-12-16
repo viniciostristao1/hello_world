@@ -868,4 +868,64 @@ void main() {
       },
     );
   });
+
+  group('retirada da sua proposta (v0.26.0, plano §15.5a)', () {
+    test(
+      'o ataque começa: sai a sua proposta que dá aviões, com aviso; a de dinheiro fica, e a '
+      'publicada já sob ataque também',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        p.aliancas.add({kJogador, 1});
+        p.estado[bra].tropas = 50;
+        p.estado[arg]
+          ..dono = kJogador
+          ..tropas = 60;
+        e.dinheiro[kJogador] = 200;
+        void segundo() {
+          for (var k = 0; k < 10; k++) {
+            p.avancar(0.1);
+          }
+        }
+
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(avi, 20),
+            const Oferta(din, 40),
+          ),
+          RespostaMercado.publicada,
+        );
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(din, 100),
+            const Oferta(fab, 1),
+          ),
+          RespostaMercado.publicada,
+        );
+        segundo();
+        expect(e.propostas, hasLength(2), reason: 'sem ataque, nada sai');
+        final ia2 = paisDa(p, 2);
+        p.estado[ia2].tropas = 60;
+        p.enviar([ia2], bra, 2);
+        segundo();
+        expect(p.sobAtaque(kJogador), isTrue);
+        expect(e.propostas.map((x) => x.da.item), [din]);
+        expect(e.eventosMercado.last.tipo, TipoEventoMercado.retirada);
+        expect(e.eventosMercado.last.proposta.da.qtd, 20);
+        // publicada já sob ataque: fica (você sabia)
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(avi, 20),
+            const Oferta(din, 40),
+          ),
+          RespostaMercado.publicada,
+        );
+        segundo();
+        expect(e.propostas.where((x) => x.da.item == avi), hasLength(1));
+      },
+    );
+  });
 }

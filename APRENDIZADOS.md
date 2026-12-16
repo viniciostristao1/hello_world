@@ -2,6 +2,12 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-16 — v0.26.0 (M0 do Mercado)
+- **Causa:** o plano do Mercado vivo (`docs/ECONOMIA_PLANO.md` §15), conferido no código: a caixa da conferência ficava verde no "justo" que nenhuma IA aceitava, e a proposta do jogador que dava aviões ficava na mesa quando ele passava a estar sob ataque. O dono: "concordo com tudo".
+- **Mudou:** `TipoEventoMercado.retirada` e `EstadoEconomia.jogadorSobAtaque` (não vai para o salvo) em `_mercadoAvancar`; `_conferencia` e `_quantoPedem` na tela; textos do guia, das regras do Mercado, do AGENTS §2 e da skill `mercado-mundial` (as IAs aceitam propostas umas das outras).
+- **Lição:** "retirar quando passou a estar sob ataque" pede o estado de antes, não só o de agora. Sem isso, a proposta publicada já sob ataque sumiria no segundo seguinte.
+- **Lição:** a simulação com diplomacia ligada mostrou trocas entre IAs (2,5 a 13 por partida) que todos os textos negavam. Frase do tipo "isso nunca acontece" no doc pede uma medição que a sustente.
+
 ## 2026-12-16 — v0.25.0 (Mercado com preço, +20%, 2º empréstimo)
 - **Causa:** o dono mandou 5 prints: "dou 20 aviões ganho $60, dou 40 e ganho $20? Tem até valor negativo", "10 aviões por $100!?", o − e o + numa linha abaixo dos ícones; e pediu +20% nas compras e um 2º empréstimo "mais caro, mas calcule para não enriquecer fácil".
 - **Mudou:** `precoNoQuero`, `precoDaProposta` e `_valeParaOsDois` em `mercado.dart`; `segunda`, `proximoEhSegundo`, `jurosDoProximo` e `devidoTotal` em `economia.dart` (salvo com `div2`); na tela, `_ajustarPreco`, `_lado` numa linha só, selo com palavras e `_pegar`/`_divida` no banco; `BotaoJogo(justo:)`; o guia; a simulação `E9 preços`.
@@ -86,9 +92,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Causa:** cada facção começa com 1 país; um ataque certo elimina (metade some em 1 a 4 min).
 - **Mudou:** `kDefesaCapital` (×2 no último país, em `defesaDe`/`_ehCapital` via `contagem`), `kGracaIA` 30 s (IAs não jogam antes), bônus 0/25/50/100, menu mais largo e `_Pequeno` com fonte 11 igual.
 - **Lição:** teste que monta cenário com o jogador de 1 país só precisa de `p.contagem[kJogador] = 2`, senão a capital dobra a defesa.
-
-## 2026-12-14 — v0.18.2 (convite visível, avisos curtos)
-- **Causa:** o contorno amarelo do convite sumia sobre país amarelo, e 3 avisos de 8 s de jogo cobriam o mapa (a 0,5× eram 16 s).
-- **Mudou:** `MapaPainter._contornoDuplo` (branco com borda escura, para o grupo de quem convida); `_PedidoEAvisos(velocidade:)` com 5 s (jogador) / 3 s (IAs), máx. 2.
-- **Medido (headless, jogador parado com 9999 aviões):** metade das facções some em 1 a 4 min (15 jogadores, normal/difícil) e no fácil quase tudo em 2 min: cada facção começa com 1 país, então um ataque certo a elimina. Base para o debate de duração da partida (não implementado).
-- **Lição:** tempo de tela de aviso é em segundos reais (`partida.tempo / velocidade`), nunca em segundos de jogo.
