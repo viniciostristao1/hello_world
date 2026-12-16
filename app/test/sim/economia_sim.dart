@@ -30,6 +30,7 @@ void main() {
     Dificuldade nivel = Dificuldade.normal,
     ParametrosEconomia? par,
     EstrategiaIA? todas,
+    bool diplomacia = false,
   }) {
     final p = Partida.nova(
       mundo,
@@ -39,7 +40,7 @@ void main() {
         dificuldade: nivel,
         modo: modo,
       ),
-    )..diplomaciaAtiva = false;
+    )..diplomaciaAtiva = diplomacia;
     if (par != null) p.eco!.p = par;
     if (todas != null) {
       for (var f = 1; f <= ias; f++) {
@@ -353,6 +354,198 @@ void main() {
     for (final ias in [3, 5]) {
       bateria('E9 preços de antes', ias: ias, jogos: 48, par: antes);
       bateria('E9 preços +20%', ias: ias, jogos: 48);
+    }
+  });
+
+  /// M-a (plano §15.8, portão das IAs entre si): diplomacia ligada; a cada segundo, o índice de
+  /// cada item e a mesa; no fim, as trocas entre IAs (o jogador parado não troca) e a duração.
+  /// Reprova: índice preso num limite mais de 20% do tempo ou mais de 1 troca entre IAs a cada 10 s.
+  void bateriaMercado(
+    String nome, {
+    required int ias,
+    int jogos = 24,
+    Dificuldade nivel = Dificuldade.normal,
+    ParametrosEconomia? par,
+  }) {
+    final fins = <double>[];
+    var trocas = 0, amostras = 0, foraAviao = 0;
+    var minutos = 0.0, mesa = 0.0, dinheiro = 0.0;
+    final mn = [9.0, 9.0, 9.0], mx = [0.0, 0.0, 0.0];
+    final preso = [0, 0, 0];
+    for (var s = 1; s <= jogos; s++) {
+      final p = montar(
+        ias: ias,
+        semente: s,
+        nivel: nivel,
+        par: par,
+        diplomacia: true,
+      );
+      final e = p.eco!, pe = e.p;
+      double? fim;
+      var t = 0.0;
+      while (t < 1800) {
+        p.avancar(passo);
+        t += passo;
+        if ((t - passo + 1e-9).floor() != (t + 1e-9).floor()) {
+          amostras++;
+          mesa += e.propostas.length;
+          for (var k = 0; k < 3; k++) {
+            final v = e.indice[k];
+            final (lo, hi) = k == 0 ? pe.limitesAviao : pe.limitesNivel;
+            if (v < mn[k]) mn[k] = v;
+            if (v > mx[k]) mx[k] = v;
+            if (v <= lo + 1e-6 || v >= hi - 1e-6) preso[k]++;
+          }
+          if (e.indice[0] < 0.8 || e.indice[0] > 1.25) foraAviao++;
+        }
+        if (t > 31 && vivas(p) <= 1) {
+          fim = t;
+          break;
+        }
+      }
+      fins.add(fim ?? double.infinity);
+      var n = 0;
+      for (var f = 1; f < p.faccoes; f++) {
+        n += e.trocas[f];
+      }
+      trocas += n ~/ 2;
+      minutos += t / 60;
+      final vivasAgora = [
+        for (var f = 1; f < p.faccoes; f++)
+          if (p.viva(f)) e.dinheiro[f],
+      ];
+      if (vivasAgora.isNotEmpty) {
+        dinheiro +=
+            vivasAgora.fold<double>(0, (a, b) => a + b) / vivasAgora.length;
+      }
+    }
+    fins.sort();
+    String pc(int x) => '${(100 * x / amostras).toStringAsFixed(0)}%';
+    String f2(double v) => v.toStringAsFixed(2);
+    final porMin = trocas / minutos;
+    final reprova = preso.any((x) => x > 0.2 * amostras) || porMin > 6
+        ? 'REPROVA'
+        : 'passa';
+    // ignore: avoid_print
+    print(
+      'SIM|$nome|${ias + 1} jog|${nivel.name}|mediana ${min(fins[fins.length ~/ 2])} min'
+      '|acabam <=20min ${fins.where((f) => f <= 1200).length}/$jogos'
+      '|trocas IA-IA ${porMin.toStringAsFixed(2)}/min ($trocas)'
+      '|mesa ${(mesa / amostras).toStringAsFixed(1)}'
+      '|avião ${f2(mn[0])}-${f2(mx[0])} fora 0,8-1,25 ${pc(foraAviao)} preso ${pc(preso[0])}'
+      '|fáb ${f2(mn[1])}-${f2(mx[1])} preso ${pc(preso[1])}'
+      '|inf ${f2(mn[2])}-${f2(mx[2])} preso ${pc(preso[2])}'
+      '|dinheiro IA ${dinheiro ~/ jogos}|$reprova',
+    );
+  }
+
+  test('M-a Mercado vivo: IAs entre si (portão do M4, plano §15.8)', () {
+    // sem Mercado: as IAs não põem proposta (o jogador parado também não), nada troca
+    const semMercado = ParametrosEconomia(propostasPorIA: 0);
+    for (final ias in [3, 5, 14]) {
+      for (final nv in [Dificuldade.normal, Dificuldade.dificil]) {
+        bateriaMercado('M-a sem Mercado', ias: ias, nivel: nv, par: semMercado);
+        bateriaMercado('M-a Mercado vivo', ias: ias, nivel: nv);
+      }
+    }
+  });
+
+  test(
+    'M-a2 15 jogadores no difícil, 48 sementes (conferir o alongamento da M-a)',
+    () {
+      const semMercado = ParametrosEconomia(propostasPorIA: 0);
+      const umaPorIA = ParametrosEconomia(propostasPorIA: 1);
+      const d = Dificuldade.dificil;
+      bateriaMercado(
+        'M-a2 sem Mercado',
+        ias: 14,
+        nivel: d,
+        jogos: 48,
+        par: semMercado,
+      );
+      bateriaMercado('M-a2 Mercado vivo', ias: 14, nivel: d, jogos: 48);
+      bateriaMercado(
+        'M-a2 1 por IA',
+        ias: 14,
+        nivel: d,
+        jogos: 48,
+        par: umaPorIA,
+      );
+    },
+  );
+
+  /// M-c (plano §15.8): o jogador só constrói um 1º nível de Fábrica e o vende pelo mercado da IA
+  /// que mais paga, por 5 min, com dinheiro de sobra; lucro por minuto (vendas − construção).
+  /// Comparar com a renda de 1 Educação numa Potência (+0,525/s = ~$31/min, por $120).
+  void construirParaVender(
+    String nome, {
+    int jogos = 24,
+    Dificuldade nivel = Dificuldade.normal,
+    ParametrosEconomia? par,
+    double inicio = 0,
+  }) {
+    final lucros = <double>[];
+    var vendas = 0;
+    for (var s = 1; s <= jogos; s++) {
+      final p = montar(ias: 5, semente: s, nivel: nivel, par: par);
+      final e = p.eco!;
+      // o jogador fica parado até [inicio] (as IAs enriquecem) e então só constrói e vende
+      var t = 0.0;
+      while (t < inicio) {
+        p.avancar(passo);
+        t += passo;
+      }
+      e.dinheiro[kJogador] = 5000;
+      var lucro = 0.0;
+      var vistos = e.eventosMercado.length;
+      while (t < inicio + 300) {
+        p.avancar(passo);
+        t += passo;
+        for (; vistos < e.eventosMercado.length; vistos++) {
+          final ev = e.eventosMercado[vistos];
+          if (ev.tipo == TipoEventoMercado.aceita) {
+            lucro += ev.proposta.quer.qtd;
+            vendas++;
+          }
+        }
+        if ((t - passo + 1e-9).floor() == (t + 1e-9).floor()) continue;
+        if (e.propostas.any((x) => x.de == kJogador)) continue;
+        if (e.nivel(Evolucao.fabrica, grl) == 0) {
+          final c = e.custo(Evolucao.fabrica, grl)!;
+          if (p.evoluir(grl, Evolucao.fabrica, kJogador)) lucro -= c;
+        }
+        const da = Oferta(ItemMercado.fabrica, 1);
+        final r = p.precoDaProposta(da, const Oferta(ItemMercado.dinheiro, 1));
+        if (r != null && e.nivel(Evolucao.fabrica, grl) > 0) {
+          p.publicarProposta(
+            kJogador,
+            da,
+            Oferta(ItemMercado.dinheiro, r.sugerido),
+          );
+        }
+      }
+      // a Fábrica que sobrou vale o que custou (não conta como prejuízo)
+      if (e.nivel(Evolucao.fabrica, grl) > 0) {
+        lucro += e.p.custoFabrica.first;
+      }
+      lucros.add(lucro / 5);
+    }
+    lucros.sort();
+    final media = lucros.fold<double>(0, (a, b) => a + b) / jogos;
+    // ignore: avoid_print
+    print(
+      'SIM|$nome|${nivel.name}|min ${inicio ~/ 60} a ${inicio ~/ 60 + 5}|lucro/min mediana \$${lucros[jogos ~/ 2].toStringAsFixed(0)}'
+      ' média \$${media.toStringAsFixed(0)} máx \$${lucros.last.toStringAsFixed(0)}'
+      '|vendas ${(vendas / jogos).toStringAsFixed(1)} em 5 min'
+      '|Educação 1 numa Potência: ~\$31/min',
+    );
+  }
+
+  test('M-c construir para vender (plano §15.8)', () {
+    for (final nv in [Dificuldade.facil, Dificuldade.normal]) {
+      for (final ini in [0.0, 300.0, 600.0]) {
+        construirParaVender('M-c', nivel: nv, inicio: ini);
+      }
     }
   });
 }

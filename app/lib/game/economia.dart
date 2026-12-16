@@ -57,6 +57,17 @@ class ParametrosEconomia {
     this.avioesPorTroca = 40,
     this.capitalNoComeco = 1,
     this.comecoAte = 120,
+    this.baseAviao = 1,
+    this.baseNivel = 0.85,
+    this.passoIndice = 0.04,
+    this.valorPassoIndice = 100,
+    this.meiaVidaIndice = 120,
+    this.limitesAviao = (0.6, 1.8),
+    this.limitesNivel = (0.75, 1.0),
+    this.propostasPorIA = 2,
+    this.mesaIA = 3,
+    this.retiradaMercado = 0.3,
+    this.esperaRevenda = 60,
   });
 
   /// Cada nível de Infraestrutura deixa os aviões que saem do país tanto mais rápidos (0,25 = +25%).
@@ -159,6 +170,39 @@ class ParametrosEconomia {
   /// (`docs/DIVISAO_PAISES_PLANO.md` §5).
   final double capitalNoComeco;
   final double comecoAte;
+
+  // ---- Mercado vivo (v0.28.0, plano §15.3; pontos de partida a acertar por simulação) ----
+
+  /// Índice de preço de base do avião (× `valorAviao`) e dos níveis (× o custo de construir o nível
+  /// de destino). Nível a 0,85: com 1,00 nenhuma IA compra (construir sairia igual, e ela quer
+  /// margem); comprar sai ~15% mais barato que construir.
+  final double baseAviao;
+  final double baseNivel;
+
+  /// Uma troca mexe o índice em até [passoIndice] (4%, menos que a margem da IA fácil: mexer o preço
+  /// nunca paga a própria margem), na proporção do valor dela até [valorPassoIndice] ($100).
+  final double passoIndice;
+  final double valorPassoIndice;
+
+  /// O índice volta à base com meia-vida de tantos segundos de jogo.
+  final double meiaVidaIndice;
+
+  /// Limites do índice: avião $1,20 a $3,60; nível 75% a 100% do custo de construir.
+  final (double, double) limitesAviao;
+  final (double, double) limitesNivel;
+
+  /// Propostas abertas por IA e quantas propostas de IA a mesa busca ter (decisão 7 do dono:
+  /// "várias propostas").
+  final int propostasPorIA;
+  final int mesaIA;
+
+  /// A proposta do jogador sai sozinha quando o mercado anda tanto (30% do valor dela) contra ele.
+  final double retiradaMercado;
+
+  /// Nível construído ou comprado há menos disso (segundos de jogo) não se vende (plano §15.2,
+  /// item 2: a simulação M-c mostrou que construir um 1º nível para vender como o 2º de uma IA
+  /// rendia de 2 a 4 vezes a Educação; saída combinada com o dono).
+  final double esperaRevenda;
 
   List<int> custos(Evolucao e) => switch (e) {
     Evolucao.fabrica => custoFabrica,
@@ -269,6 +313,12 @@ class EstadoEconomia {
 
   /// Propostas na mesa, da mais velha para a mais nova.
   final List<Proposta> propostas = [];
+
+  /// Quando (tempo de jogo) cada país ganhou o último nível de cada evolução, construído ou
+  /// comprado (`esperaRevenda`; v0.28.0).
+  final Map<Evolucao, Map<int, double>> nivelEm = {
+    for (final e in Evolucao.values) e: <int, double>{},
+  };
   int proximaProposta = 1;
 
   /// Até quando (tempo de jogo) cada dupla espera para trocar de novo (chave = `Partida._chave`).
@@ -283,6 +333,9 @@ class EstadoEconomia {
   /// O jogador estava sob ataque no último segundo de jogo (para tirar da mesa, quando o ataque
   /// começa, a proposta dele que dá aviões). Não vai para o jogo salvo.
   bool jogadorSobAtaque = false;
+
+  /// Índice de preço do Mercado vivo (v0.28.0): avião, Fábrica e Infraestrutura (`ItemMercado.posicaoIndice`).
+  late final List<double> indice = [p.baseAviao, p.baseNivel, p.baseNivel];
 
   /// Segundos até as IAs conferirem de novo a mesa vazia (`_mercadoAvancar`; não vai no jogo salvo).
   double relogioMercado = 0;
@@ -314,10 +367,16 @@ class EstadoEconomia {
           p.quer.item.name,
           p.quer.qtd,
           p.expira,
+          if (p.aMercado || p.ganho0 != 0) ...[p.aMercado ? 1 : 0, p.ganho0],
         ],
     ],
+    'idx': indice,
     'pid': proximaProposta,
     'merc': {for (final e in mercadoAte.entries) '${e.key}': e.value},
+    'nivEm': [
+      for (final e in nivelEm.entries)
+        for (final x in e.value.entries) [e.key.index, x.key, x.value],
+    ],
   };
 
   /// Lê o que [toJson] gravou. Lança erro se o formato não bate (o `deJson` trata).
@@ -367,13 +426,31 @@ class EstadoEconomia {
           Oferta(ItemMercado.values.byName(v[2] as String), v[3] as int),
           Oferta(ItemMercado.values.byName(v[4] as String), v[5] as int),
           (v[6] as num).toDouble(),
+          aMercado: v.length > 7 && v[7] == 1,
+          ganho0: v.length > 8 ? (v[8] as num).toDouble() : 0,
         ),
       );
+    }
+    // Mercado vivo (v0.28.0): salvo antigo não tem índice; abre na base
+    final idx = j['idx'] as List?;
+    if (idx != null && idx.length == indice.length) {
+      for (var k = 0; k < indice.length; k++) {
+        indice[k] = (idx[k] as num).toDouble();
+      }
     }
     proximaProposta = (j['pid'] as int?) ?? proximaProposta;
     mercadoAte.clear();
     for (final e in ((j['merc'] as Map?) ?? const {}).entries) {
       mercadoAte[int.parse(e.key as String)] = (e.value as num).toDouble();
+    }
+    // v0.28.0; salvo antigo: todos os níveis contam como antigos
+    for (final m in nivelEm.values) {
+      m.clear();
+    }
+    for (final v in (j['nivEm'] as List?) ?? const []) {
+      final l = v as List;
+      nivelEm[Evolucao.values[l[0] as int]]![l[1] as int] = (l[2] as num)
+          .toDouble();
     }
   }
 
@@ -437,9 +514,11 @@ extension RegrasEconomia on Partida {
   bool evoluir(int i, Evolucao e, int f) {
     if (!economia || !iniciada || acabou || estado[i].dono != f) return false;
     final c = _eco.custo(e, i);
-    if (c == null || _eco.dinheiro[f] < c) return false;
+    // o dinheiro reservado nas propostas da mesa não se gasta (v0.28.0, plano §15.5b)
+    if (c == null || dinheiroLivre(f) < c) return false;
     _eco.dinheiro[f] -= c;
     _eco.niveis[e]![i]++;
+    _eco.nivelEm[e]![i] = tempo;
     _eco.gasto[f] += c;
     _eco.compras[f][e] = _eco.compras[f][e]! + 1;
     return true;

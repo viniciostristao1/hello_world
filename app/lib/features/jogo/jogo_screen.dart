@@ -1464,7 +1464,9 @@ class _PedidoEAvisos extends StatelessWidget {
                 color: switch (merc.last.tipo) {
                   TipoEventoMercado.aceita => const Color(0xCC1B5E20),
                   TipoEventoMercado.nova => const Color(0xCC0D47A1),
-                  TipoEventoMercado.retirada => const Color(0xCCE65100),
+                  TipoEventoMercado.retirada ||
+                  TipoEventoMercado.mercadoContra ||
+                  TipoEventoMercado.semDinheiro => const Color(0xCCE65100),
                 },
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -2057,6 +2059,9 @@ class _MissaoAvisos extends StatelessWidget {
 /// Dinheiro sem centavos ("$152").
 String _dinheiro(double v) => '\$${v.floor()}';
 
+/// "$2,10": preço com centavos (o avião no Mercado vivo).
+String _centavos(double v) => '\$${v.toStringAsFixed(2).replaceAll('.', ',')}';
+
 /// "1:05" (minutos e segundos de jogo).
 String _mmss(double s) {
   final t = s.ceil().clamp(0, 99 * 60);
@@ -2202,8 +2207,12 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
       _mensagem = '${ev.nome} já está no máximo.';
       _avisar(ev, 'Já no máximo', false);
     } else {
-      final falta = _dinheiro((custo - e.dinheiro[kJogador]).ceilToDouble());
-      _mensagem = 'Dinheiro insuficiente: faltam $falta.';
+      final livre = p.dinheiroLivre(kJogador);
+      final falta = _dinheiro((custo - livre).ceilToDouble());
+      // o dinheiro reservado no Mercado não se gasta (v0.28.0)
+      _mensagem = livre < e.dinheiro[kJogador] - 0.5
+          ? 'Dinheiro insuficiente: faltam $falta (o resto está reservado no Mercado).'
+          : 'Dinheiro insuficiente: faltam $falta.';
       _avisar(ev, 'Faltam $falta', false);
     }
   });
@@ -2280,7 +2289,8 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
     final e = widget.partida.eco!, i = widget.territorio;
     final custo = e.custo(ev, i);
     final nivel = e.nivel(ev, i);
-    final semDinheiro = custo != null && e.dinheiro[kJogador] < custo;
+    final semDinheiro =
+        custo != null && widget.partida.dinheiroLivre(kJogador) < custo;
     final aviso = _aviso?.ev == ev ? _aviso : null;
     return Material(
       color: custo == null
@@ -2957,6 +2967,10 @@ String textoDoEventoMercado(EventoMercado e) => switch (e.tipo) {
     '${nomeDe(e.faccao)} pôs uma proposta no Mercado: dá ${e.proposta.da}, quer ${e.proposta.quer}',
   TipoEventoMercado.retirada =>
     'Você está sob ataque: a sua proposta que dava ${e.proposta.da} saiu do Mercado',
+  TipoEventoMercado.mercadoContra =>
+    'O mercado andou contra você: a sua proposta que dava ${e.proposta.da} saiu do Mercado',
+  TipoEventoMercado.semDinheiro =>
+    'O dinheiro reservado foi para a dívida: a sua proposta que dava ${e.proposta.da} saiu do Mercado',
 };
 
 /// Por que o jogador não pode aceitar uma proposta agora (texto curto ao lado dela).
@@ -2978,7 +2992,8 @@ String _motivoMercado(Partida p, Proposta x, RespostaMercado r) => switch (r) {
 String _textoPublicar(RespostaMercado r) => switch (r) {
   RespostaMercado.publicada =>
     'Proposta na mesa. A IA que achar justo aceita na vez dela (com o jogo correndo).',
-  RespostaMercado.semRecurso => 'Você não tem o que está oferecendo.',
+  RespostaMercado.semRecurso =>
+    'Você não tem o que está oferecendo (fora o já reservado ou prometido na mesa).',
   RespostaMercado.semLugar => 'Você não tem país com lugar para esse nível.',
   RespostaMercado.cheia => 'Você já tem 3 propostas na mesa: retire uma.',
   RespostaMercado.mesmoItem => 'Escolha itens diferentes nos dois lados.',
@@ -3104,11 +3119,12 @@ class _EmblemaMercado extends StatelessWidget {
   );
 }
 
-/// Selo do seu ganho numa troca, pelo preço justo (custo de reposição): verde "lucro $30", laranja
-/// "prejuízo $11", cinza "justo". Com palavras desde a v0.25.0: o dono leu "+$60" como o dinheiro
-/// que recebia ("dou 20 aviões, ganho $60").
+/// Selo vivo (v0.28.0, decisão 4 do dono): a troca contra o preço de mercado, para você. Verde "$30
+/// melhor que o mercado", laranja "$11 pior que o mercado", cinza "preço de mercado". Com palavras
+/// desde a v0.25.0: o dono leu "+$60" como o dinheiro que recebia ("dou 20 aviões, ganho $60").
 Widget _seloGanho(double g, {double fonte = 13, Key? key}) {
-  final v = g.round();
+  // menos de $1 de diferença é o preço de mercado (o preço sugerido arredonda a favor do outro lado)
+  final v = g.abs() < 1 ? 0 : g.round();
   final cor = v > 0
       ? const Color(0xFF2E7D32)
       : v < 0
@@ -3123,10 +3139,10 @@ Widget _seloGanho(double g, {double fonte = 13, Key? key}) {
     ),
     child: Text(
       v > 0
-          ? 'lucro \$$v'
+          ? '\$$v melhor que o mercado'
           : v < 0
-          ? 'prejuízo \$${v.abs()}'
-          : 'justo',
+          ? '\$${v.abs()} pior que o mercado'
+          : 'preço de mercado',
       style: TextStyle(
         color: Colors.white,
         fontWeight: FontWeight.w900,
@@ -3193,7 +3209,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.partida, e = p.eco!;
+    final p = widget.partida;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: ConstrainedBox(
@@ -3215,16 +3231,36 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                   const SizedBox(width: 10),
                   _chip(
                     'mercado_dinheiro',
-                    'Seu dinheiro',
+                    'Seu dinheiro livre (o reservado nas suas propostas não conta)',
                     ItemMercado.dinheiro,
-                    '${e.dinheiro[kJogador].floor()}',
+                    '${p.dinheiroParaTroca(kJogador).floor()}',
                   ),
+                  if (p.reservadoDinheiro(kJogador) > 0)
+                    Tooltip(
+                      message: 'Reservado nas suas propostas da mesa',
+                      child: Padding(
+                        key: const Key('mercado_reserva'),
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.lock, size: 15),
+                            Text(
+                              '\$${p.reservadoDinheiro(kJogador)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   _chip(
                     'mercado_avioes',
                     'Aviões que você pode dar: metade dos seus 2 países com mais aviões, '
-                        'fora os que estão sob ataque',
+                        'fora os que estão sob ataque e os já prometidos na mesa',
                     ItemMercado.avioes,
-                    '${p.avioesParaTroca(kJogador)}',
+                    '${p.avioesParaTroca(kJogador) - p.avioesPrometidos(kJogador)}',
                   ),
                   const Spacer(),
                   IconButton(
@@ -3241,6 +3277,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                   ),
                 ],
               ),
+              _precos(p),
               Flexible(
                 child: LayoutBuilder(
                   builder: (context, c) {
@@ -3314,6 +3351,52 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     );
   }
 
+  /// Os preços de mercado de agora (v0.28.0): o avião em dólar e os níveis em % do custo de construir,
+  /// com a seta de para onde andaram desde a base.
+  Widget _precos(Partida p) {
+    final e = p.eco!;
+    // seta em ícone (a fonte pode não ter ↑ e ↓): para onde o preço andou desde a base
+    InlineSpan seta(double v, double base) =>
+        v > base + 0.005 || v < base - 0.005
+        ? WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Icon(
+              v > base ? Icons.arrow_upward : Icons.arrow_downward,
+              size: 13,
+              color: v > base
+                  ? const Color(0xFF2E7D32)
+                  : const Color(0xFFE65100),
+            ),
+          )
+        : const TextSpan();
+    final a = p.indiceDe(ItemMercado.avioes),
+        f = p.indiceDe(ItemMercado.fabrica),
+        i = p.indiceDe(ItemMercado.infra);
+    String pct(double v) => '${(v * 100).round()}%';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: 'Preço de mercado: avião ${_centavos(p.precoAviao)}',
+            ),
+            seta(a, e.p.baseAviao),
+            TextSpan(text: ' · Fábrica ${pct(f)}'),
+            seta(f, e.p.baseNivel),
+            TextSpan(text: ' e Infraestrutura ${pct(i)}'),
+            seta(i, e.p.baseNivel),
+            const TextSpan(text: ' do custo de construir'),
+          ],
+        ),
+        key: const Key('precos_mercado'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
   /// Valor no topo da janela (dinheiro, aviões que você pode dar), com o ícone do item.
   Widget _chip(String chave, String dica, ItemMercado item, String valor) =>
       Tooltip(
@@ -3342,21 +3425,31 @@ class _MercadoDialogState extends State<_MercadoDialog> {
         title: const Text('Como funciona o Mercado'),
         content: SingleChildScrollView(
           child: Text(
+            'Cada item tem um preço de mercado (a linha no alto): avião '
+            '${_centavos(e.p.valorAviao * e.p.baseAviao)} e cada nível '
+            '${pct(e.p.baseNivel)} do custo de construir o nível em que ele vira no país de quem '
+            'recebe (Fábrica ${precos(e.p.custoFabrica)}; Infraestrutura '
+            '${precos(e.p.custoInfra)}). Cada troca mexe o preço um pouco (até '
+            '${pct(e.p.passoIndice)}): o que se procura sobe e o que se oferece desce; proposta que '
+            'vence sem negócio mexe a metade. Com o tempo, o preço volta ao normal.\n\n'
             'Cada proposta mostra quem propõe (o símbolo; o visto azul é aliado), o que dá ⇄ o '
-            'que quer e, no selo, o seu lucro ou prejuízo perto do preço justo (o que vale para '
-            'você o outro lado). O anel é o tempo que falta para ela sair da mesa; o cadeado diz que '
-            'só um aliado pode aceitar. Proposta de IA que deixa de valer para você sai da mesa; a '
-            'sua que dá aviões sai sozinha se você passar a estar sob ataque.\n\n'
-            'Ao montar a sua, o preço se põe sozinho (o dinheiro; ou os aviões contra um nível): o '
-            'melhor para você entre o preço justo e o que alguma IA paga agora. Dá para mudar no − e '
-            '+, até o máximo que uma IA chegaria a pagar.\n\n'
-            'Cada lado vale o que custaria repor, para quem troca: dinheiro 1 por 1; avião '
-            '~${_dinheiro(e.p.valorAviao)} (~${_dinheiro(e.p.valorAviao * (1 + e.p.urgenciaAviao))} '
-            'para quem está sob ataque); um nível vale, para quem recebe, o preço do próximo nível no '
-            'país onde ele cai (Fábrica ${precos(e.p.custoFabrica)}; Infraestrutura '
-            '${precos(e.p.custoInfra)}) e, para quem dá, o do nível que perde. A IA aceita se ganhar '
-            'de ${pct(e.p.margemMercado.facil)} a ${pct(e.p.margemMercado.dificil)} (pelo nível '
-            'dela). As propostas das IAs só aparecem se valem para os dois.\n\n'
+            'que quer e, no selo, quanto ela está melhor ou pior que o mercado para você. O anel é '
+            'o tempo que falta para ela sair da mesa; o cadeado diz que só um aliado pode aceitar.'
+            '\n\n'
+            'Ao montar a sua, o preço se põe sozinho no de mercado (o dinheiro; ou os aviões contra '
+            'um nível); no nível que você vende, o da IA que mais paga. Dá para mudar no − e +, até '
+            'o máximo que uma IA chegaria a pagar. O preço fica travado: se o mercado andar, o '
+            'botão de ajustar põe o de agora, com o mesmo prazo. O dinheiro da sua proposta fica '
+            'reservado (não se gasta em evolução nem em outra proposta); os aviões, não, mas você '
+            'não promete mais do que pode dar. A sua sai sozinha, com aviso, se você passar a '
+            'estar sob ataque (a que dá aviões), se o mercado andar '
+            '${pct(e.p.retiradaMercado)} ou mais contra você, ou se a dívida levar o dinheiro '
+            'reservado.\n\n'
+            'A IA aceita se ganhar de ${pct(e.p.margemMercado.facil)} a '
+            '${pct(e.p.margemMercado.dificil)} (pelo nível dela), pelo valor dela: sob ataque, um '
+            'avião vale ${pct(e.p.urgenciaAviao)} a mais; nível, ela só compra até o preço de '
+            'mercado e só vende acima do custo do nível que perde. As IAs também negociam entre si '
+            'e põem até ${e.p.propostasPorIA} propostas cada uma, para quem aceitar.\n\n'
             'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se '
             'negocia.\n\n'
             'Os aviões que você dá saem dos seus 2 países com mais aviões, no máximo a metade de '
@@ -3425,15 +3518,25 @@ class _MercadoDialogState extends State<_MercadoDialog> {
         r == RespostaMercado.naoPode &&
         !p.emGuerra(x.de, kJogador) &&
         p.viva(x.de);
-    // o seu ganho: na sua, recebe o que quer e dá o que oferece; na da IA, ao contrário
-    final g = minha
-        ? p.ganhoDe(kJogador, da: x.da, recebe: x.quer)
-        : p.ganhoDe(kJogador, da: x.quer, recebe: x.da);
-    final seus = minha ? x.da : x.quer;
+    // o seu ganho contra o mercado; na venda de nível "a preço de mercado" da IA, o preço é o seu
+    final g = p.ganhoMercadoDa(x);
+    final quer = minha ? x.quer : p.querPara(x, kJogador);
+    final seus = minha ? x.da : quer;
+    // a sua no preço de mercado de agora? senão, o botão "ajustar" (decisão 5 do dono)
+    final noQuero = precoNoQuero(x.da.item, x.quer.item);
+    final mercado = minha ? p.precoDaProposta(x.da, x.quer) : null;
+    final ajustavel =
+        mercado != null &&
+        noQuero != null &&
+        mercado.sugerido != (noQuero ? x.quer.qtd : x.da.qtd);
     final origens = seus.item == ItemMercado.avioes
         ? p.origensDosAvioes(kJogador, seus.qtd)
         : const <(int, int)>[];
-    final motivo = !minha && !pode && !soAlianca ? _motivoMercado(p, x, r) : '';
+    final motivo = !minha && !pode && !soAlianca
+        ? _motivoMercado(p, x, r)
+        : minha && x.da.item == ItemMercado.dinheiro
+        ? 'reserva \$${x.da.qtd}'
+        : '';
     final resto = ((x.expira - p.tempo) / e.p.prazoProposta).clamp(0.0, 1.0);
     return Container(
       key: Key('proposta_${x.id}'),
@@ -3487,7 +3590,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                           color: Colors.black54,
                         ),
                       ),
-                      _Ficha(x.quer.item, _qtdDaOferta(x.quer)),
+                      _Ficha(quer.item, _qtdDaOferta(quer)),
                       const SizedBox(width: 8),
                       _seloGanho(g, key: Key('ganho_${x.id}')),
                     ],
@@ -3512,6 +3615,20 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               const SizedBox(width: 6),
               if (minha)
                 IconButton(
+                  key: Key('ajustar_${x.id}'),
+                  tooltip: 'Ajustar ao preço de mercado (o prazo continua)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: ajustavel
+                      ? () => setState(() {
+                          _mensagem = p.ajustarProposta(x.id)
+                              ? 'Proposta no preço de mercado.'
+                              : 'Não deu para ajustar (falta dinheiro livre).';
+                        })
+                      : null,
+                  icon: const Icon(Icons.sync),
+                ),
+              if (minha)
+                IconButton(
                   key: Key('retirar_${x.id}'),
                   tooltip: 'Retirar da mesa',
                   visualDensity: VisualDensity.compact,
@@ -3534,7 +3651,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                               p.aceitarProposta(x.id, kJogador) ==
                               RespostaMercado.trocou;
                           _mensagem = ok
-                              ? 'Troca feita: você deu ${x.quer} e recebeu ${x.da}.'
+                              ? 'Troca feita: você deu $quer e recebeu ${x.da}.'
                               : 'Não deu para trocar.';
                         })
                       : null,
@@ -3590,7 +3707,6 @@ class _MercadoDialogState extends State<_MercadoDialog> {
   /// Montar uma proposta: Dou e Quero pelos ícones, o seu ganho e quem aceitaria. O lado do preço
   /// (`precoNoQuero`) se põe sozinho quando muda o outro lado (`_ajustarPreco`).
   Widget _nova(Partida p) {
-    final e = p.eco!;
     final noQuero = precoNoQuero(_da, _quer);
     final preco = p.precoDaProposta(
       Oferta(_da, _qtdDa),
@@ -3618,8 +3734,9 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           }),
           minimo: noQuero == false ? 1 : _passo(_da),
           maximo: switch (_da) {
-            ItemMercado.avioes => p.avioesParaTroca(kJogador),
-            ItemMercado.dinheiro => e.dinheiro[kJogador].floor(),
+            ItemMercado.avioes =>
+              p.avioesParaTroca(kJogador) - p.avioesPrometidos(kJogador),
+            ItemMercado.dinheiro => p.dinheiroParaTroca(kJogador).floor(),
             _ => null,
           },
         ),
@@ -3656,10 +3773,18 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     if (!p.temParaTrocar(kJogador, Oferta(_da, _qtdDa))) {
       return switch (_da) {
         ItemMercado.avioes =>
-          'Você pode dar só ${p.avioesParaTroca(kJogador)} aviões agora (metade dos seus 2 '
-              'países com mais aviões, fora os sob ataque).',
+          'Você pode dar só ${p.avioesParaTroca(kJogador) - p.avioesPrometidos(kJogador)} '
+              'aviões agora (metade dos seus 2 países com mais aviões, fora os sob ataque e os '
+              'já prometidos na mesa).',
         ItemMercado.dinheiro =>
-          'Você tem só ${_dinheiro(e.dinheiro[kJogador])}.',
+          p.reservadoDinheiro(kJogador) > 0
+              ? 'Você tem só ${_dinheiro(p.dinheiroParaTroca(kJogador))} livre (o resto está '
+                    'reservado nas suas propostas).'
+              : 'Você tem só ${_dinheiro(e.dinheiro[kJogador])}.',
+        _ when p.esperaParaVender(kJogador, _da.evolucao!) > 0 =>
+          'Nível construído ou comprado há menos de '
+              '${p.eco!.p.esperaRevenda.round()} s não se vende: espere '
+              '${p.esperaParaVender(kJogador, _da.evolucao!).ceil()} s.',
         _ => 'Você não tem ${_da.nome} para dar.',
       };
     }
@@ -3681,7 +3806,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     if (noQuero != null && preco != null) {
       final item = noQuero ? _quer : _da;
       partes.add(
-        'preço justo ${item == ItemMercado.dinheiro ? '\$${preco.justo}' : '${preco.justo} aviões'}',
+        'preço de mercado ${item == ItemMercado.dinheiro ? '\$${preco.justo}' : '${preco.justo} aviões'}',
       );
     }
     if (_quer.nivel) {
@@ -3706,11 +3831,6 @@ class _MercadoDialogState extends State<_MercadoDialog> {
       final o = p.origensDosAvioes(kJogador, _qtdDa);
       if (o.isNotEmpty) partes.add('saem de ${_textoOrigens(p, o)}');
     }
-    if (_quer == ItemMercado.avioes) {
-      partes.add(
-        'cada avião vale ${_dinheiro(p.valorAviaoPara(kJogador))} para você',
-      );
-    }
     return partes.join(' · ');
   }
 
@@ -3733,7 +3853,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
       );
     }
     final da = Oferta(_da, _qtdDa), quer = Oferta(_quer, _qtdQuer);
-    final g = p.ganhoDe(kJogador, da: da, recebe: quer);
+    final g = p.ganhoNoMercado(da: da, recebe: quer);
     final r = p.previaProposta(da, quer);
     final detalhe = _detalhe(p);
     final ias = [...r.porIA]
@@ -3748,27 +3868,27 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           key: const Key('conferencia'),
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: aceitam && g >= -0.5
+            color: aceitam && g > -1
                 ? const Color(0xFFD7F5DD)
                 : const Color(0xFFFFE6C7),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Row(
+          // o selo do mercado é comprido ("$133 melhor que o mercado"): quebra a linha se não cabe
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _seloGanho(g, fonte: 18, key: const Key('ganho_proposta')),
-              if (detalhe.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    detalhe,
-                    key: const Key('detalhe_proposta'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+              _seloGanho(g, fonte: 16, key: const Key('ganho_proposta')),
+              if (detalhe.isNotEmpty)
+                Text(
+                  detalhe,
+                  key: const Key('detalhe_proposta'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
             ],
           ),
         ),

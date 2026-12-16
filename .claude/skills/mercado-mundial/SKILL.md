@@ -1,20 +1,19 @@
 ---
 name: mercado-mundial
-description: Conduz o Mercado mundial do modo Economia do Hello World (fase 3 do plano): tabela de propostas entre facções, troca direta com aliado, compra e venda por dinheiro com neutro, nada com quem está em guerra, valor justo e limites da IA. Usar ao implementar, mudar ou simular o mercado ou uma regra de troca. Não usar para renda, evoluções e dívida (modo-economia) nem para aliança e guerra em si (diplomacia-aliancas).
+description: Conduz o Mercado mundial do modo Economia do Hello World (fase 3 do plano; Mercado vivo desde a v0.28.0): tabela de propostas entre facções, troca direta com aliado, compra e venda por dinheiro com neutro, nada com quem está em guerra, preço de mercado que anda, reserva, ajustar e IAs negociando entre si. Usar ao implementar, mudar ou simular o mercado ou uma regra de troca. Não usar para renda, evoluções e dívida (modo-economia) nem para aliança e guerra em si (diplomacia-aliancas).
 ---
 
 # Mercado mundial — Hello World (modo Economia, fase 3)
 
-Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §4 (regras) e §12 (decisões do dono). Estado em 15/12/2026: **no jogo desde a v0.20.0** (pedido do dono: "deixar o jogo 100% completo"); **nível pelo custo real e entrega desviada na v0.21.0**. Como ficou: plano §4.1. Código: `app/lib/game/mercado.dart` (parte de `partida.dart`, `extension RegrasMercado`); números em `ParametrosEconomia` (`economia.dart`); tela `_MercadoDialog` em `jogo_screen.dart`. Testes: `mercado_test.dart` (regras) e `economia_tela_test.dart` (tela).
+Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §4 e §4.1 (regras), §12 (decisões do dono) e §15 (Mercado vivo: desenho, decisões e simulações). Estado em 16/12/2026: **no jogo desde a v0.20.0**; **Mercado vivo na v0.28.0** (preço de mercado por item, IAs negociando entre si, reserva, ajustar, retirada automática, espera de 60 s para revender nível). Código: `app/lib/game/mercado.dart` (parte de `partida.dart`, `extension RegrasMercado`); números em `ParametrosEconomia` e índices em `EstadoEconomia.indice` (`economia.dart`); tela `_MercadoDialog` em `jogo_screen.dart`. Testes: `mercado_test.dart` (regras) e `economia_tela_test.dart` (tela).
 
 ## 0. Portão
-- Regras com "decisão do dono" não mudam sem OK dele: quem negocia com quem, o que se negocia, avião só entre aliados, aviões de troca no ar atacam se a aliança acaba.
-- Tudo atrás de `economia`; o Simples e o Realista não mudam. Sorteio novo só nesse ramo.
-- Mudança de número do §4.1 (valor justo, margens, prazos): pontos de partida do Claude, livres para acertar, mas sempre com os testes "comprar e revender aviões à mesma IA sempre perde" e "a IA paga pelo nível o que custaria construí-lo onde ele cai" verdes.
-- **Nível nunca com preço fixo** (decisão do dono, "pode corrigir", v0.21.0): com preço fixo, construir para vender vira bomba de dinheiro (a v0.20.0 pagava 156 por uma Fábrica que custava 120).
-- **Custo de reposição para quem troca, e a IA só propõe o que serve aos dois** (pedido do dono, v0.21.2: "a IA me oferecer $ 69 por uma Infraestrutura de $ 80 não faz sentido"). `valorRecebido(f, o)`: nível = preço do próximo nível no país onde cai (`paisQueGanha`); avião = `valorAviaoPara(f)` ($ 2, ou $ 3 com `sobAtaque`); `valorDado(f, o)`: nível = o que perde. `_propostasDaIA` exige lucro da IA, `ganhoDe(kJogador, …) > 0` e que o jogador tenha o que ela pede, com preço no meio do ganho. As IAs não propõem umas às outras, mas aceitam propostas umas das outras quando dão lucro (medido em 16/12/2026: a IA atacada compra aviões da aliada; plano §15.1); mudar isso pede simulação.
-
-- **O preço da proposta do jogador se põe sozinho** (pedido do dono, v0.25.0, prints: "dou 20 aviões ganho $ 60, dou 40 e ganho $ 20?" e "10 aviões por $ 100!?"). `precoNoQuero` diz o lado do preço (o dinheiro; senão os aviões contra um nível); `precoDaProposta` dá o justo (o outro lado pelo custo de reposição do jogador), o sugerido (o melhor para ele entre o justo e o que uma IA aceita agora: nunca prejuízo) e o teto (o máximo que uma IA pagaria um dia: avião a $ 3 e nível pelo último nível, menos a margem da fácil). Selo com palavras ("lucro $X", "prejuízo $X", "justo"). Proposta de IA que deixa de valer para os dois sai da mesa (`_valeParaOsDois`, conferido 1 vez por segundo de jogo).
+- Regras com "decisão do dono" não mudam sem OK dele: quem negocia com quem, o que se negocia, avião só entre aliados, aviões de troca no ar atacam se a aliança acaba, nível pelo destino × índice (decisão 6), preço travado com "ajustar", IAs entre si.
+- Tudo atrás de `economia`; o Simples e o Realista não mudam. Sorteio novo só nesse ramo (o Mercado não sorteia: a vez das IAs gira pelo relógio).
+- Números do §15.3 (passo de 4%, meia-vida de 120 s, limites, base 0,85, 2 por IA, mesa 3, retirada 30%, espera de 60 s): pontos de partida, livres para acertar, mas sempre com a simulação M-a (portão: índice preso num limite > 20% do tempo ou > 1 troca entre IAs a cada 10 s reprova) e com os testes "manipular não paga", "nível pelo destino" e "a IA paga pelo nível o preço de mercado" verdes.
+- **Nível nunca com preço fixo** (decisão do dono, v0.21.0): com preço fixo, construir para vender vira bomba de dinheiro.
+- **Construir para vender ainda dá lucro** (o nível sai do país mais barato de quem vende e chega como o 2º ou o 3º de quem compra). Medido (plano §15.10, M-c): sem trava, de 2 a 4 vezes a renda de uma Educação a partir do minuto 5; com a espera de 60 s, perto dela até o minuto 10 e de 1,5 a 3 vezes depois (a v0.27.0 já dava de 3 a 3,5 vezes). Travar mais é **decisão do dono** (opções no §15.10).
+- **A IA decide pelo valor dela, nunca pela tendência do preço** (§15.5d): sem isso, as IAs entre si viram espiral.
 
 ## 1. Regras (decisões do dono, 15/12/2026)
 | Com quem | O que se negocia |
@@ -23,41 +22,43 @@ Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §
 | Neutro (`Relacao.neutra`: facção sem aliança e sem guerra com você, não o território sem dono) | só por dinheiro, comprando ou vendendo níveis; **nunca aviões** |
 | Em guerra | nada |
 
-- **Educação nunca se negocia.**
-- **Avião por dinheiro só entre aliados e com limite:** a IA só vende aviões que sobram (países sem ataque a caminho, guardando reserva, como `_fontesDeReforco`) e espera 30 s entre trocas com o mesmo aliado (`kEsperaReforco`).
-- **Aviões de troca voam de verdade** (`_decolar`), do país do doador mais perto do receptor (não há alcance). Se a aliança acaba no voo, **atacam** ao chegar, como qualquer avião (`_chegada`): é a regra de hoje e a decisão do dono. O que já passou (dinheiro, níveis, aviões que pousaram) fica. Se o país de destino cai no voo (aliança de pé), seguem para outro país do comprador (`Esquadrao.entrega`, salvo no jogo; sem país, voltam ao vendedor).
-- Dinheiro e níveis passam na hora: o doador perde um nível num país dele e o receptor ganha num país seu; o jogo escolhe os dois países (não abre o mapa no meio do mercado).
-- Neutro não é amigo: a IA neutra também ataca (a guerra só a faz preferir o alvo).
+- **Educação nunca se negocia.** As mesmas regras valem entre IAs.
+- **Avião por dinheiro só entre aliados e com limite:** a IA só vende aviões que sobram e espera 30 s entre trocas com a mesma facção (`esperaMercado`).
+- **Aviões de troca voam de verdade** (`_decolar`). Se a aliança acaba no voo, **atacam** ao chegar (`_chegada`). Se o país de destino cai no voo, seguem para outro país do comprador (`Esquadrao.entrega`).
+- Dinheiro e níveis passam na hora: o doador perde um nível no país dele de nível mais baixo (fora os que ganharam nível há menos de 60 s) e o receptor ganha no país onde a IA compraria.
 
 ## 2. Onde está cada peça
 | Peça | Código |
 |---|---|
-| Quem troca o quê (guerra nada; neutro só nível por dinheiro; aliado tudo; item diferente) | `podeTrocar` |
-| Valor de cada lado pelo custo de reposição de quem troca (avião $ 2, $ 3 sob ataque; nível: quem recebe, o próximo nível onde cai; quem dá, o que perde), ganho e margem por nível | `valorRecebido(f, …)`, `valorDado`, `ganhoDe`, `sobAtaque`, `valorAviaoPara`, `margemMercado`; `valorAviao`, `urgenciaAviao`, `custos` |
-| O que cada um pode dar (IA: aviões que sobram, dinheiro sem a reserva da dívida; jogador: aviões de país sem ataque a caminho) | `avioesParaTroca`, `dinheiroParaTroca`, `temParaTrocar` |
-| País que perde e que ganha o nível | `_paisQuePerde`, `paisQueGanha` |
-| Mesa: publicar, retirar, aceitar (confere tudo na hora; quem não cumpre sai da mesa), vencimento | `publicarProposta`, `retirarProposta`, `podeAceitar`, `aceitarProposta`, `_mercadoAvancar` |
-| Aviões voando (destino = `destinoDeReforco`; fontes = os 2 países com mais aviões, metade de cada, no máximo 50% de um país, v0.21.4; marca `entrega` para o desvio) | `origensDosAvioes`, `avioesParaTroca`, `_mandarAvioes`; desvio em `_chegada` (`partida.dart`) |
-| IA: aceita com lucro (desde que a IA começa a jogar: `Dificuldade.graca`, fácil 30 s, normal 25, difícil 20); põe proposta a partir de `inicioPropostasIA` (35 s; com certeza se a mesa não tem proposta de IA, conferido a cada 1 s em `_mercadoAvancar`; senão `chanceProporIA`); só o que serve aos dois, a que mais vale para o jogador (sem sortear), prefere a que ele aceita já e troca a "só aliado" por ela; sem território, fora do Mercado (`_noMercado`) | `_mercadoIA`, `_proporIA`, `_propostasDaIA` (na `_jogadaIA` e no relógio da mesa, só no Economia) |
-| Conferência ao montar a proposta (cada IA que pode trocar: aceita ou quanto pediria, `porIA`; aviões no máximo do aliado) e selo do ganho do jogador (também em cada proposta da mesa) | `previaProposta`; tela em `_conferencia`, `_quem`, `_detalhe`, `_seloGanho` (`jogo_screen.dart`) |
-| Preço da proposta do jogador (lado, justo, sugerido, teto) e limpeza da mesa | `precoNoQuero`, `precoDaProposta`, `_valeParaOsDois` em `_mercadoAvancar`; tela em `_ajustarPreco` e `_lado` (um só `Row`; − e + com `minimo`/`maximo`) |
-| Jogo salvo (`prop`, `pid`, `merc`) e avisos (`EventoMercado`) | `EstadoEconomia.toJson`/`carregar` |
-| Tela (layout A do dono, v0.21.4: menos texto, IAs só pelo símbolo): botão da loja com número (linha do topo com ≥ 720 de largura, `kLarguraEconomiaNoTopo`; senão 2ª linha), `_MercadoDialog` (topo com dinheiro e aviões que você pode dar; mesa à esquerda em linhas `_linha` com `_Ficha`, `_EmblemaMercado`, selo `ganho_N`, anel `prazo_N`, origem dos aviões em `linha2_N`; à direita `_lado` com botões de ícone `da_*`/`quer_*` e − e +, `_conferencia`; regras no ? `regras_mercado`; "Pôr na mesa" no rodapé fixo; abaixo de 560 de largura, uma coluna), avisos | `jogo_screen.dart` |
+| Quem troca o quê | `podeTrocar`; para a IA propor, o jogador conta se pode se aliar (`_podeComAlianca`) |
+| Preço de mercado: índice por item (avião, Fábrica, Infraestrutura), preço do avião, nível pelo destino × índice | `indiceDe`, `precoAviao`, `precoNivelPara`, `valorDeMercado`; `EstadoEconomia.indice`; `baseAviao`, `baseNivel`, `limitesAviao`, `limitesNivel` |
+| O preço anda: troca (passo × min(1, V ÷ 100)), vencida (meio passo), volta à base (meia-vida) | `_moverIndice`, `_mudarIndice`, `_valorDaTroca`; volta em `_mercadoAvancar`; `passoIndice`, `valorPassoIndice`, `meiaVidaIndice` |
+| Valor para a IA (avião pelo mercado, +50% sob ataque; nível recebido ≤ mercado e ≤ custo ÷ (1 + m); nível dado ≥ custo do que perde × (1 + m) e ≥ mercado de quem compra) | `valorRecebido`, `valorDado(f, o, para:)`, `iaAceita`, `ganhoDe`, `valorAviaoPara`, `margemMercado`, `sobAtaque` |
+| Selo do jogador contra o mercado (nível que ele vende: o da IA que mais paga) | `ganhoNoMercado`, `ganhoMercadoDa`, `_mercadoDoQueDa`; tela `_seloGanho` (menos de $ 1 = "preço de mercado") |
+| O que cada um pode dar, com a reserva (dinheiro preso; aviões prometidos ≤ o que pode dar) | `avioesParaTroca`, `dinheiroParaTroca`, `reservadoDinheiro`, `dinheiroLivre` (também em `evoluir`), `avioesPrometidos`, `temParaTrocar` |
+| País que perde e que ganha o nível; espera de 60 s para revender | `_paisQuePerde`, `paisQueGanha`, `esperaParaVender`; `EstadoEconomia.nivelEm`, `esperaRevenda` |
+| Mesa: publicar (com `aMercado` e `ganho0`), retirar, aceitar (`querPara` na venda "a preço de mercado"), ajustar, vencimento e retiradas automáticas (ataque, mercado 30% contra, dinheiro reservado levado pela dívida) | `publicarProposta`, `retirarProposta`, `podeAceitar`, `aceitarProposta`, `ajustarProposta`, `_mercadoAvancar`, `_tirarDoJogador`; `retiradaMercado` |
+| IA: aceita a 1ª proposta que lhe dá lucro (de quem for); põe até `propostasPorIA` (2) sem repetir itens, a mesa buscando `mesaIA` (3), só se alguém pode fechar | `_mercadoIA`, `_proporIA`, `_propostasDaIA`, `_alguemPode`, `_aindaVale` |
+| Preço da proposta do jogador (lado, justo = sugerido = mercado arredondado a favor do outro lado, teto) | `precoNoQuero`, `precoDaProposta`; tela `_ajustarPreco` |
+| Prévia ao montar (cada IA: aceita ou quanto pagaria/pediria) | `previaProposta`; tela `_conferencia`, `_quem`, `_quantoPedem`, `_detalhe` |
+| Jogo salvo (`prop` com `aMercado`/`ganho0` opcionais, `pid`, `merc`, `idx`, `nivEm`) e avisos (`EventoMercado`: aceita, nova, retirada, mercadoContra, semDinheiro) | `EstadoEconomia.toJson`/`carregar` |
+| Tela (layout A do dono, v0.21.4): topo com dinheiro livre, cadeado com a reserva (`mercado_reserva`), aviões que ainda dá para prometer; linha de preços com seta (`precos_mercado`); mesa com selo `ganho_N`, anel `prazo_N`, `ajustar_N`, `retirar_N`, `aceitar_N`, `linha2_N` (origem dos aviões, "reserva $X"); Dou e Quero; conferência (selo e detalhe quebram a linha); regras no ? | `jogo_screen.dart` |
 
 ## 3. O que está testado (em `mercado_test.dart`)
-- Neutro não negocia aviões; em guerra não negocia; educação nunca; guerra declarada depois de publicada derruba a proposta.
-- Limite de 30 s e reserva da IA na venda de aviões.
-- Aviões de troca no ar atacam se a aliança acaba antes de chegar; se o destino cai no caminho, seguem para outro país do comprador.
-- Os aviões que o jogador dá nunca saem de país sob ataque e saem dos 2 países com mais aviões, no máximo metade de cada (o 3º país não entra); a prévia diz quem aceitaria e quanto pede a IA mais barata (grupo "conferência da proposta").
-- A 1ª proposta das IAs sai depois de 35 s e antes de 50 s de jogo (mediana 39 s: 1:18 a 0,5×; pedido do dono: 1:30) e serve a você; a "só aliado" dá a vez a uma aceitável (grupo "quando o Mercado abre").
-- Troca de nível: o doador perde e o receptor ganha; país sem nível ou já no máximo não entra; a IA cobra o custo do nível que perde (o 2º custa o dobro do 1º).
-- A vantagem da troca: o 1º nível da IA vira o 2º do jogador.
-- Exploração: o jogador não ganha dinheiro comprando e revendendo à mesma IA (margem dos dois lados); a IA nunca paga por um nível mais do que custaria construí-lo onde ele cai (1º dela até $ 104, 2º até $ 208).
-- As propostas das IAs servem aos dois (lucro dela, ganho seu, você tem o que ela pede); os $ 69 pela Infraestrutura de $ 80 não aparecem; preço no meio do ganho ($ 69 por 30 aviões de uma IA atacada; $ 110 pela sua Infraestrutura que vira o 2º dela); quem fica sem território sai da mesa.
-- Preço da sua proposta (grupo "preço da sua proposta"): 20 aviões → $ 40 e 40 → $ 80 sem aliado; teto de 10 aviões = $ 28; o sugerido é o melhor entre o justo e o que uma IA aceita; a proposta de IA que vira prejuízo para você sai da mesa e a sua fica.
-- A sua proposta que dá aviões sai da mesa, com aviso, quando um ataque contra você começa; a publicada já sob ataque fica (v0.26.0, grupo "retirada da sua proposta").
-- Tela (`economia_tela_test.dart`): a caixa da conferência só fica verde se alguma IA aceita e você não perde; senão diz quanto pede a IA mais barata (v0.26.0); o preço que se põe sozinho e para no teto, o − e o + na linha dos ícones, selo com palavras ao montar e na mesa, IA apagada com o preço e acesa com "aceita", origem dos aviões na linha da proposta, regras no ?.
-- Guia "Como jogar o Economia" (`economia_tela_test.dart`): o texto do Mercado nele sai de `ParametrosEconomia`; regra nova de troca muda também o texto fixo de `como_jogar_economia.dart`.
+- Quem negocia o quê; publicar (ter o que dá, nível de um em um, até 3); prazo; a IA vende o nível pelo custo do que perde mais a margem.
+- **Nível pelo destino** (decisão 6): o 1º nível da IA que vira o seu 2º custa $ 288 × 0,85 = $ 245 (recusa $ 166 e $ 244); a compra sobe a Fábrica 4%.
+- **A IA paga pelo nível o preço de mercado**: 1º dela até $ 122; depois o 2º pelo índice do momento; nunca mais que construir.
+- Espera de 30 s por dupla; comprar e revender aviões perde; **manipular não paga** (de 1 a 10 rodadas de compra e revenda, aviões e nível, por `aceitarProposta`, sem a espera de 60 s).
+- Aviões (sobra do aliado, ataque se a aliança acaba, desvio se o destino cai, 2 países com mais aviões); prévia (quem aceita, quanto pede a mais barata).
+- Abertura: 1ª proposta entre 35 e 50 s, com lucro para a IA; até 2 por IA sem repetir (a que pede aliança e a de nível; o dinheiro dela fica reservado); a normal compra nível a 0,85 e a difícil só abaixo (0,75: $ 72); as propostas das IAs dão lucro a elas e alguém pode aceitar.
+- Preço da sua proposta: o sugerido é o mercado; teto; a proposta da IA que ela não faria mais (o ataque contra ela acabou) sai da mesa.
+- Mercado vivo: índice (passo proporcional, limites, vencida meio passo, meia-vida); reserva (evolução e outra proposta; dívida tira a proposta com aviso; aviões prometidos); retirada por mercado 30% contra (25% fica); ajustar (preço de mercado, mesmo prazo, dinheiro livre); venda "a preço de mercado" (cada um paga o do seu destino); **IAs entre si** (a aliada atacada compra aviões da outra e o avião sobe; em guerra, não); jogo salvo (índices, `aMercado`, `ganho0`; salvo antigo na base); **espera de 60 s** (construído e comprado; jogo salvo guarda).
+- Retirada da sua que dá aviões quando o ataque começa (v0.26.0).
+- Tela (`economia_tela_test.dart`): preço posto no mercado, selo "melhor/pior que o mercado", linha de preços, reserva com cadeado e dinheiro livre, ajustar (apaga quando já está no mercado), IA apagada com o preço e acesa com "aceita", caixa verde só se alguma IA aceita, venda "a preço de mercado" da IA apertada, regras no ?; guia "Como jogar o Economia" (o texto do Mercado sai de `ParametrosEconomia`: regra nova muda também o texto fixo de `como_jogar_economia.dart`).
 
 ## 4. Simular
-No `test/sim/economia_sim.dart` (skill `modo-economia` §3): grupo novo com IAs que usam o mercado contra IAs que não usam (duelo e partida). Medir se o mercado muda quem vence, a duração e quantos aviões trocam de mão. Registrar no §14 do plano.
+No `test/sim/economia_sim.dart` (skill `modo-economia` §3), um grupo por vez:
+- `M-a` (portão das IAs entre si): diplomacia ligada, 4, 6 e 15 jogadores, normal e difícil, com e sem Mercado (`propostasPorIA: 0`); imprime duração, trocas entre IAs por minuto, mesa, faixa do índice, tempo preso num limite e o veredito.
+- `M-a2`: só 15 jogadores no difícil, 48 sementes, sem Mercado, com 2 e com 1 proposta por IA (o caso em que o Mercado alonga a partida: 21,2 → 24,4 min; com 1 por IA, 22,3).
+- `M-c` (construir para vender): jogador roteirizado que só constrói um 1º nível de Fábrica e vende, nos minutos 0, 5 e 10; lucro por minuto contra a Educação (~$ 31/min).
+Registrar no §15.10 do plano.

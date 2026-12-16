@@ -36,6 +36,7 @@ Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLAN
 - **Trava do começo** (`Dificuldade.graca`: fácil 30 s, normal 25, difícil 20; era 30 para todos até a v0.21.2): bloqueia a jogada inteira, compras incluídas. Com dinheiro inicial 0 não importa: em 20 a 30 s ninguém junta o preço da evolução mais barata.
 - **Tela deitada (~360 de altura):** diálogo com lista em pé esconde o fim; botões em `actions` e opções lado a lado. Conferir com prévia em PNG a 800×360.
 - **Jogo salvo:** campo novo do Economia entra em `toJson` e `carregar`, com padrão seguro para salvo antigo (sem `eco` abre zerado).
+- **Reserva do Mercado (v0.28.0):** evoluir e pagar no Mercado usam `dinheiroLivre` (o dinheiro das propostas na mesa fica preso); a dívida pode levar o reservado, e então a proposta sai com aviso. Gasto novo de dinheiro do Economia também passa por `dinheiroLivre`.
 
 ## 3. Simular
 `app/test/sim/economia_sim.dart` não entra na suíte (não termina em `_test.dart`). Rodar um grupo por vez, em `app/`:

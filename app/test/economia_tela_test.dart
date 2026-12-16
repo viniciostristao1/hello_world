@@ -275,185 +275,213 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Mercado (layout A do dono, v0.21.4; preço sozinho na v0.25.0): montar com os ícones, o '
-    'lucro no selo, as IAs pelo símbolo, pôr na mesa, ver de onde saem os aviões e retirar; o jogo pausa',
-    (tester) async {
-      final s = await comecar(tester);
-      final p = s.partida, eco = p.eco!;
-      eco.dinheiro[kJogador] = 500;
-      await tester.tap(find.byKey(const Key('mercado')));
-      await bomba(tester);
-      expect(s.pausado, isTrue);
-      expect(find.textContaining('Nenhuma proposta agora'), findsOneWidget);
-      Finder selo(String k) =>
-          find.descendant(of: find.byKey(Key(k)), matching: find.byType(Text));
-      String texto(Finder f) => tester.widget<Text>(f).data!;
-      // padrão: dinheiro por 1 Fábrica, com o preço posto sozinho: sem Fábrica, ela vira o seu 1º
-      // nível, que custaria $144 construir (o preço justo); nenhuma IA vende mais barato
-      expect(find.text('\$144'), findsOneWidget);
-      expect(texto(selo('ganho_proposta')), 'justo');
-      expect(
-        texto(find.byKey(const Key('detalhe_proposta'))),
-        'preço justo \$144 · vira o 1º nível de Fábrica em Brasil',
-      );
-      // o − e o + ficam na mesma linha dos ícones (pedido do dono, v0.25.0)
-      for (final lado in ['da', 'quer']) {
-        final yIcone = tester.getCenter(find.byKey(Key('${lado}_avioes'))).dy;
-        final yQtd = tester.getCenter(find.byKey(Key('${lado}_qtd'))).dy;
-        expect((yIcone - yQtd).abs(), lessThan(2), reason: lado);
-      }
-      final yMais = tester.getCenter(find.byKey(const Key('da_mais'))).dy;
-      expect(
-        (tester.getCenter(find.byKey(const Key('da_avioes'))).dy - yMais).abs(),
-        lessThan(2),
-      );
-      eco.niveis[Evolucao.fabrica]![bra] = 1;
-      await tester.tap(find.byKey(const Key('da_menos')));
-      await tester.pump();
-      // dá $134 por um nível que custaria $288 (o seu 2º)
-      expect(texto(selo('ganho_proposta')), 'lucro \$154');
-      expect(
-        texto(find.byKey(const Key('detalhe_proposta'))),
-        'preço justo \$288 · vira o 2º nível de Fábrica em Brasil',
-      );
+  testWidgets('Mercado (layout A do dono, v0.21.4; preço de mercado na v0.28.0): montar com os ícones, o '
+      'selo contra o mercado, as IAs pelo símbolo, pôr na mesa, reservar, ajustar, ver de onde '
+      'saem os aviões e retirar; o jogo pausa', (tester) async {
+    final s = await comecar(tester);
+    final p = s.partida, eco = p.eco!;
+    eco.dinheiro[kJogador] = 500;
+    await tester.tap(find.byKey(const Key('mercado')));
+    await bomba(tester);
+    expect(s.pausado, isTrue);
+    expect(find.textContaining('Nenhuma proposta agora'), findsOneWidget);
+    Finder selo(String k) =>
+        find.descendant(of: find.byKey(Key(k)), matching: find.byType(Text));
+    String texto(Finder f) => tester.widget<Text>(f).data!;
+    // padrão: dinheiro por 1 Fábrica, com o preço posto sozinho: sem Fábrica, ela vira o seu 1º
+    // nível, que custaria $144 construir: no mercado, 144 × 0,85 = $122,40 → $123
+    expect(find.text('\$123'), findsOneWidget);
+    expect(texto(selo('ganho_proposta')), 'preço de mercado');
+    expect(
+      texto(find.byKey(const Key('detalhe_proposta'))),
+      'preço de mercado \$123 · vira o 1º nível de Fábrica em Brasil',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('precos_mercado')))
+          .textSpan!
+          .toPlainText(),
+      'Preço de mercado: avião \$2,00 · Fábrica 85% e Infraestrutura 85% do custo de construir',
+    );
+    // o − e o + ficam na mesma linha dos ícones (pedido do dono, v0.25.0)
+    for (final lado in ['da', 'quer']) {
+      final yIcone = tester.getCenter(find.byKey(Key('${lado}_avioes'))).dy;
+      final yQtd = tester.getCenter(find.byKey(Key('${lado}_qtd'))).dy;
+      expect((yIcone - yQtd).abs(), lessThan(2), reason: lado);
+    }
+    final yMais = tester.getCenter(find.byKey(const Key('da_mais'))).dy;
+    expect(
+      (tester.getCenter(find.byKey(const Key('da_avioes'))).dy - yMais).abs(),
+      lessThan(2),
+    );
+    eco.niveis[Evolucao.fabrica]![bra] = 1;
+    await tester.tap(find.byKey(const Key('da_menos')));
+    await tester.pump();
+    // dá $113 por um nível que vale $244,80 no mercado (o seu 2º: 288 × 0,85)
+    expect(texto(selo('ganho_proposta')), '\$132 melhor que o mercado');
+    expect(
+      texto(find.byKey(const Key('detalhe_proposta'))),
+      'preço de mercado \$245 · vira o 2º nível de Fábrica em Brasil',
+    );
+    await tester.tap(find.byKey(const Key('da_mais')));
+    await tester.pump();
+    eco.niveis[Evolucao.fabrica]![bra] = 0;
+    // conferência: nenhuma IA tem Fábrica ainda
+    await tester.tap(find.byKey(const Key('da_menos')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('da_mais')));
+    await tester.pump();
+    expect(
+      texto(find.byKey(const Key('quem_aceita'))),
+      'Nenhuma IA tem 1 nível de Fábrica para dar agora.',
+    );
+    final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+    eco.niveis[Evolucao.fabrica]![ia] = 1;
+    // $123 < $166 (ela perde o 1º dela: 144 × 1,15): a IA 1 aparece apagada com o preço dela
+    await tester.tap(find.byKey(const Key('da_menos')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('da_mais')));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('ia_1')),
+        matching: find.text('\$166'),
+      ),
+      findsOneWidget,
+    );
+    for (var k = 0; k < 5; k++) {
       await tester.tap(find.byKey(const Key('da_mais')));
       await tester.pump();
-      eco.niveis[Evolucao.fabrica]![bra] = 0;
-      // conferência: nenhuma IA tem Fábrica ainda
-      await tester.tap(find.byKey(const Key('da_menos')));
+    }
+    expect(find.text('\$173'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('ia_1')),
+        matching: find.text('aceita'),
+      ),
+      findsOneWidget,
+    );
+    eco.niveis[Evolucao.fabrica]![ia] = 0;
+    await tester.tap(find.byKey(const Key('quer_avioes')));
+    await tester.pump();
+    expect(find.textContaining('Só um aliado faz essa troca'), findsOneWidget);
+    // 20 aviões a $2 no mercado: o preço vai para $40
+    expect(find.text('\$40'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('quer_fabrica')));
+    await tester.pump();
+    expect(find.text('\$123'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('da_mais')));
+    await tester.pump();
+    expect(find.text('\$133'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('publicar_proposta')));
+    await bomba(tester);
+    final x = eco.propostas.single;
+    expect(
+      (x.de, x.da.item, x.da.qtd, x.quer.item),
+      (kJogador, ItemMercado.dinheiro, 133, ItemMercado.fabrica),
+    );
+    expect(find.byKey(Key('proposta_${x.id}')), findsOneWidget);
+    expect(
+      texto(selo('ganho_${x.id}')),
+      '\$11 pior que o mercado',
+      reason: '133 por 122,40',
+    );
+    expect(find.byKey(Key('prazo_${x.id}')), findsOneWidget);
+    // o dinheiro fica reservado: sai do "livre" e aparece com o cadeado
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('mercado_reserva')),
+        matching: find.text('\$133'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('mercado_dinheiro')),
+        matching: find.text('367'),
+      ),
+      findsOneWidget,
+    );
+    // ajustar: vai ao preço de mercado, com o mesmo prazo
+    await tester.tap(find.byKey(Key('ajustar_${x.id}')));
+    await tester.pump();
+    expect(eco.propostas.single.da.qtd, 123);
+    expect(eco.propostas.single.expira, x.expira);
+    expect(texto(selo('ganho_${x.id}')), 'preço de mercado');
+    expect(
+      tester.widget<IconButton>(find.byKey(Key('ajustar_${x.id}'))).onPressed,
+      isNull,
+      reason: 'já no mercado: apagado',
+    );
+    await tester.tap(find.byKey(Key('retirar_${x.id}')));
+    await bomba(tester);
+    expect(eco.propostas, isEmpty);
+    // aviões por dinheiro (o caso dos prints do dono): o preço acompanha os aviões, e o pedido
+    // para no máximo que uma IA pagaria. Você pode dar a metade do país com mais aviões.
+    p.estado[bra].tropas = 80;
+    await tester.tap(find.byKey(const Key('quer_dinheiro')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('da_avioes')));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('mercado_avioes')),
+        matching: find.text('40'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('\$40'), findsOneWidget, reason: '20 aviões a \$2');
+    expect(texto(selo('ganho_proposta')), 'preço de mercado');
+    expect(
+      texto(find.byKey(const Key('detalhe_proposta'))),
+      'preço de mercado \$40 · saem de Brasil 20',
+    );
+    await tester.tap(find.byKey(const Key('da_mais')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('da_mais')));
+    await tester.pump();
+    expect(find.text('\$80'), findsOneWidget, reason: '40 aviões a \$2');
+    expect(texto(selo('ganho_proposta')), 'preço de mercado');
+    // pedir mais: até 40 × $3 ÷ 1,05 = $114, e o + apaga
+    for (var k = 0; k < 6; k++) {
+      await tester.tap(find.byKey(const Key('quer_mais')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('da_mais')));
-      await tester.pump();
-      expect(
-        texto(find.byKey(const Key('quem_aceita'))),
-        'Nenhuma IA tem 1 nível de Fábrica para dar agora.',
-      );
-      final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
-      eco.niveis[Evolucao.fabrica]![ia] = 1;
-      // $144 < $166 (144 × 1,15): a IA 1 aparece apagada com o preço dela
-      await tester.tap(find.byKey(const Key('da_menos')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('da_mais')));
-      await tester.pump();
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('ia_1')),
-          matching: find.text('\$166'),
-        ),
-        findsOneWidget,
-      );
-      for (var k = 0; k < 3; k++) {
-        await tester.tap(find.byKey(const Key('da_mais')));
-        await tester.pump();
-      }
-      expect(find.text('\$174'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('ia_1')),
-          matching: find.text('aceita'),
-        ),
-        findsOneWidget,
-      );
-      eco.niveis[Evolucao.fabrica]![ia] = 0;
-      await tester.tap(find.byKey(const Key('quer_avioes')));
-      await tester.pump();
-      expect(
-        find.textContaining('Só um aliado faz essa troca'),
-        findsOneWidget,
-      );
-      // 20 aviões que você quer valem $40 para você: o preço vai para $40
-      expect(find.text('\$40'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('quer_fabrica')));
-      await tester.pump();
-      expect(find.text('\$144'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('da_mais')));
-      await tester.pump();
-      expect(find.text('\$154'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('publicar_proposta')));
-      await bomba(tester);
-      final x = eco.propostas.single;
-      expect(
-        (x.de, x.da.item, x.da.qtd, x.quer.item),
-        (kJogador, ItemMercado.dinheiro, 154, ItemMercado.fabrica),
-      );
-      expect(find.byKey(Key('proposta_${x.id}')), findsOneWidget);
-      expect(
-        texto(selo('ganho_${x.id}')),
-        'prejuízo \$10',
-        reason: '154 por 144',
-      );
-      expect(find.byKey(Key('prazo_${x.id}')), findsOneWidget);
-      await tester.tap(find.byKey(Key('retirar_${x.id}')));
-      await bomba(tester);
-      expect(eco.propostas, isEmpty);
-      // aviões por dinheiro (o caso dos prints do dono): o preço acompanha os aviões, e o pedido
-      // para no máximo que uma IA pagaria. Você pode dar a metade do país com mais aviões.
-      p.estado[bra].tropas = 80;
-      await tester.tap(find.byKey(const Key('quer_dinheiro')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('da_avioes')));
-      await tester.pump();
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('mercado_avioes')),
-          matching: find.text('40'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('\$40'), findsOneWidget, reason: '20 aviões a \$2');
-      expect(texto(selo('ganho_proposta')), 'justo');
-      expect(
-        texto(find.byKey(const Key('detalhe_proposta'))),
-        'preço justo \$40 · saem de Brasil 20',
-      );
-      await tester.tap(find.byKey(const Key('da_mais')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('da_mais')));
-      await tester.pump();
-      expect(find.text('\$80'), findsOneWidget, reason: '40 aviões a \$2');
-      expect(texto(selo('ganho_proposta')), 'justo');
-      // pedir mais: até 40 × $3 ÷ 1,05 = $114, e o + apaga
-      for (var k = 0; k < 6; k++) {
-        await tester.tap(find.byKey(const Key('quer_mais')));
-        await tester.pump();
-      }
-      expect(find.text('\$114'), findsOneWidget);
-      expect(
-        tester.widget<IconButton>(find.byKey(const Key('quer_mais'))).onPressed,
-        isNull,
-      );
-      expect(texto(selo('ganho_proposta')), 'lucro \$34');
-      // menos aviões: o preço volta para o justo deles
-      await tester.tap(find.byKey(const Key('da_menos')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('da_menos')));
-      await tester.pump();
-      expect(find.text('\$40'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('publicar_proposta')));
-      await bomba(tester);
-      final y = eco.propostas.single;
-      expect(
-        find.descendant(
-          of: find.byKey(Key('linha2_${y.id}')),
-          matching: find.text('Brasil 20'),
-        ),
-        findsOneWidget,
-      );
-      // as regras ficam no ?
-      await tester.tap(find.byKey(const Key('regras_mercado')));
-      await bomba(tester);
-      expect(find.byKey(const Key('regras_mercado_texto')), findsOneWidget);
-      expect(
-        find.textContaining('2 países com mais aviões', findRichText: true),
-        findsWidgets,
-      );
-      expect(
-        find.textContaining('o preço se põe sozinho', findRichText: true),
-        findsWidgets,
-      );
-    },
-  );
+    }
+    expect(find.text('\$114'), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.byKey(const Key('quer_mais'))).onPressed,
+      isNull,
+    );
+    expect(texto(selo('ganho_proposta')), '\$34 melhor que o mercado');
+    // menos aviões: o preço volta para o justo deles
+    await tester.tap(find.byKey(const Key('da_menos')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('da_menos')));
+    await tester.pump();
+    expect(find.text('\$40'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('publicar_proposta')));
+    await bomba(tester);
+    final y = eco.propostas.single;
+    expect(
+      find.descendant(
+        of: find.byKey(Key('linha2_${y.id}')),
+        matching: find.text('Brasil 20'),
+      ),
+      findsOneWidget,
+    );
+    // as regras ficam no ?
+    await tester.tap(find.byKey(const Key('regras_mercado')));
+    await bomba(tester);
+    expect(find.byKey(const Key('regras_mercado_texto')), findsOneWidget);
+    expect(
+      find.textContaining('2 países com mais aviões', findRichText: true),
+      findsWidgets,
+    );
+    expect(
+      find.textContaining('o preço se põe sozinho', findRichText: true),
+      findsWidgets,
+    );
+  });
 
   testWidgets(
     'Mercado: a proposta da IA aparece no número do botão e o jogador aceita; o aviso confirma',
@@ -479,25 +507,27 @@ void main() {
         findsWidgets,
         reason: 'número no botão do Mercado',
       );
+      // ela vende "a preço de mercado": para você, o 3º nível, 384 × 0,85 = $326,40 → $327
+      expect(x.aMercado, isTrue);
+      expect(p.querPara(x, kJogador).qtd, 327);
       await tester.tap(find.byKey(const Key('mercado')));
       await bomba(tester);
       expect(
         find.descendant(
           of: find.byKey(Key('ganho_${x.id}')),
-          matching: find.text('lucro \$82'),
+          matching: find.text('preço de mercado'),
         ),
         findsOneWidget,
-        reason: 'vale \$384 para você, paga \$302',
       );
+      expect(find.text('\$327'), findsWidgets);
       await tester.tap(find.byKey(Key('aceitar_${x.id}')));
       await bomba(tester);
       expect(eco.nivel(Evolucao.infra, bra), 3);
       expect(eco.nivel(Evolucao.infra, ia), 1);
       // + a renda dos poucos quadros antes do Mercado pausar
-      expect(eco.dinheiro[kJogador], closeTo(1000 - x.quer.qtd, 1));
-      // a IA perde o 2º nível ($192; pede no mínimo × 1,15 = $220,80) e para você ele vira o 3º
-      // ($384): divide o ganho ao meio, $302
-      expect(x.quer.qtd, 302);
+      expect(eco.dinheiro[kJogador], closeTo(1000 - 327, 1));
+      // o mínimo dela: o 2º nível que perde ($192) × 1,15 = $220,80
+      expect(x.quer.qtd, 221);
       expect(find.textContaining('Troca feita'), findsOneWidget);
     },
   );
@@ -576,9 +606,9 @@ void main() {
               .color)!;
       const verde = Color(0xFFD7F5DD);
       expect(
-        find.text('\$144'),
+        find.text('\$123'),
         findsOneWidget,
-        reason: 'o justo: o seu 1º nível',
+        reason: 'o mercado: o seu 1º nível, 144 × 0,85 = 122,40',
       );
       expect(cor(), isNot(verde));
       final pede = (144 * (1 + eco.p.margemMercado.normal) - 1e-9).ceil();
@@ -597,13 +627,14 @@ void main() {
       // agora a IA aceita, mas você paga mais do que custaria construir: laranja, sem a frase
       expect(find.byKey(const Key('ninguem_aceita')), findsNothing);
       expect(cor(), isNot(verde));
-      // com uma Fábrica sua, o nível comprado vira o seu 2º ($288): a IA aceita e você lucra, verde
+      // com uma Fábrica sua, o nível comprado vira o seu 2º: mercado 288 × 0,85 = $245, e a IA
+      // vende por ele: verde
       eco.niveis[Evolucao.fabrica]![bra] = 1;
       await tester.tap(find.byKey(const Key('quer_infra')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('quer_fabrica')));
       await tester.pump();
-      expect(qtd(), pede);
+      expect(qtd(), 245);
       expect(cor(), verde);
     },
   );

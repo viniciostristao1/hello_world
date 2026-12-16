@@ -170,7 +170,8 @@ void main() {
     );
 
     test(
-      'a vantagem da troca: o 1º nível da IA (\$166) vira o seu 2º (que custaria \$288 construir)',
+      'nível pelo destino (decisão 6 do dono, v0.28.0): o 1º nível da IA vira o seu 2º e custa '
+      '\$288 × 0,85 = \$245, não mais os \$166 da "vantagem da troca"',
       () {
         final p = nova();
         final e = p.eco!;
@@ -178,84 +179,87 @@ void main() {
         e.niveis[Evolucao.fabrica]![ia] = 1;
         e.niveis[Evolucao.fabrica]![bra] = 1;
         e.dinheiro[kJogador] = 1000;
-        p.publicarProposta(
-          kJogador,
-          const Oferta(din, 165),
-          const Oferta(fab, 1),
+        expect(
+          p.precoNivelPara(kJogador, Evolucao.fabrica),
+          closeTo(244.8, 1e-9),
         );
-        p.mercadoIAParaTeste(1);
-        expect(e.propostas, hasLength(1), reason: '144 × 1,15 = 165,6');
-        p.retirarProposta(e.propostas.single.id, kJogador);
+        for (final preco in [166, 244]) {
+          p.publicarProposta(
+            kJogador,
+            Oferta(din, preco),
+            const Oferta(fab, 1),
+          );
+          p.mercadoIAParaTeste(1);
+          expect(e.propostas, hasLength(1), reason: '\$$preco < \$244,8');
+          p.retirarProposta(e.propostas.single.id, kJogador);
+        }
         p.publicarProposta(
           kJogador,
-          const Oferta(din, 166),
+          const Oferta(din, 245),
           const Oferta(fab, 1),
         );
         p.mercadoIAParaTeste(1);
         expect(e.propostas, isEmpty);
         expect(e.nivel(Evolucao.fabrica, ia), 0);
         expect(e.nivel(Evolucao.fabrica, bra), 2);
-        expect(e.custo(Evolucao.fabrica, bra), 576, reason: 'o próximo é o 3º');
+        // a compra (mais de \$100) sobe o preço da Fábrica em 4%
+        expect(p.indiceDe(fab), closeTo(0.85 * 1.04, 1e-9));
       },
     );
 
-    test(
-      'a IA paga pelo nível o que custaria construí-lo onde ele cai: 1º dela até \$125, 2º até \$250',
-      () {
-        final p = nova();
-        final e = p.eco!;
-        final ia = paisDa(p, 1);
-        e.dinheiro[1] = 1000;
-        e.niveis[Evolucao.fabrica]![bra] = 3;
-        // a IA sem Fábrica: o nível vira o 1º dela, que custa 144 → paga até 144 ÷ 1,15 = 125
-        expect(p.valorRecebido(1, const Oferta(fab, 1)), 144);
-        p.publicarProposta(
-          kJogador,
-          const Oferta(fab, 1),
-          const Oferta(din, 126),
-        );
-        p.mercadoIAParaTeste(1);
-        expect(e.propostas, hasLength(1), reason: '126 × 1,15 > 144: recusa');
-        p.retirarProposta(e.propostas.single.id, kJogador);
-        p.publicarProposta(
-          kJogador,
-          const Oferta(fab, 1),
-          const Oferta(din, 125),
-        );
-        p.mercadoIAParaTeste(1);
-        expect(e.propostas, isEmpty);
-        expect(e.dinheiro[kJogador], 125);
-        expect(e.nivel(Evolucao.fabrica, bra), 2);
-        expect(e.nivel(Evolucao.fabrica, ia), 1);
-        // agora o próximo vira o 2º dela (custa 288) → paga até 288 ÷ 1,15 = 250
-        expect(p.valorRecebido(1, const Oferta(fab, 1)), 288);
-        p.avancar(30.1);
-        p.publicarProposta(
-          kJogador,
-          const Oferta(fab, 1),
-          const Oferta(din, 251),
-        );
-        p.mercadoIAParaTeste(1);
-        expect(e.propostas, hasLength(1), reason: '251 × 1,15 > 288: recusa');
-        p.retirarProposta(e.propostas.single.id, kJogador);
-        p.publicarProposta(
-          kJogador,
-          const Oferta(fab, 1),
-          const Oferta(din, 250),
-        );
-        p.mercadoIAParaTeste(1);
-        expect(e.propostas, isEmpty);
-        expect(e.nivel(Evolucao.fabrica, ia), 2);
-        // a IA nunca paga mais do que construiria: com a margem, sempre menos
-        for (final m in [0.05, 0.15, 0.3]) {
-          for (final c in [e.p.custoFabrica, e.p.custoInfra]) {
-            for (final v in c) {
-              expect(v / (1 + m), lessThan(v));
-            }
-          }
-        }
-      },
-    );
+    test('a IA paga pelo nível o preço de mercado (85% do custo onde ele cai): 1º dela até \$122, '
+        'o 2º pelo índice do momento; nunca mais que construir', () {
+      final p = nova();
+      final e = p.eco!;
+      final ia = paisDa(p, 1);
+      e.dinheiro[1] = 1000;
+      e.niveis[Evolucao.fabrica]![bra] = 3;
+      // a IA sem Fábrica: o nível vira o 1º dela (144) → mercado 144 × 0,85 = 122,4
+      expect(
+        p.valorRecebido(1, const Oferta(fab, 1)),
+        closeTo(144 * 0.85 * 1.15, 1e-9),
+      );
+      p.publicarProposta(
+        kJogador,
+        const Oferta(fab, 1),
+        const Oferta(din, 123),
+      );
+      p.mercadoIAParaTeste(1);
+      expect(e.propostas, hasLength(1), reason: '123 > 122,4: recusa');
+      p.retirarProposta(e.propostas.single.id, kJogador);
+      p.publicarProposta(
+        kJogador,
+        const Oferta(fab, 1),
+        const Oferta(din, 122),
+      );
+      p.mercadoIAParaTeste(1);
+      expect(e.propostas, isEmpty);
+      expect(e.dinheiro[kJogador], 122);
+      expect(e.nivel(Evolucao.fabrica, bra), 2);
+      expect(e.nivel(Evolucao.fabrica, ia), 1);
+      // a venda baixou a Fábrica 4%; em 30 s ela volta um pouco para 0,85
+      p.avancar(30.1);
+      final idx = p.indiceDe(fab);
+      expect(idx, inExclusiveRange(0.85 * 0.96, 0.85));
+      // o próximo vira o 2º dela: 288 × índice
+      final teto = (288 * idx + 1e-9).floor();
+      p.publicarProposta(kJogador, const Oferta(fab, 1), Oferta(din, teto + 1));
+      p.mercadoIAParaTeste(1);
+      expect(e.propostas, hasLength(1), reason: 'acima do mercado: recusa');
+      p.retirarProposta(e.propostas.single.id, kJogador);
+      p.publicarProposta(kJogador, const Oferta(fab, 1), Oferta(din, teto));
+      p.mercadoIAParaTeste(1);
+      expect(e.propostas, isEmpty);
+      expect(e.nivel(Evolucao.fabrica, ia), 2);
+      // nunca mais que construir: no teto do índice (1,00), a margem a deixa abaixo do custo
+      e.indice[1] = 1;
+      final c = e.custo(Evolucao.fabrica, ia)!;
+      expect(c, 576);
+      expect(
+        p.valorRecebido(1, const Oferta(fab, 1)) / (1 + p.margemMercado(1)),
+        lessThan(c),
+      );
+    });
 
     test('depois de trocar, a mesma dupla espera 30 s', () {
       final p = nova();
@@ -520,15 +524,15 @@ void main() {
         expect(r.precisa, 166, reason: 'com \$166 ela aceita');
         r = p.previaProposta(const Oferta(din, 170), const Oferta(fab, 1));
         expect(r.aceitam, [1]);
-        // nível de Infra (vale 96 para quem recebe sem Infra) por Fábrica: nunca
+        // nível de Infra por Fábrica: para a IA sem Infra, 96 × 0,85 × 1,15 = 93,84
         e.niveis[Evolucao.infra]![bra] = 1;
         r = p.previaProposta(const Oferta(inf, 1), const Oferta(fab, 1));
         expect(r.podem, isEmpty, reason: 'nível por nível só com aliado');
         p.aliancas.add({kJogador, 1});
         r = p.previaProposta(const Oferta(inf, 1), const Oferta(fab, 1));
-        expect(r.aceitam, isEmpty, reason: '96 < 165,6: ninguém aceita');
+        expect(r.aceitam, isEmpty, reason: '93,84 < 165,6: ninguém aceita');
         expect(r.podem, [1]);
-        expect(r.vale, 96);
+        expect(r.vale, closeTo(93.84, 1e-9));
         expect(r.precisa, isNull, reason: 'nível não tem quantidade');
         // aviões por Fábrica: a IA segura vale \$2 cada → 83 aviões
         p.estado[bra].tropas = 99;
@@ -548,8 +552,8 @@ void main() {
     test(
       'a 1ª proposta das IAs sai depois de 35 s e antes de 50 s (mediana 39 s: 1:18 a 0,5×)',
       () {
-        // só sai o que serve aos dois: no começo, a IA atacada comprando aviões (simulação de 24
-        // partidas: mediana 39 s, 21 de 24 até 45 s, a mais tarde 49 s)
+        // no começo, a IA atacada comprando aviões (simulação de 24 partidas na v0.21.2: mediana
+        // 39 s, 21 de 24 até 45 s, a mais tarde 49 s)
         for (final s in [1, 2, 3, 4]) {
           final p = Partida.nova(
             mundo,
@@ -570,77 +574,103 @@ void main() {
           );
           final x = p.eco!.propostas.firstWhere((x) => x.de != kJogador);
           expect(
-            p.ganhoDe(kJogador, da: x.quer, recebe: x.da),
-            greaterThan(0),
-            reason: 'serve a você também',
+            p.valorRecebido(x.de, x.quer),
+            greaterThanOrEqualTo(
+              p.valorDado(x.de, x.da) * (1 + p.margemMercado(x.de)) - 1e-6,
+            ),
+            reason: 'a IA ganha pelo valor dela',
           );
         }
       },
     );
 
-    test(
-      'a proposta que pede aliança dá a vez a uma que o jogador pode aceitar já',
-      () {
-        final p = nova();
-        final e = p.eco!;
-        e.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
-        final ia = paisDa(p, 1), ia2 = paisDa(p, 2);
-        // 60 no Brasil: você pode dar a metade, 30 (v0.21.4); com 50, ela pediria só 20
-        p.estado[bra].tropas = 60;
-        // a IA 1 sob ataque da IA 2: avião vale \$3 para ela, \$2 para você
-        p.estado[ia].tropas = 10;
-        p.estado[ia2].tropas = 60;
-        p.enviar([ia2], ia, 2);
-        expect(p.sobAtaque(1), isTrue);
-        expect(p.valorAviaoPara(1), 3);
-        expect(p.valorAviaoPara(kJogador), 2);
-        e.dinheiro[1] = 100;
-        p.mercadoIAParaTeste(1);
-        final antes = e.propostas.single;
-        // 30 aviões: vale 60 para você e até 30 × 3 ÷ 1,15 = 78 para ela → divide: \$69
-        expect([antes.da.item, antes.da.qtd], [din, 69]);
-        expect([antes.quer.item, antes.quer.qtd], [avi, 30]);
-        expect(
-          p.podeTrocar(1, kJogador, antes.da.item, antes.quer.item),
-          isFalse,
-          reason: 'neutro: só com aliança',
-        );
-        // agora você tem um 1º nível de Infra e a dela vira o 2º: compra o seu (vale para neutro)
-        e.niveis[Evolucao.infra]![bra] = 1;
-        e.niveis[Evolucao.infra]![ia] = 1;
-        e.dinheiro[1] = 1000;
-        p.mercadoIAParaTeste(1);
-        final depois = e.propostas.single;
-        expect(depois.id, isNot(antes.id));
-        // vale 96 para você repor e 192 para ela construir (até 167 com a margem): divide, \$131
-        expect([depois.da.item, depois.da.qtd], [din, 131]);
-        expect(depois.quer.item, inf);
-        expect(
-          p.podeTrocar(1, kJogador, depois.da.item, depois.quer.item),
-          isTrue,
-        );
-      },
-    );
+    test('a IA põe até 2 propostas, sem repetir: a que pede aliança (aviões) e a de nível, que um '
+        'neutro aceita; o dinheiro delas fica reservado', () {
+      final p = nova();
+      final e = p.eco!;
+      e.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
+      final ia = paisDa(p, 1), ia2 = paisDa(p, 2);
+      // 60 no Brasil: você pode dar a metade, 30 (v0.21.4)
+      p.estado[bra].tropas = 60;
+      // a IA 1 sob ataque da IA 2: avião vale \$3 para ela e \$2 no mercado
+      p.estado[ia].tropas = 10;
+      p.estado[ia2].tropas = 60;
+      p.enviar([ia2], ia, 2);
+      expect(p.sobAtaque(1), isTrue);
+      expect(p.valorAviaoPara(1), 3);
+      expect(p.precoAviao, 2);
+      e.dinheiro[1] = 100;
+      p.mercadoIAParaTeste(1);
+      final antes = e.propostas.single;
+      // 30 aviões: \$60 no mercado e até 30 × 3 ÷ 1,15 = 78 para ela → o meio: \$69
+      expect([antes.da.item, antes.da.qtd], [din, 69]);
+      expect([antes.quer.item, antes.quer.qtd], [avi, 30]);
+      expect(
+        p.podeTrocar(1, kJogador, din, avi),
+        isFalse,
+        reason: 'neutro: só com aliança',
+      );
+      expect(p.reservadoDinheiro(1), 69);
+      // você tem um 1º nível de Infra e a dela vira o 2º: ela compra pelo mercado (neutro pode)
+      e.niveis[Evolucao.infra]![bra] = 1;
+      e.niveis[Evolucao.infra]![ia] = 1;
+      e.dinheiro[1] = 1000;
+      p.mercadoIAParaTeste(1);
+      expect(e.propostas, hasLength(2));
+      final depois = e.propostas.last;
+      // o 2º dela custaria 192: 192 × 0,85 = \$163
+      expect(
+        [depois.da.item, depois.da.qtd, depois.quer.item],
+        [din, 163, inf],
+      );
+      expect(p.podeTrocar(1, kJogador, din, inf), isTrue);
+      expect(p.ganhoMercadoDa(depois).round(), 0, reason: 'preço de mercado');
+      p.mercadoIAParaTeste(1);
+      expect(e.propostas, hasLength(2), reason: 'até 2 por IA');
+    });
 
     test(
-      'a IA não oferece menos do que custa repor o seu nível (v0.21.2: os \$69 pela Infraestrutura de \$80)',
+      'a IA compra nível pelo mercado quando o índice está abaixo de 1 ÷ (1 + margem): a normal '
+      'compra a 0,85; a difícil só mais barato (plano §15.2, item 4)',
       () {
-        final p = nova();
-        final e = p.eco!;
-        e.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
-        e.niveis[Evolucao.infra]![bra] = 1;
-        e.dinheiro[1] = 1000;
-        // a IA sem Infra: o nível vira o 1º dela, vale 96 → pagaria até 83, e você perde 96
-        p.mercadoIAParaTeste(1);
-        expect(e.propostas.where((x) => x.quer.item == inf), isEmpty);
-        expect(
-          p.ganhoDe(
-            kJogador,
-            da: const Oferta(inf, 1),
-            recebe: const Oferta(din, 83),
-          ),
-          -13,
-        );
+        for (final (dif, compra) in [
+          (Dificuldade.normal, true),
+          (Dificuldade.dificil, false),
+        ]) {
+          final p = Partida.nova(
+            mundo,
+            Config(
+              adversarios: 2,
+              semente: 7,
+              modo: Modo.economia,
+              dificuldade: dif,
+            ),
+          );
+          p.iaAtiva = false;
+          p.diplomaciaAtiva = false;
+          p.iniciar(bra);
+          final e = p.eco!;
+          e.p = const ParametrosEconomia(
+            chanceProporIA: 1,
+            inicioPropostasIA: 0,
+          );
+          e.niveis[Evolucao.infra]![bra] = 1;
+          e.dinheiro[1] = 1000;
+          p.mercadoIAParaTeste(1);
+          final x = e.propostas.where((x) => x.quer.item == inf).toList();
+          expect(x.isNotEmpty, compra, reason: '$dif');
+          // a sua Infraestrutura vira o 1º nível dela: 96 × 0,85 = \$81
+          if (compra) expect(x.single.da.qtd, 81);
+          // a 0,75, a difícil também compra (0,75 × 1,30 < 1): \$72
+          e.indice[2] = 0.75;
+          e.propostas.clear();
+          p.mercadoIAParaTeste(1);
+          expect(
+            e.propostas.where((x) => x.quer.item == inf).single.da.qtd,
+            72,
+            reason: '$dif',
+          );
+        }
       },
     );
 
@@ -674,7 +704,8 @@ void main() {
 
   group('IA na mesa e jogo salvo', () {
     test(
-      'as propostas das IAs servem aos dois: lucro da IA, ganho seu, e você tem o que ela pede',
+      'as propostas das IAs dão lucro a ela pelo valor dela, e alguém pode aceitar; até 2 por IA, '
+      'sem repetir',
       () {
         final p = nova();
         final e = p.eco!;
@@ -693,20 +724,17 @@ void main() {
         p.mercadoIAParaTeste(2);
         expect(e.propostas, hasLength(2));
         for (final x in e.propostas) {
-          expect(p.podeTrocar(x.de, kJogador, x.da.item, x.quer.item), isTrue);
-          // a IA fica com o lucro dela, você ganha, e você tem o que ela pede
           expect(
             p.valorRecebido(x.de, x.quer),
             greaterThanOrEqualTo(
               p.valorDado(x.de, x.da) * (1 + p.margemMercado(x.de)) - 1e-6,
             ),
           );
-          expect(p.ganhoDe(kJogador, da: x.quer, recebe: x.da), greaterThan(0));
-          expect(p.temParaTrocar(kJogador, x.quer), isTrue);
+          expect(p.podeAceitar(x, kJogador), RespostaMercado.trocou);
         }
-        // a aliada: sua Fábrica vira o 2º nível dela (288): paga entre 144 e 250 → \$197
+        // a aliada: a sua Fábrica vira o 2º nível dela (288): paga o mercado, 288 × 0,85 = \$244
         final daAliada = e.propostas.firstWhere((x) => x.de == 2);
-        expect([daAliada.da.qtd, daAliada.quer.item], [197, fab]);
+        expect([daAliada.da.qtd, daAliada.quer.item], [244, fab]);
         final daNeutra = e.propostas.firstWhere((x) => x.de == 1);
         expect([daNeutra.da.item, daNeutra.quer.item], isNot(contains(avi)));
         expect(
@@ -714,10 +742,13 @@ void main() {
           everyElement(TipoEventoMercado.nova),
         );
         p.mercadoIAParaTeste(1);
+        p.mercadoIAParaTeste(1);
+        final daIA1 = e.propostas.where((x) => x.de == 1).toList();
+        expect(daIA1, hasLength(2), reason: 'até 2 por IA');
         expect(
-          e.propostas.where((x) => x.de == 1),
-          hasLength(1),
-          reason: 'uma por vez',
+          daIA1.map((x) => x.quer.item).toSet(),
+          hasLength(2),
+          reason: 'sem repetir',
         );
       },
     );
@@ -782,53 +813,60 @@ void main() {
         expect(100, greaterThan(r.teto!));
         r = p.precoDaProposta(const Oferta(avi, 20), const Oferta(din, 1))!;
         expect(r.teto, 57);
-        // nível: no máximo o preço do último nível (576 a Fábrica) ÷ 1,05
+        // nível que você vende: o justo é o mercado da IA que mais paga (sem Fábrica, vira o 1º
+        // dela: 144 × 0,85 = 122); o teto, o preço do último nível (576) ÷ 1,05
         p.eco!.niveis[Evolucao.fabrica]![bra] = 1;
         r = p.precoDaProposta(const Oferta(fab, 1), const Oferta(din, 1))!;
-        expect(r.justo, 144, reason: 'você perde um 1º nível');
+        expect(r.justo, 122, reason: 'o 1º nível de quem compra');
         expect(r.teto, 548);
-        // o teto nunca fica abaixo do justo: o seu 3º nível vale 576 para você
-        p.eco!.niveis[Evolucao.fabrica]![bra] = 3;
+        // a IA 1 com 2 níveis: o seu vira o 3º dela, 576 × 0,85 = 489,60 (quem recebe arredonda para baixo)
+        p.eco!.niveis[Evolucao.fabrica]![paisDa(p, 1)] = 2;
         r = p.precoDaProposta(const Oferta(fab, 1), const Oferta(din, 1))!;
-        expect([r.justo, r.teto], [576, 576]);
+        expect([r.justo, r.teto], [489, 548]);
       },
     );
 
-    test(
-      'o sugerido é o melhor para você entre o justo e o que alguma IA aceita agora',
-      () {
-        final p = nova();
-        final e = p.eco!;
-        final ia = paisDa(p, 1), ia2 = paisDa(p, 2);
-        p.estado[bra].tropas = 99;
-        p.aliancas.add({kJogador, 1});
-        // a aliada sob ataque da IA 2: avião vale \$3 para ela → paga até 20 × 3 ÷ 1,15 = 52
-        p.estado[ia].tropas = 10;
-        p.estado[ia2].tropas = 60;
-        p.enviar([ia2], ia, 2);
-        e.dinheiro[1] = 1000;
-        var r = p.precoDaProposta(const Oferta(avi, 20), const Oferta(din, 1))!;
-        expect([r.justo, r.sugerido], [40, 52]);
-        expect(
-          p
-              .previaProposta(const Oferta(avi, 20), Oferta(din, r.sugerido))
-              .aceitam,
-          [1],
-        );
-        // comprando: sem Fábrica, o seu 1º custaria 144 (justo); a IA 1 vende o 1º dela por
-        // 144 × 1,15 = 166, mais caro: fica o justo (ninguém aceita, a tela mostra o preço dela)
-        e.niveis[Evolucao.fabrica]![ia] = 1;
-        r = p.precoDaProposta(const Oferta(din, 1), const Oferta(fab, 1))!;
-        expect([r.justo, r.sugerido, r.teto], [144, 144, null]);
-        // com uma Fábrica sua, a dela vira o seu 2º (288): os 166 dela ficam abaixo do justo
-        e.niveis[Evolucao.fabrica]![bra] = 1;
-        r = p.precoDaProposta(const Oferta(din, 1), const Oferta(fab, 1))!;
-        expect([r.justo, r.sugerido], [288, 166]);
-      },
-    );
+    test('o sugerido é o preço de mercado (decisão 4 do dono, v0.28.0); a tela mostra quanto cada IA '
+        'pagaria', () {
+      final p = nova();
+      final e = p.eco!;
+      final ia = paisDa(p, 1), ia2 = paisDa(p, 2);
+      p.estado[bra].tropas = 99;
+      p.aliancas.add({kJogador, 1});
+      // a aliada sob ataque da IA 2: avião vale \$3 para ela → paga até 20 × 3 ÷ 1,15 = 52
+      p.estado[ia].tropas = 10;
+      p.estado[ia2].tropas = 60;
+      p.enviar([ia2], ia, 2);
+      e.dinheiro[1] = 1000;
+      var r = p.precoDaProposta(const Oferta(avi, 20), const Oferta(din, 1))!;
+      expect([r.justo, r.sugerido], [40, 40]);
+      final prev = p.previaProposta(
+        const Oferta(avi, 20),
+        const Oferta(din, 40),
+      );
+      expect(prev.aceitam, [1]);
+      expect(prev.porIA.single.receberAte, 52);
+      // comprando: sem Fábrica, o seu 1º custaria 144 → mercado \$122,40 (quem paga arredonda para cima, \$123); a IA 1 pede 166 (perde o
+      // 1º dela): ninguém vende a esse preço, e a tela diz quanto ela pede
+      e.niveis[Evolucao.fabrica]![ia] = 1;
+      r = p.precoDaProposta(const Oferta(din, 1), const Oferta(fab, 1))!;
+      expect([r.justo, r.sugerido, r.teto], [123, 123, null]);
+      expect(
+        p.previaProposta(const Oferta(din, 123), const Oferta(fab, 1)).aceitam,
+        isEmpty,
+      );
+      // com uma Fábrica sua, a dela vira o seu 2º: mercado 288 × 0,85 = 245, e ela vende
+      e.niveis[Evolucao.fabrica]![bra] = 1;
+      r = p.precoDaProposta(const Oferta(din, 1), const Oferta(fab, 1))!;
+      expect([r.justo, r.sugerido], [245, 245]);
+      expect(
+        p.previaProposta(const Oferta(din, 245), const Oferta(fab, 1)).aceitam,
+        [1],
+      );
+    });
 
     test(
-      '"tem até valor negativo": a proposta da IA que deixa de valer para você sai da mesa',
+      'a proposta da IA que ela não faria mais sai da mesa (o ataque contra ela acabou); a sua fica',
       () {
         final p = nova();
         final e = p.eco!;
@@ -841,20 +879,18 @@ void main() {
         e.dinheiro[1] = 100;
         p.mercadoIAParaTeste(1);
         final x = e.propostas.single;
-        expect([x.da.item, x.quer.item], [din, avi]);
-        expect(p.ganhoDe(kJogador, da: x.quer, recebe: x.da), greaterThan(0));
-        // agora você está sob ataque: cada avião seu vale \$3 e a troca fica no prejuízo
-        final outro = mundo.jogaveis.firstWhere(
-          (i) => p.estado[i].dono == 2 && i != ia2,
-          orElse: () => ia2,
+        expect(
+          [x.da.item, x.da.qtd, x.quer.item, x.quer.qtd],
+          [din, 69, avi, 30],
         );
-        p.estado[outro].tropas = 40;
-        p.enviar([outro], bra, 2);
-        expect(p.sobAtaque(kJogador), isTrue);
-        expect(p.ganhoDe(kJogador, da: x.quer, recebe: x.da), lessThan(0));
+        // o selo é contra o mercado: os seus 30 aviões valem \$60 nele, atacado ou não
+        expect(p.ganhoMercadoDa(x), closeTo(9, 1e-9));
+        // o ataque contra ela acaba: o avião volta a valer \$2 para ela, e \$69 por 30 não paga
+        p.esquadroes.clear();
+        expect(p.sobAtaque(1), isFalse);
         p.avancar(1.01);
         expect(e.propostas.where((y) => y.id == x.id), isEmpty);
-        // a sua proposta fica (só você tira)
+        // a sua proposta fica (só você tira, ou as regras da retirada)
         expect(
           p.publicarProposta(
             kJogador,
@@ -865,6 +901,423 @@ void main() {
         );
         p.avancar(1.01);
         expect(e.propostas.where((y) => y.de == kJogador), hasLength(1));
+      },
+    );
+  });
+
+  group('Mercado vivo (v0.28.0, plano §15)', () {
+    // você aliado da IA 1, os dois com aviões e dinheiro
+    Partida viva() {
+      final p = nova();
+      final e = p.eco!;
+      p.aliancas.add({kJogador, 1});
+      p.estado[bra].tropas = 99;
+      p.estado[paisDa(p, 1)].tropas = 99;
+      e.dinheiro[kJogador] = 1000;
+      e.dinheiro[1] = 1000;
+      return p;
+    }
+
+    test(
+      'o índice: a venda desce e a compra sobe, na proporção do valor (no máximo 4%), dentro dos '
+      'limites; a proposta vencida mexe metade; volta à base com meia-vida de 120 s',
+      () {
+        var p = viva();
+        var e = p.eco!;
+        expect(e.indice, [1, 0.85, 0.85]);
+        // você vende 20 aviões por \$40: o avião desce 4% × 0,40
+        p.publicarProposta(
+          kJogador,
+          const Oferta(avi, 20),
+          const Oferta(din, 40),
+        );
+        expect(
+          p.aceitarProposta(e.propostas.single.id, 1),
+          RespostaMercado.trocou,
+        );
+        expect(p.indiceDe(avi), closeTo(1 - 0.016, 1e-9));
+        expect(p.precoAviao, closeTo(2 * 0.984, 1e-9));
+        // em 120 s, metade da distância até a base
+        for (var k = 0; k < 1200; k++) {
+          p.avancar(0.1);
+        }
+        expect(p.indiceDe(avi), closeTo(1 - 0.008, 1e-6));
+        // você compra a Fábrica da IA por \$150 (mais de \$100): +4%
+        p = viva();
+        e = p.eco!;
+        e.niveis[Evolucao.fabrica]![paisDa(p, 1)] = 1;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 150),
+          const Oferta(fab, 1),
+        );
+        p.aceitarProposta(e.propostas.single.id, 1);
+        expect(p.indiceDe(fab), closeTo(0.85 * 1.04, 1e-9));
+        // limites: a Fábrica não passa de 1,00 nem o avião de 0,60
+        p = viva();
+        e = p.eco!;
+        e.niveis[Evolucao.fabrica]![paisDa(p, 1)] = 1;
+        e.indice[1] = 0.99;
+        e.indice[0] = 0.61;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 150),
+          const Oferta(fab, 1),
+        );
+        p.aceitarProposta(e.propostas.single.id, 1);
+        e.mercadoAte.clear();
+        p.publicarProposta(
+          kJogador,
+          const Oferta(avi, 20),
+          const Oferta(din, 200),
+        );
+        p.aceitarProposta(e.propostas.single.id, 1);
+        expect([p.indiceDe(fab), p.indiceDe(avi)], [1.0, 0.6]);
+        // proposta vencida sem negócio: meio passo (procura sem vendedor sobe o preço)
+        p = viva();
+        e = p.eco!;
+        e.p = const ParametrosEconomia(meiaVidaIndice: 1e12);
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 50),
+          const Oferta(inf, 1),
+        );
+        while (e.propostas.isNotEmpty) {
+          p.avancar(0.5);
+        }
+        expect(p.indiceDe(inf), closeTo(0.85 * (1 + 0.04 * 0.5 * 0.5), 1e-9));
+      },
+    );
+
+    test(
+      'manipular não paga: comprar e revender à mesma IA, de 1 a 10 vezes, com o preço andando, '
+      'termina com menos dinheiro (passando por aceitarProposta)',
+      () {
+        for (final nivel in [false, true]) {
+          for (var n = 1; n <= 10; n++) {
+            final p = viva();
+            final e = p.eco!;
+            final ia = paisDa(p, 1);
+            final quer = nivel ? const Oferta(fab, 1) : const Oferta(avi, 20);
+            for (var k = 0; k < n; k++) {
+              p.estado[ia].tropas = 99;
+              p.estado[bra].tropas = 99;
+              if (nivel) e.niveis[Evolucao.fabrica]![ia] = 1;
+              e.nivelEm[Evolucao.fabrica]!
+                  .clear(); // sem a espera de 60 s: o pior caso
+              // compra pelo mínimo que a IA aceita
+              final paga = p
+                  .previaProposta(const Oferta(din, 1), quer)
+                  .porIA
+                  .single
+                  .darPeloMenos!;
+              p.publicarProposta(kJogador, Oferta(din, paga), quer);
+              p.mercadoIAParaTeste(1);
+              expect(e.propostas, isEmpty, reason: 'comprou ($n, $k)');
+              e.mercadoAte.clear();
+              // revende pelo máximo que ela paga (sem a espera de 60 s: o pior caso)
+              e.nivelEm[Evolucao.fabrica]!.clear();
+              final recebe = p
+                  .previaProposta(quer, const Oferta(din, 1))
+                  .porIA
+                  .single
+                  .receberAte!;
+              p.publicarProposta(kJogador, quer, Oferta(din, recebe));
+              p.mercadoIAParaTeste(1);
+              expect(e.propostas, isEmpty, reason: 'vendeu ($n, $k)');
+              e.mercadoAte.clear();
+            }
+            expect(
+              e.dinheiro[kJogador],
+              lessThan(1000),
+              reason: '${nivel ? 'nível' : 'aviões'}, $n vezes',
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'reserva (plano §15.5b): o dinheiro da proposta fica preso; se ele some (a dívida), a '
+      'proposta sai com aviso; aviões prometidos nunca passam do que você pode dar',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.dinheiro[kJogador] = 200;
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(din, 150),
+            const Oferta(fab, 1),
+          ),
+          RespostaMercado.publicada,
+        );
+        expect(p.reservadoDinheiro(kJogador), 150);
+        expect(p.dinheiroLivre(kJogador), 50);
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(din, 100),
+            const Oferta(inf, 1),
+          ),
+          RespostaMercado.semRecurso,
+        );
+        // a Infraestrutura no Brasil custa \$96: com \$50 livres, não sai
+        expect(p.evoluir(bra, Evolucao.infra, kJogador), isFalse);
+        expect(e.dinheiro[kJogador], 200);
+        // a dívida levou o dinheiro: a proposta descoberta sai, com aviso
+        e.dinheiro[kJogador] = 100;
+        p.avancar(1.01);
+        expect(e.propostas, isEmpty);
+        expect(e.eventosMercado.last.tipo, TipoEventoMercado.semDinheiro);
+        // aviões: com 60 no Brasil você pode dar 30; prometidos, no máximo 30
+        p.estado[bra].tropas = 60;
+        expect(p.avioesParaTroca(kJogador), 30);
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(avi, 20),
+            const Oferta(din, 40),
+          ),
+          RespostaMercado.publicada,
+        );
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(avi, 20),
+            const Oferta(din, 40),
+          ),
+          RespostaMercado.semRecurso,
+        );
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(avi, 10),
+            const Oferta(din, 20),
+          ),
+          RespostaMercado.publicada,
+        );
+        expect(p.avioesPrometidos(kJogador), 30);
+      },
+    );
+
+    test(
+      'o mercado andou 30% ou mais contra a sua proposta: ela sai, com aviso; menos que isso, '
+      'fica e o selo avisa',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        p.estado[bra].tropas = 99;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(avi, 20),
+          const Oferta(din, 40),
+        );
+        final id = e.propostas.single.id;
+        expect(e.propostas.single.ganho0, 0);
+        // 20 aviões passam a valer \$50: você perde \$10 (25% de \$40): fica
+        e.indice[0] = 1.25;
+        p.avancar(1.01);
+        expect(e.propostas, hasLength(1));
+        expect(p.ganhoMercadoDa(e.propostas.single), lessThan(-9));
+        // \$56: perde \$16 (40%): sai
+        e.indice[0] = 1.4;
+        p.avancar(1.01);
+        expect(e.propostas, isEmpty);
+        expect(e.eventosMercado.last.tipo, TipoEventoMercado.mercadoContra);
+        expect(e.eventosMercado.last.proposta.id, id);
+      },
+    );
+
+    test(
+      '"ajustar ao mercado" (decisão 5 do dono): o preço vai ao de mercado e o prazo continua',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        p.estado[bra].tropas = 99;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(avi, 20),
+          const Oferta(din, 30),
+        );
+        final x = e.propostas.single;
+        p.avancar(10);
+        expect(p.ajustarProposta(x.id), isTrue);
+        final y = e.propostas.single;
+        expect(
+          [y.id, y.da.qtd, y.quer.qtd, y.expira],
+          [x.id, 20, 40, x.expira],
+        );
+        expect(y.ganho0, 0);
+        expect(p.ajustarProposta(x.id), isFalse, reason: 'já está no mercado');
+        // comprando: o dinheiro muda, e precisa estar livre
+        e.dinheiro[kJogador] = 130;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(fab, 1),
+        );
+        final z = e.propostas.last;
+        expect(p.ajustarProposta(z.id), isTrue);
+        expect(
+          e.propostas.last.da.qtd,
+          123,
+          reason: 'o seu 1º nível: 144 × 0,85',
+        );
+        expect(p.reservadoDinheiro(kJogador), 123);
+      },
+    );
+
+    test(
+      'a IA apertada pela dívida vende um nível "a preço de mercado": cada um paga o do seu destino',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.p = const ParametrosEconomia(chanceProporIA: 1, inicioPropostasIA: 0);
+        final ia = paisDa(p, 1);
+        e.niveis[Evolucao.fabrica]![ia] = 1;
+        e.divida[1] = Divida(500, p.tempo + 100);
+        e.dinheiro[1] = 0;
+        e.dinheiro[kJogador] = 1000;
+        p.mercadoIAParaTeste(1);
+        final x = e.propostas.single;
+        expect([x.da.item, x.aMercado], [fab, true]);
+        // o mínimo dela: o 1º nível que perde, 144 × 1,15 = 166
+        expect(x.quer.qtd, 166);
+        expect(
+          p.querPara(x, kJogador).qtd,
+          166,
+          reason: 'para você é o 1º: 122',
+        );
+        e.niveis[Evolucao.fabrica]![bra] = 1;
+        expect(
+          p.querPara(x, kJogador).qtd,
+          245,
+          reason: 'o seu 2º: 288 × 0,85',
+        );
+        expect(p.aceitarProposta(x.id, kJogador), RespostaMercado.trocou);
+        expect(e.dinheiro[kJogador], 1000 - 245);
+        expect(e.nivel(Evolucao.fabrica, bra), 2);
+      },
+    );
+
+    test(
+      'IAs entre si (decisão 2 do dono): a aliada atacada compra aviões da outra, e o preço do '
+      'avião sobe; em guerra, não',
+      () {
+        for (final guerra in [false, true]) {
+          final p = nova();
+          final e = p.eco!;
+          e.p = const ParametrosEconomia(
+            chanceProporIA: 1,
+            inicioPropostasIA: 0,
+          );
+          final ia = paisDa(p, 1), ia2 = paisDa(p, 2);
+          p.aliancas.add({1, 2});
+          if (guerra) p.declararGuerra(1, 2);
+          // você ataca a IA 1
+          p.estado[bra].tropas = 60;
+          p.estado[ia].tropas = 10;
+          p.estado[ia2].tropas = 99;
+          p.enviar([bra], ia, kJogador);
+          expect(p.sobAtaque(1), isTrue);
+          e.dinheiro[1] = 500;
+          p.mercadoIAParaTeste(1);
+          p.mercadoIAParaTeste(2);
+          expect(e.trocas[2], guerra ? 0 : 1, reason: 'guerra: $guerra');
+          if (guerra) {
+            expect(p.indiceDe(avi), 1);
+          } else {
+            expect(p.indiceDe(avi), greaterThan(1));
+            expect(p.esquadroes.where((s) => s.dono == 2), isNotEmpty);
+          }
+        }
+      },
+    );
+
+    test(
+      'jogo salvo: os índices e a venda "a preço de mercado" voltam; salvo antigo abre na base',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.indice[0] = 1.3;
+        e.indice[2] = 0.8;
+        e.niveis[Evolucao.fabrica]![paisDa(p, 1)] = 1;
+        p.publicarProposta(
+          1,
+          const Oferta(fab, 1),
+          const Oferta(din, 166),
+          aMercado: true,
+        );
+        e.dinheiro[kJogador] = 100;
+        p.publicarProposta(
+          kJogador,
+          const Oferta(din, 100),
+          const Oferta(inf, 1),
+        );
+        final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+        var q = Partida.deJson(mundo, j)!;
+        expect(q.eco!.indice, [1.3, 0.85, 0.8]);
+        final x = q.eco!.propostas;
+        expect([x[0].aMercado, x[1].aMercado], [true, false]);
+        expect(x[1].ganho0, closeTo(e.propostas[1].ganho0, 1e-9));
+        expect(x[1].ganho0, closeTo(96 * 0.8 - 100, 1e-9));
+        (j['eco'] as Map).remove('idx');
+        q = Partida.deJson(mundo, j)!;
+        expect(q.eco!.indice, [1, 0.85, 0.85]);
+      },
+    );
+    test(
+      'nível construído ou comprado há menos de 60 s não se vende (simulação M-c, plano §15.2 '
+      'item 2); o jogo salvo guarda',
+      () {
+        final p = nova();
+        final e = p.eco!;
+        e.dinheiro[kJogador] = 1000;
+        expect(p.evoluir(bra, Evolucao.fabrica, kJogador), isTrue);
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(fab, 1),
+            const Oferta(din, 100),
+          ),
+          RespostaMercado.semRecurso,
+        );
+        expect(
+          p.esperaParaVender(kJogador, Evolucao.fabrica),
+          closeTo(60, 1e-9),
+        );
+        p.avancar(30);
+        expect(
+          p.esperaParaVender(kJogador, Evolucao.fabrica),
+          closeTo(30, 1e-6),
+        );
+        final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+        final q = Partida.deJson(mundo, j)!;
+        expect(
+          q.esperaParaVender(kJogador, Evolucao.fabrica),
+          closeTo(30, 1e-6),
+        );
+        p.avancar(30.1);
+        expect(p.esperaParaVender(kJogador, Evolucao.fabrica), 0);
+        expect(
+          p.publicarProposta(
+            kJogador,
+            const Oferta(fab, 1),
+            const Oferta(din, 100),
+          ),
+          RespostaMercado.publicada,
+        );
+        // o comprado também espera: a IA que compra a sua não revende logo
+        final ia = paisDa(p, 1);
+        e.dinheiro[1] = 1000;
+        expect(
+          p.aceitarProposta(e.propostas.single.id, 1),
+          RespostaMercado.trocou,
+        );
+        expect(e.nivel(Evolucao.fabrica, ia), 1);
+        expect(p.temParaTrocar(1, const Oferta(fab, 1)), isFalse);
+        expect(p.esperaParaVender(1, Evolucao.fabrica), closeTo(60, 1e-9));
       },
     );
   });

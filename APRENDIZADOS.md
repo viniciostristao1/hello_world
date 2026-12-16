@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-16 — v0.28.0 (Mercado vivo, M1 a M4)
+- **Causa:** pedido do dono ("o mais real possível", várias propostas, preço que anda, IAs entre si); plano no `docs/ECONOMIA_PLANO.md` §15, "concordo com tudo" do dono.
+- **Mudou:** `EstadoEconomia.indice` (avião, Fábrica, Infra; base 1 / 0,85 / 0,85) que anda a cada troca (`_moverIndice`, 4% × min(1, V ÷ 100)) e volta com meia-vida de 120 s; nível pelo destino × índice (`precoNivelPara`); a IA decide pelo valor dela (`valorRecebido`, `valorDado(para:)`), propõe sem escolher para quem (até 2 por IA, mesa 3, `_alguemPode`) e aceita as das outras; reserva (`dinheiroLivre`, `avioesPrometidos`, também em `evoluir`); `ajustarProposta`; retirada da sua por mercado 30% contra e por dívida; espera de 60 s para revender nível (`nivelEm`, `esperaRevenda`); jogo salvo com `idx`, `nivEm`, `aMercado` e `ganho0`.
+- **Lição:** arredondar a favor do outro lado (quem paga, para cima; quem recebe, para baixo) evita o "sugerido $253 contra a IA pedindo $254"; sem isso a caixa nunca fica verde no preço de mercado. Selo com menos de $1 = "preço de mercado".
+- **Lição:** a proposta da IA só aparece se alguém pode fechá-la, e o jogador neutro conta como aliado possível (`_podeComAlianca`); sem isso, numa partida sem alianças, nenhuma proposta de aviões aparecia.
+- **Medido (plano §15.10):** M-a passou (índices perto da base, no máximo 0,33 troca entre IAs por minuto); 15 jogadores no difícil alonga ~3 min (48 sementes). Construir para vender ainda dá lucro (vem do preço pelo destino); a espera de 60 s o põe igual ou abaixo da v0.27.0. Travar mais é decisão do dono.
+
 ## 2026-12-16 — v0.27.0 (países divididos no Economia)
 - **Causa:** pedido do dono (Rússia em 3; EUA, Brasil, Austrália, Canadá e China em 2), "os países você pode dividir apenas no modo economia", e "concordo com tudo" no `docs/DIVISAO_PAISES_PLANO.md`.
 - **Mudou:** `gerar_mapa.py --dividir` (`DIVISOES`, `corta`, `densifica`, `dividir`, `costura` separada do `unir`, chave `ar`); `app/assets/mundo_economia.json`; `kMapaEconomia`, `Mundo.areaRef` e `Mundo.carregar(arquivo)`; `mapaDoJogo` e os dois mapas no menu; tipos das partes em `kRemotos`; `kJogaveisReferencia` na pontuação; `capitalNoComeco` (desligado); textos do guia e do menu.
@@ -89,8 +96,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Causa:** plano `docs/ECONOMIA_PLANO.md` aprovado pelo dono ("pode aplicar tudo") depois das simulações; regras no `economia.dart` (parte de `partida.dart`), tela na `jogo_screen.dart`.
 - **Mudou:** `_Caixa` (dinheiro e dívida no topo, pisca na última chance; toque abre `_BancoDialog`), `_EvolucoesDialog` pelo ⬆, avisos de `EventoEconomia` (paga/renovada) junto dos da diplomacia e alerta sonoro na renovação, fim "Dívida impagável", recordes fora; `EstadoEconomia.toJson/carregar` no jogo salvo (`eco`); menu com Economia (neblina sim, só "Sem limite"); painel com dinheiro e legenda; número com defesa no mapa.
 - **Lição:** na tela deitada do celular (~360 de altura) diálogo com lista em pé esconde o fim: botões vão para `actions` e opções lado a lado (pego por teste de toque que "não acertava o widget" e confirmado na prévia em PNG).
-
-## 2026-12-15 — v0.18.4 (velocidade no NOVO JOGO)
-- **Causa:** pedido do dono ("quero poder selecionar a velocidade do jogo de uma maneira geral"), junto com a meta de partida de 15 min do modo Economia (simulações: 22 min de jogo a 1,5× são ~15 de relógio).
-- **Mudou:** `services/velocidade_salva.dart` (`velocidade_v1` no `shared_preferences`, só aceita valor de `kVelocidades`); o menu passa `velocidadeInicial` a todo jogo novo (NOVO JOGO, campanha, desafio) e relê ao voltar do jogo; o botão do topo grava a escolha; passo 4 com durações em linha e 6 velocidades; `_Opcao` com `fonte` e `FittedBox`.
-- **Lição:** a velocidade já escalava tudo (produção, voo, IA e, no Economia, renda e prazos), então escolher no menu não mexe em regra nem em pontuação: é só o valor inicial do mesmo botão.

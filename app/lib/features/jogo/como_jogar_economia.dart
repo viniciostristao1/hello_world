@@ -53,7 +53,8 @@ class ComoJogarEconomia extends StatelessWidget {
       p.margemMercado.dificil,
     ].map((m) => d(p.valorAviao * (1 + m))).toList();
     final fab = p.custoFabrica, inf = p.custoInfra, edu = p.custoEducacao;
-    final compraNivelNormal = (fab.first * (1 + p.margemMercado.normal)).ceil();
+    // Mercado vivo (v0.28.0): o 2º nível de Fábrica no preço de mercado de base
+    final segundoNoMercado = (fab[1] * p.baseNivel).round();
     final multFabrica = [
       for (var n = 1; n <= fab.length; n++)
         '×${_br(1 + p.producaoPorFabrica * n)}',
@@ -221,28 +222,32 @@ class ComoJogarEconomia extends StatelessWidget {
                       'Neutro só troca nível por dinheiro. Em guerra, nada. Educação não se negocia.',
                     ),
                     _P(
-                      'Cada lado vale o que custaria repor, para quem troca. Dinheiro, 1 por 1. '
-                      'Avião, ${d(p.valorAviao)}, e ${d(p.valorAviao * (1 + p.urgenciaAviao))} para '
-                      'quem está sob ataque. Um nível vale, para quem recebe, o preço do próximo '
-                      'nível no país onde ele cai (Fábrica ${d(fab[0])}, ${d(fab[1])}, ${d(fab[2])}; '
-                      'Infraestrutura ${d(inf[0])}, ${d(inf[1])}, ${d(inf[2])}) e, para quem dá, o '
-                      'do nível que perde.',
+                      'Cada item tem um preço de mercado, na linha do alto da janela: avião '
+                      '${d(p.valorAviao * p.baseAviao)}; um nível, ${pct(p.baseNivel)} do custo de '
+                      'construir o nível que ele vira no país de quem recebe (Fábrica ${d(fab[0])}, '
+                      '${d(fab[1])}, ${d(fab[2])}; Infraestrutura ${d(inf[0])}, ${d(inf[1])}, '
+                      '${d(inf[2])}). Ex.: com 1 Fábrica no seu país que mais produz, a comprada vira '
+                      'o 2º: ${d(fab[1])} × ${_br(p.baseNivel)} = ${d(segundoNoMercado)}. Comprar sai '
+                      'mais barato que construir, mas empilhar não tem desconto.',
                     ),
                     _P(
-                      'A IA aceita se ganhar com a troca: a fácil quer ${pct(p.margemMercado.facil)} '
-                      'de lucro, a normal ${pct(p.margemMercado.normal)} e a difícil '
-                      '${pct(p.margemMercado.dificil)}. As propostas das IAs só aparecem se valem '
-                      'para os dois, e dividem o ganho com você: o selo de cada uma diz o seu lucro '
-                      '("lucro \$30") perto do preço justo, o que vale para você o outro lado. Se '
-                      'deixa de valer para você (ex.: você passa a estar sob ataque), ela sai da mesa.',
+                      'O preço anda: cada troca mexe até ${pct(p.passoIndice)} (o que se procura '
+                      'sobe, o que se oferece desce); proposta que vence sem negócio mexe a metade; e '
+                      'o preço volta ao normal (metade do caminho em ${p.meiaVidaIndice.round()} s). '
+                      'Limites: avião de ${d(p.valorAviao * p.limitesAviao.$1)} a '
+                      '${d(p.valorAviao * p.limitesAviao.$2)}; nível de ${pct(p.limitesNivel.$1)} a '
+                      '${pct(p.limitesNivel.$2)} do custo de construir.',
                     ),
-                    _Item(
-                      'Onde está a vantagem',
-                      'um nível que vira o 2º ou 3º de quem recebe. Ex.: a IA normal vende um 1º '
-                          'nível de Fábrica por pelo menos ${d(compraNivelNormal)}; no seu país ele '
-                          'vira o 2º, que custaria ${d(fab[1])} construir. Ao contrário também: '
-                          'quem já tem Fábrica paga mais pela sua. A IA atacada paga mais por '
-                          'avião, e a segura vende a você quando você está sob ataque.',
+                    _P(
+                      'A IA aceita se ganhar, pelo valor dela: a fácil quer '
+                      '${pct(p.margemMercado.facil)} de lucro, a normal ${pct(p.margemMercado.normal)} '
+                      'e a difícil ${pct(p.margemMercado.dificil)}. Avião vale para ela o preço de '
+                      'mercado, e ${pct(p.urgenciaAviao)} a mais se ela está sob ataque. Nível, ela só '
+                      'compra até o preço de mercado (e se sai mais barato que construir) e só vende '
+                      'acima do custo do nível que perde. As IAs também negociam entre si e põem até '
+                      '${p.propostasPorIA} propostas cada uma, para quem aceitar: a atacada compra '
+                      'aviões, a que tem aviões sobrando vende, a que tem dinheiro compra nível, e a '
+                      'apertada pela dívida vende nível pelo preço de mercado de quem aceitar.',
                     ),
                     const _P(
                       'O nível comprado cai no país que o jogo escolhe: a Fábrica no seu país que '
@@ -257,27 +262,34 @@ class ComoJogarEconomia extends StatelessWidget {
                       'Os aviões que você dá saem dos seus 2 países com mais aviões, no máximo a '
                       'metade de cada (nenhum fica vazio), nunca de país sob ataque, e só quando a '
                       'troca acontece; a proposta mostra de onde ("Brasil 20 · Argentina 10"). Ao '
-                      'montar a sua, o preço se põe sozinho (o dinheiro; ou os aviões contra um '
-                      'nível): o melhor para você entre o preço justo e o que alguma IA paga agora. '
-                      'O − e o + mudam o preço, até o máximo que uma IA chegaria a pagar. Cada IA '
-                      'aparece pelo símbolo: acesa se aceita agora, apagada com o quanto pagaria ou '
-                      'pediria.',
+                      'montar a sua, o preço se põe sozinho no de mercado (o dinheiro; ou os aviões '
+                      'contra um nível); no nível que você vende, no da IA que mais paga. O − e o + '
+                      'mudam o preço, até o máximo que uma IA chegaria a pagar. Cada IA aparece pelo '
+                      'símbolo: acesa se aceita agora, apagada com o quanto pagaria ou pediria. O selo '
+                      'diz quanto a proposta está melhor ou pior que o mercado, para você.',
+                    ),
+                    const _P(
+                      'A sua proposta tem o preço travado. Se o mercado andar, o botão de ajustar '
+                      'põe o preço de agora, com o mesmo prazo. O dinheiro dela fica reservado: não '
+                      'se gasta em evolução nem em outra proposta. Os aviões não ficam presos (a '
+                      'defesa vem primeiro), mas você não promete mais do que pode dar.',
                     ),
                     _P(
                       'Quando abre: as IAs aceitam propostas desde que começam a jogar (fácil aos '
                       '${Dificuldade.facil.graca.round()} s, normal aos ${Dificuldade.normal.graca.round()} s, '
                       'difícil aos ${Dificuldade.dificil.graca.round()} s) e '
                       'põem as delas a partir dos ${p.inicioPropostasIA.round()} s, quando têm uma '
-                      'troca boa para os dois: no começo, a IA atacada comprando aviões (a 1ª costuma '
+                      'troca que faça sentido: no começo, a IA atacada comprando aviões (a 1ª costuma '
                       'sair perto dos 40 s; no relógio, o dobro a 0,5×). Troca de aviões só um aliado '
                       'aceita: faça a aliança para pegar.',
                     ),
                     _P(
                       'Depois de uma troca, a mesma IA espera ${p.esperaMercado.round()} s para '
                       'trocar de novo com você. A sua proposta fica ${p.prazoProposta.round()} s na '
-                      'mesa, e dá para ter ${p.propostasDoJogador} ao mesmo tempo. Se você passar a '
-                      'estar sob ataque, a sua que dá aviões sai sozinha, com aviso: a defesa vem '
-                      'primeiro.',
+                      'mesa, e dá para ter ${p.propostasDoJogador} ao mesmo tempo. Ela sai sozinha, '
+                      'com aviso, se você passar a estar sob ataque (a que dá aviões: a defesa vem '
+                      'primeiro), se o mercado andar ${pct(p.retiradaMercado)} ou mais contra você ou '
+                      'se a dívida levar o dinheiro reservado.',
                     ),
                   ],
                 ),
@@ -337,8 +349,8 @@ class ComoJogarEconomia extends StatelessWidget {
                     ),
                     const _Item(
                       '4. Até o minuto ~5',
-                      '2º nível só em Potência segura. Antes de construir o 2º ou o 3º, olhe o '
-                          'Mercado: comprar de uma IA pode sair mais barato.',
+                      '2º nível só em Potência segura. Antes de construir, olhe o Mercado: '
+                          'comprar de uma IA sai uns 15% mais barato, quando alguma vende.',
                     ),
                     const _Item(
                       '5. Sempre',

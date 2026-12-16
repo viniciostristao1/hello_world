@@ -2,6 +2,13 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.28.0 — 2026-12-16
+- **Mercado vivo:** cada coisa tem um preço de mercado, na linha do alto da janela do Mercado: o avião (começa em $2) e os níveis de Fábrica e de Infraestrutura (começam em 85% do custo de construir). O preço sobe quando muitos procuram e desce quando sobra oferta, um pouco a cada troca, e volta ao normal com o tempo; a seta mostra para onde andou.
+- **Nível pelo destino:** um nível comprado custa o do nível que ele vira no seu país, a preço de mercado. Se vira o seu 2º nível de Fábrica, custa 85% de $288 ($245), não mais os $166 de antes: comprar sai uns 15% mais barato que construir, sem o desconto de empilhar.
+- **As IAs negociam entre si** e põem até 2 propostas cada uma na mesa, para quem aceitar: a atacada compra aviões, a que tem aviões sobrando vende, a que tem dinheiro compra nível e a apertada pela dívida vende nível.
+- **A sua proposta:** o preço já vem no de mercado e fica travado; o selo diz quanto ela está melhor ou pior que o mercado para você. Se o mercado andar, o botão de ajustar (as setas em círculo) põe o preço de agora, com o mesmo prazo. O dinheiro dela fica reservado (o cadeado no alto): não se gasta em evolução nem em outra proposta. Ela sai sozinha, com aviso, se o mercado andar 30% ou mais contra você ou se a dívida levar o dinheiro reservado.
+- **Nível construído ou comprado há menos de 60 s não se vende.**
+
 ## v0.27.0 — 2026-12-16
 - **Economia com 44 países:** só no modo Economia, os países grandes vêm divididos. A Rússia vem em 3 (Rússia Europeia, Sibéria e Extremo Oriente), e EUA, Canadá, Brasil, China e Austrália em 2 cada (Oeste e Leste, Norte e Sul). Há mais países para tomar, e cada parte começa com menos aviões que o país inteiro. O Simples, o Realista, a campanha e o desafio do dia continuam com o mapa de sempre.
 - **Partes geladas, de deserto ou de montanha são Remotas** (produzem menos e são duras de tomar): Canadá Norte, Sibéria, Extremo Oriente, China Oeste e Austrália Ocidental. EUA Oeste e Brasil Norte são Comuns; a parte principal fica com o tipo do país.
@@ -72,7 +79,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
   - **Revolta:** conquistado, o país perde as evoluções e 60% do povo (rende menos até se recuperar).
   - **Banco** (toque no dinheiro): empréstimo de até 1 minuto da sua renda, a 20%, para pagar em 2 min. Sem dinheiro no vencimento, a dívida renova a 40% e depois a 60%; **a 3ª falta termina o jogo**. Dá para pagar antes ou renovar de propósito.
   - Partida sem limite de tempo; fora dos recordes nesta versão (entrou na v0.20.0). O painel Jogadores mostra o dinheiro de cada um (com neblina, só o seu e o dos aliados).
-
-## v0.18.4 — 2026-12-15
-- **Velocidade do jogo no NOVO JOGO:** no último passo, escolha 0,25×, 0,5×, 1×, 1,5×, 2× ou 3× antes de começar (vale para todos os modos, a campanha e o desafio do dia). O jogo lembra a última velocidade usada, inclusive a que você mudou no botão do topo durante a partida.
-- **Menu:** as três durações (Sem limite, 10 min, Relâmpago) ficam numa linha só, para caber a velocidade.

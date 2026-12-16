@@ -98,7 +98,37 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   Vender a um neutro pode fortalecer quem vai atacar.
 - Imposto de importação/exportação: **fora** da primeira versão (ideia da fase 5).
 
-### 4.1 Como ficou no jogo (v0.20.0; custo real na v0.21.0; custo de reposição para os dois lados na v0.21.2; números em `ParametrosEconomia`, regras em `mercado.dart`)
+### 4.1 Como ficou no jogo (v0.20.0; custo real na v0.21.0; custo de reposição na v0.21.2; Mercado vivo na v0.28.0; números em `ParametrosEconomia`, regras em `mercado.dart`)
+- **Mercado vivo (v0.28.0, §15; onde os itens abaixo contradizem, vale este):**
+  - **Preço de mercado por item** (`EstadoEconomia.indice`): avião = $2 × índice (base 1,00; de 0,60 a 1,80); nível =
+    custo do nível de destino (o que o país de quem recebe vira, `paisQueGanha`) × índice (base 0,85; de 0,75 a 1,00),
+    decisão 6 (`precoNivelPara`). Acabou a "vantagem da troca": o 1º nível de uma IA que vira o seu 2º custa
+    $288 × 0,85 = $245 (era $166).
+  - **O preço anda** (`_moverIndice`): cada troca sobe o que o autor da proposta quis e desce o que ele deu, em
+    4% × min(1, valor ÷ $100); proposta que vence sem negócio mexe a metade; a cada passo o índice volta à base com
+    meia-vida de 120 s (`_mercadoAvancar`).
+  - **A IA aceita pelo valor dela** (`valorRecebido`, `valorDado`, `iaAceita`): avião = preço de mercado, +50% sob
+    ataque; nível que recebe, no máximo o preço de mercado e o custo de construir ÷ (1 + margem); nível que dá, pelo
+    menos o custo do nível que perde × (1 + margem) e o preço de mercado de quem compra.
+  - **A IA propõe sem escolher para quem** (`_propostasDaIA`, `_alguemPode`): até 2 por IA, a mesa busca 3
+    (`propostasPorIA`, `mesaIA`). Sob ataque, compra aviões pelo meio entre o mercado e o máximo dela; com sobra,
+    vende aviões pelo valor × (1 + margem); com dinheiro, compra um nível pelo mercado se índice × (1 + margem) ≤ 1 (a
+    difícil não compra a 0,85); com a dívida apertando, vende um nível "a preço de mercado" de quem aceitar
+    (`Proposta.aMercado`, `querPara`). A que só um aliado aceita entra se o jogador puder se aliar. **As IAs negociam
+    entre si** (decisão 2): aceitam as propostas umas das outras pelo valor delas.
+  - **Você:** o preço se põe no de mercado (arredondado a favor do outro lado: quem paga, para cima; quem recebe, para
+    baixo); no nível que você vende, o da IA que mais paga. Preço travado; selo "$X melhor que o mercado", "$X pior que
+    o mercado" ou "preço de mercado" (menos de $1); botão ajustar (`ajustarProposta`: preço de agora, mesmo prazo).
+    Linha de preços no alto da janela, com seta de para onde andou.
+  - **Reserva:** o dinheiro das suas propostas fica preso (`reservadoDinheiro`, `dinheiroLivre`): não se gasta em
+    evolução nem em outra proposta. Aviões não ficam presos, mas os prometidos não passam do que você pode dar
+    (`avioesPrometidos`). Vale também para as IAs.
+  - **A sua sai sozinha, com aviso:** o ataque começa e ela dá aviões (v0.26.0); o mercado anda 30% ou mais contra
+    você (`retiradaMercado`, `Proposta.ganho0`); a dívida leva o dinheiro reservado (sai a mais nova).
+  - **Espera de 60 s para revender nível** (`esperaRevenda`, `nivelEm`): nível construído ou comprado há menos de 60 s
+    não se vende. Saída combinada com o dono (§15.2, item 2), ligada depois da simulação M-c (§15.10).
+  - **Jogo salvo:** `idx` (índices), `nivEm` (quando cada país ganhou o último nível) e, na proposta, `aMercado` e
+    `ganho0`. Salvo antigo abre com os índices na base e todos os níveis antigos.
 - **Valor justo:** avião = $2. A IA aceita se recebe ≥ dá × (1 + margem): fácil 5%, normal 15%, difícil 30%. Com
   margem dos dois lados, comprar e revender à mesma IA sempre perde.
 - **Custo de reposição para os dois lados** (v0.21.2, pedido do dono: "Infraestrutura custa $80, não faz sentido a IA
@@ -512,7 +542,7 @@ no NOVO JOGO vale para todos os modos e lembra a última.
   (capital ×3, Mercado). A meta de 15 min do dono segue de pé para metade das partidas; a velocidade do jogo encurta o
   relógio.
 
-## 15. Mercado vivo (plano de 16/12/2026; aceito pelo dono; M0 na v0.26.0)
+## 15. Mercado vivo (plano de 16/12/2026; aceito pelo dono; M0 na v0.26.0; M1 a M4 na v0.28.0)
 Pedido do dono: mercado "o mais real possível", com "várias propostas", preço que anda com a procura e a oferta e IAs
 negociando entre si (decisão 19). Este capítulo confere o Mercado de hoje, aponta onde o desenho novo se contradiz e
 propõe as fórmulas, as fases e os testes. **FATO** = visto no código ou medido; **HIPÓTESE** = número de partida a
@@ -679,3 +709,53 @@ acertar por simulação; **DECISÃO DO DONO** = só ele muda.
 - Guia "Como jogar o Economia", seção Mercado: preço de mercado e o que o move, selo contra o mercado, reserva,
   "ajustar", IAs negociando entre si; sai "Onde está a vantagem" e muda o item 4 do roteiro (comprar nível sai ~15%
   mais barato que construir, não mais). Texto das regras do Mercado (botão ?) idem.
+
+### 15.10 Resultados (v0.28.0, 16/12/2026)
+**FATO** = medido em `test/sim/economia_sim.dart` (só IAs; o jogador parado na Groenlândia, como no §14).
+
+**M-a (portão do M4): passou.** 24 sementes por linha, diplomacia ligada, "sem Mercado" = `propostasPorIA: 0`
+(as IAs ainda aceitam, mas ninguém propõe; é a v0.27.0 sem as propostas das IAs).
+
+| Jogadores, nível | Mediana sem → com | Acabam ≤ 20 min | Trocas IA-IA/min | Mesa | Avião (mín–máx) | Fábrica | Preso num limite |
+|---|---|---|---|---|---|---|---|
+| 4, normal | > 30 → > 30 | 2 → 2 | 0,17 | 3,3 | 0,92–1,05 | 0,78–0,90 | 0% |
+| 4, difícil | 14,8 → 14,2 | 14 → 18 | 0 | 2,9 | 0,92–1,06 | 0,77–0,85 | 0% |
+| 6, normal | > 30 → > 30 | 2 → 2 | 0,27 | 3,2 | 0,90–1,07 | 0,79–0,91 | 0% |
+| 6, difícil | 17,6 → 14,2 | 16 → 15 | 0 | 3,5 | 0,92–1,09 | 0,76–0,85 | 0% |
+| 15, normal | > 30 → > 30 | 3 → 2 | 0,33 | 3,5 | 0,88–1,13 | 0,78–0,90 | 0% |
+| 15, difícil | 19,9 → 27,7 | 14 → 5 | 0 | 4,6 | 0,92–1,10 | 0,76–0,85 | 0% |
+
+- Nenhum índice preso num limite nem fora de 0,8 a 1,25 (avião); no máximo 0,33 troca entre IAs por minuto (o
+  portão era 6). Sem espiral: os índices ficam perto da base, porque a IA decide pelo valor dela (§15.5d).
+- **A difícil não troca com a difícil** (0 trocas): ela só compra nível abaixo de 0,85 e a margem dos dois lados não
+  fecha. Só a normal negocia entre si. Ficou assim (é o que a regra diz); se o dono quiser IAs difíceis no Mercado,
+  a margem da difícil é o número a mexer.
+- **15 jogadores no difícil alonga a partida.** Conferido com 48 sementes (grupo `M-a2`): sem Mercado 21,2 min (22 de
+  48 em ≤ 20 min); com o Mercado vivo 24,4 min (15 de 48); com 1 proposta por IA 22,3 min (20 de 48). A diferença de
+  3 min está perto do ruído (a distribuição é dupla, §14), e com 4 e 6 jogadores no difícil a partida até encurtou.
+  Ficou com 2 por IA (decisão do dono); se as partidas grandes ficarem longas jogando, `propostasPorIA: 1` é a alavanca.
+- As partidas de IAs normais que se arrastam (> 30 min) já se arrastavam sem o Mercado (§14.5); o Mercado não muda isso.
+
+**M-b (manipulação): passou** (teste "manipular não paga" na suíte, de 1 a 10 rodadas de compra e revenda, aviões e
+nível, sem a espera de 60 s: o dinheiro final fica sempre abaixo do inicial).
+
+**M-c (construir para vender):** jogador roteirizado num só país (Potência) que constrói o 1º nível de Fábrica e o
+põe à venda a preço de mercado, repetindo; lucro por minuto, mediana de 24 sementes. Uma Educação numa Potência rende
+~$ 31/min.
+
+| Versão | Nível das IAs | Min 0–5 | Min 5–10 | Min 10–15 |
+|---|---|---|---|---|
+| v0.27.0 | fácil | 0 | 48 | 107 |
+| v0.27.0 | normal | 0 | 16 | 92 |
+| v0.28.0 sem espera | fácil | 0 | 89 | 123 |
+| v0.28.0 sem espera | normal | −5 | 72 | 135 |
+| **v0.28.0 com 60 s** | fácil | 0 | 29 | 49 |
+| **v0.28.0 com 60 s** | normal | −4 | 33 | 95 |
+
+- O lucro vem de o nível sair do 1º de quem vende e chegar como o 2º ou o 3º de quem compra (decisão 6: preço pelo
+  destino). Já existia na v0.27.0 (de 3 a 3,5 vezes a Educação depois do minuto 10).
+- Sem trava, o Mercado vivo dobrava o lucro entre os minutos 5 e 10. Com a **espera de 60 s** (§15.2, item 2, saída
+  já aceita pelo dono), fica perto da Educação até o minuto 10 e de 1,5 a 3 vezes depois: igual ou abaixo da v0.27.0.
+- **Travar mais é decisão do dono.** Opções: (a) espera de 120 s (corta mais, não zera); (b) a IA paga no máximo o
+  custo do nível que o vendedor perde, mais a margem (acaba o lucro, mas volta a regra de antes da decisão 6: o preço
+  depende de quem vende).
