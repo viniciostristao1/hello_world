@@ -377,6 +377,11 @@ pessoa ir pegando empréstimo e ir melhorando as coisas e enriquecendo facilment
     não compensar; continua "1 nível", e a tela mostra "vira o 2º nível em X, $Y" (escolher o país fica para depois);
     (7) mercado "o mais real possível" e com "várias propostas". Em aberto, com a recomendação do Claude: §15.5.
 
+20. **Países grandes divididos só no Economia** (16/12/2026, "concordo com tudo", sem Cazaquistão nem Índia/Paquistão):
+    44 territórios desde a v0.27.0; meta de duração = metade das partidas de IAs em até 20 min com 6 jogadores no
+    normal (cumprida); plano e medição em [`DIVISAO_PAISES_PLANO.md`](DIVISAO_PAISES_PLANO.md). As 7 decisões do Mercado
+    vivo (decisão 19) e as recomendações do §15.5 também foram aceitas: M0 na v0.26.0; M1 a M4 a seguir.
+
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
   dinheiro, renova sozinho; pode pagar antes;
@@ -507,7 +512,7 @@ no NOVO JOGO vale para todos os modos e lembra a última.
   (capital ×3, Mercado). A meta de 15 min do dono segue de pé para metade das partidas; a velocidade do jogo encurta o
   relógio.
 
-## 15. Mercado vivo (plano de 16/12/2026; nada implementado)
+## 15. Mercado vivo (plano de 16/12/2026; aceito pelo dono; M0 na v0.26.0)
 Pedido do dono: mercado "o mais real possível", com "várias propostas", preço que anda com a procura e a oferta e IAs
 negociando entre si (decisão 19). Este capítulo confere o Mercado de hoje, aponta onde o desenho novo se contradiz e
 propõe as fórmulas, as fases e os testes. **FATO** = visto no código ou medido; **HIPÓTESE** = número de partida a

@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-16 — v0.27.0 (países divididos no Economia)
+- **Causa:** pedido do dono (Rússia em 3; EUA, Brasil, Austrália, Canadá e China em 2), "os países você pode dividir apenas no modo economia", e "concordo com tudo" no `docs/DIVISAO_PAISES_PLANO.md`.
+- **Mudou:** `gerar_mapa.py --dividir` (`DIVISOES`, `corta`, `densifica`, `dividir`, `costura` separada do `unir`, chave `ar`); `app/assets/mundo_economia.json`; `kMapaEconomia`, `Mundo.areaRef` e `Mundo.carregar(arquivo)`; `mapaDoJogo` e os dois mapas no menu; tipos das partes em `kRemotos`; `kJogaveisReferencia` na pontuação; `capitalNoComeco` (desligado); textos do guia e do menu.
+- **Lição:** cortar em lon/lat antes de projetar e de juntar os países pequenos deixa o contorno de fora intacto. O `mundo.json` regerado com o mesmo geojson saiu idêntico byte a byte, e é essa a prova de que o script não mudou o mapa de hoje.
+- **Lição:** Sutherland-Hodgman em anel côncavo deixa "pontes" de ida e volta sobre a reta. Quebrar as arestas da reta em todos os cruzamentos e costurar com o cancelamento de arestas opostas do `unir` resolve sem biblioteca.
+- **Lição:** a régua dos aviões neutros (`areaMax`) muda com o mapa. Dividir sem fixá-la dava a todos os neutros do mundo +47% de aviões, e as partidas ficavam mais curtas, não mais longas.
+
 ## 2026-12-16 — v0.26.0 (M0 do Mercado)
 - **Causa:** o plano do Mercado vivo (`docs/ECONOMIA_PLANO.md` §15), conferido no código: a caixa da conferência ficava verde no "justo" que nenhuma IA aceitava, e a proposta do jogador que dava aviões ficava na mesa quando ele passava a estar sob ataque. O dono: "concordo com tudo".
 - **Mudou:** `TipoEventoMercado.retirada` e `EstadoEconomia.jogadorSobAtaque` (não vai para o salvo) em `_mercadoAvancar`; `_conferencia` e `_quantoPedem` na tela; textos do guia, das regras do Mercado, do AGENTS §2 e da skill `mercado-mundial` (as IAs aceitam propostas umas das outras).
@@ -87,8 +94,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Causa:** pedido do dono ("quero poder selecionar a velocidade do jogo de uma maneira geral"), junto com a meta de partida de 15 min do modo Economia (simulações: 22 min de jogo a 1,5× são ~15 de relógio).
 - **Mudou:** `services/velocidade_salva.dart` (`velocidade_v1` no `shared_preferences`, só aceita valor de `kVelocidades`); o menu passa `velocidadeInicial` a todo jogo novo (NOVO JOGO, campanha, desafio) e relê ao voltar do jogo; o botão do topo grava a escolha; passo 4 com durações em linha e 6 velocidades; `_Opcao` com `fonte` e `FittedBox`.
 - **Lição:** a velocidade já escalava tudo (produção, voo, IA e, no Economia, renda e prazos), então escolher no menu não mexe em regra nem em pontuação: é só o valor inicial do mesmo botão.
-
-## 2026-12-14 — v0.18.3 (partidas mais longas)
-- **Causa:** cada facção começa com 1 país; um ataque certo elimina (metade some em 1 a 4 min).
-- **Mudou:** `kDefesaCapital` (×2 no último país, em `defesaDe`/`_ehCapital` via `contagem`), `kGracaIA` 30 s (IAs não jogam antes), bônus 0/25/50/100, menu mais largo e `_Pequeno` com fonte 11 igual.
-- **Lição:** teste que monta cenário com o jogador de 1 país só precisa de `p.contagem[kJogador] = 2`, senão a capital dobra a defesa.

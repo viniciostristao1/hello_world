@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.27.0 — 2026-12-16
+- **Economia com 44 países:** só no modo Economia, os países grandes vêm divididos. A Rússia vem em 3 (Rússia Europeia, Sibéria e Extremo Oriente), e EUA, Canadá, Brasil, China e Austrália em 2 cada (Oeste e Leste, Norte e Sul). Há mais países para tomar, e cada parte começa com menos aviões que o país inteiro. O Simples, o Realista, a campanha e o desafio do dia continuam com o mapa de sempre.
+- **Partes geladas, de deserto ou de montanha são Remotas** (produzem menos e são duras de tomar): Canadá Norte, Sibéria, Extremo Oriente, China Oeste e Austrália Ocidental. EUA Oeste e Brasil Norte são Comuns; a parte principal fica com o tipo do país.
+- **Recordes comparáveis:** no Economia, cada um dos 44 países vale o que os 37 valiam juntos. O jogo salvo antes desta versão continua no mapa antigo.
+
 ## v0.26.0 — 2026-12-16
 - **Mercado mais honesto:** ao montar a sua proposta, a caixa só fica verde se alguma IA aceita agora e você não sai perdendo. Quando ninguém aceita o preço, a tela diz quanto pede a IA mais barata ("a IA mais barata pede $166") ou até quanto paga a que paga mais.
 - **Sua proposta de aviões sai sozinha no ataque:** se um ataque contra você começa, a sua proposta que dava aviões sai do Mercado, com aviso: a defesa vem primeiro. A que você publicar já sob ataque fica.
@@ -71,8 +76,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 ## v0.18.4 — 2026-12-15
 - **Velocidade do jogo no NOVO JOGO:** no último passo, escolha 0,25×, 0,5×, 1×, 1,5×, 2× ou 3× antes de começar (vale para todos os modos, a campanha e o desafio do dia). O jogo lembra a última velocidade usada, inclusive a que você mudou no botão do topo durante a partida.
 - **Menu:** as três durações (Sem limite, 10 min, Relâmpago) ficam numa linha só, para caber a velocidade.
-
-## v0.18.3 — 2026-12-14
-- **Partidas mais longas (sem mexer na velocidade nem na produção):** o último país de cada facção (a "capital") defende em dobro, então ninguém cai num ataque só; e as IAs só começam a atacar depois de 30 s de jogo.
-- **Aviões bônus:** agora 0, +25, +50 ou +100 (padrão +25).
-- **Menu:** CAMPANHA, DESAFIO DO DIA e RECORDES com o mesmo tamanho e a mesma fonte; a caixa do menu ficou mais larga (até 420).

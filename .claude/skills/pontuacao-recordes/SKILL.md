@@ -12,7 +12,7 @@ Fonte da verdade: `AGENTS.md` §2, `app/lib/game/pontuacao.dart`, `app/lib/servi
 - Mudar a fórmula **não reescreve** os recordes antigos: avisar o dono (a tabela mistura as duas fórmulas) ou propor limpar.
 
 ## 1. Pontos (`calcularPontos`)
-`base = 1000 × parte do mundo do jogador (área) + 25 × territórios dele`. Vitória soma `1000 + 1000 × (1 − tempo/3600)` (rapidez, zero a partir de 1 h de jogo, em segundos **de jogo**, já com a velocidade). Multiplica por nível (fácil 1, normal 1,5, difícil 2) × rivais (`1 + 0,1 × (rivais − 1)`) × modo (Realista e Economia 1,25; o Economia entra nos recordes desde a v0.20.0). Cobre derrota também: perder com muito mundo pontua.
+`base = 1000 × parte do mundo do jogador (área) + 25 × territórios dele × 37 ÷ jogáveis do mapa` (`kJogaveisReferencia`; no mapa de 37 é igual ao de sempre; no mapa dividido do Economia, v0.27.0, cada um dos 44 vale 25 × 37 ÷ 44, para o recorde continuar comparável). Vitória soma `1000 + 1000 × (1 − tempo/3600)` (rapidez, zero a partir de 1 h de jogo, em segundos **de jogo**, já com a velocidade). Multiplica por nível (fácil 1, normal 1,5, difícil 2) × rivais (`1 + 0,1 × (rivais − 1)`) × modo (Realista e Economia 1,25; o Economia entra nos recordes desde a v0.20.0). Cobre derrota também: perder com muito mundo pontua.
 
 ## 2. Recordes
 `Recordes.registrar` guarda os **10 melhores** em `shared_preferences` (`recordes_v1`) e devolve a posição (1 = "Novo recorde!"; nulo = fora). A tela do jogo grava uma vez ao acabar (`_registrarRecorde`) e mostra pontos e posição no fim; o botão RECORDES do menu lista. Dado corrompido volta como tabela vazia.

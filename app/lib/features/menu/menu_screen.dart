@@ -111,9 +111,27 @@ class MenuScreen extends StatefulWidget {
   State<MenuScreen> createState() => _MenuScreenState();
 }
 
+/// O mapa de [jogo] (salvo) entre [mapas], pela assinatura; null se nenhum bate (outra versão do
+/// mapa). v0.27.0: o Economia salvo antes da divisão continua no mapa de 37.
+Mundo? mapaDoJogo(Map<String, dynamic> jogo, List<Mundo> mapas) {
+  if (jogo['v'] != 1) return null;
+  for (final m in mapas) {
+    if (jogo['sig'] == Partida.assinaturaDe(m)) return m;
+  }
+  return null;
+}
+
 class _MenuScreenState extends State<MenuScreen> {
   /// O mapa, assim que carrega (os botões Jogar e Retomar esperam por ele).
   Mundo? _mundo;
+
+  /// O mapa dividido do Economia (`kMapaEconomia`, v0.27.0), carregado junto com o de hoje.
+  Mundo? _mundoEco;
+
+  /// O mapa de um jogo salvo, pela assinatura (o Economia salvo antes da v0.27.0 continua no mapa de
+  /// 37); null se nenhum bate.
+  Mundo? _mapaDo(Map<String, dynamic> jogo) =>
+      mapaDoJogo(jogo, [?_mundo, ?_mundoEco]);
   int _jogadores = 4; // total, contando você (até 15)
 
   /// Passo do NOVO JOGO: 0 = início; 1 modo, 2 rivais, 3 você, 4 ritmo (e JOGAR).
@@ -151,9 +169,12 @@ class _MenuScreenState extends State<MenuScreen> {
   @override
   void initState() {
     super.initState();
-    Mundo.carregar().then((m) {
+    Future.wait([Mundo.carregar(), Mundo.carregar(kMapaEconomia)]).then((m) {
       if (!mounted) return;
-      setState(() => _mundo = m);
+      setState(() {
+        _mundo = m[0];
+        _mundoEco = m[1];
+      });
       _validarSalvo();
     });
     _recarregarSalvo();
@@ -170,8 +191,10 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Um jogo salvo de outro mapa (índices que mudaram) não pode ser retomado: some do menu em vez de
   /// mostrar um cartão que não funciona.
   Future<void> _validarSalvo() async {
-    final m = _mundo, s = _salvo;
-    if (m == null || s == null || Partida.deJson(m, s) != null) return;
+    final s = _salvo;
+    if (_mundo == null || s == null) return;
+    final m = _mapaDo(s);
+    if (m != null && Partida.deJson(m, s) != null) return;
     await JogoSalvo.apagar();
     if (mounted) setState(() => _salvo = null);
   }
@@ -220,7 +243,10 @@ class _MenuScreenState extends State<MenuScreen> {
         data: _temaJanela(context),
         child: AlertDialog(
           title: Text(titulo, style: _est(20)),
-          content: Text(texto, style: _est(15, cor: _b70, peso: FontWeight.w500)),
+          content: Text(
+            texto,
+            style: _est(15, cor: _b70, peso: FontWeight.w500),
+          ),
           actions: [
             TextButton(
               key: chaveNao,
@@ -263,7 +289,11 @@ class _MenuScreenState extends State<MenuScreen> {
     setState(() => _passo = 0);
     await _abrir(
       JogoScreen(
-        mundo: mundo,
+        // o Economia joga no mapa dividido (dono, 16/12/2026: "os países você pode dividir apenas
+        // no modo economia"); campanha e desafio do dia nunca são Economia
+        mundo: (config?.modo ?? _modo) == Modo.economia
+            ? (_mundoEco ?? mundo)
+            : mundo,
         config:
             config ??
             Config(
@@ -438,13 +468,14 @@ class _MenuScreenState extends State<MenuScreen> {
       context: context,
       builder: (_) => Theme(
         data: _temaJanela(context),
-        child: _JogosSalvosDialog(lista: lista, mundo: mundo),
+        child: _JogosSalvosDialog(lista: lista, mundos: [mundo, ?_mundoEco]),
       ),
     );
     await _recarregarSalvo(); // a lista pode ter perdido jogos apagados
     if (g == null || !mounted) return;
-    final p = Partida.deJson(mundo, g.jogo);
-    if (p == null) return;
+    final mapa = _mapaDo(g.jogo);
+    final p = mapa == null ? null : Partida.deJson(mapa, g.jogo);
+    if (mapa == null || p == null) return;
     if (_salvo != null) {
       final ok = await _perguntar(
         titulo: 'Abrir o jogo salvo?',
@@ -461,7 +492,7 @@ class _MenuScreenState extends State<MenuScreen> {
     }
     await _abrir(
       JogoScreen(
-        mundo: mundo,
+        mundo: mapa,
         config: p.config,
         retomada: p,
         jogadoInicial: ((g.jogo['jogado'] as num?) ?? 0).toDouble(),
@@ -473,8 +504,11 @@ class _MenuScreenState extends State<MenuScreen> {
   /// RETOMAR continua o jogo salvo de onde parou.
   Future<void> _retomar(Mundo mundo) async {
     final salvo = _salvo;
-    final p = salvo == null ? null : Partida.deJson(mundo, salvo);
-    if (salvo == null || p == null) {
+    final mapa = salvo == null ? null : _mapaDo(salvo);
+    final p = salvo == null || mapa == null
+        ? null
+        : Partida.deJson(mapa, salvo);
+    if (salvo == null || mapa == null || p == null) {
       // salvo de outra versão do mapa ou corrompido: não dá para retomar
       await JogoSalvo.apagar();
       if (mounted) setState(() => _salvo = null);
@@ -482,7 +516,7 @@ class _MenuScreenState extends State<MenuScreen> {
     }
     await _abrir(
       JogoScreen(
-        mundo: mundo,
+        mundo: mapa,
         config: p.config,
         retomada: p,
         jogadoInicial: ((salvo['jogado'] as num?) ?? 0).toDouble(),
@@ -565,11 +599,7 @@ class _MenuScreenState extends State<MenuScreen> {
             ? 'abrir ou apagar'
             : 'nenhum ainda: use o disquete no jogo',
         fim: _guardados > 0
-            ? _Selo(
-                '$_guardados',
-                key: const Key('n_jogos_salvos'),
-                cor: _roxo,
-              )
+            ? _Selo('$_guardados', key: const Key('n_jogos_salvos'), cor: _roxo)
             : null,
         aoTocar: mundo == null ? null : () => _jogosSalvos(mundo),
       ),
@@ -751,7 +781,8 @@ class _MenuScreenState extends State<MenuScreen> {
       Modo.economia,
       _ouro,
       Icons.attach_money,
-      'Com dinheiro: Fábrica, Infraestrutura e Educação, empréstimo e Mercado. Sem limite de tempo.',
+      'Com dinheiro: Fábrica, Infraestrutura e Educação, empréstimo e Mercado. Mapa com 44 países '
+          '(os grandes divididos). Sem limite de tempo.',
     ),
   ];
 
@@ -804,7 +835,12 @@ class _MenuScreenState extends State<MenuScreen> {
   );
 
   static const _niveis = [
-    (Dificuldade.facil, Icons.sentiment_satisfied_alt, Color(0xFF7CE38B), 'lentos'),
+    (
+      Dificuldade.facil,
+      Icons.sentiment_satisfied_alt,
+      Color(0xFF7CE38B),
+      'lentos',
+    ),
     (Dificuldade.normal, Icons.sentiment_neutral, _laranja, 'espertos'),
     (
       Dificuldade.dificil,
@@ -848,7 +884,9 @@ class _MenuScreenState extends State<MenuScreen> {
                     const SizedBox(width: 10),
                     Flexible(
                       child: Text(
-                        rivais == 1 ? 'você e 1 rival' : 'você e $rivais rivais',
+                        rivais == 1
+                            ? 'você e 1 rival'
+                            : 'você e $rivais rivais',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: _est(13, cor: _b70, peso: FontWeight.w600),
@@ -1086,10 +1124,7 @@ class _Escala extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       // a escala que faz caber 720×340; a área desenhada tem o formato da tela (sem faixas vazias)
-      final s = math.min(
-        1.0,
-        math.min(c.maxWidth / 720, c.maxHeight / 340),
-      );
+      final s = math.min(1.0, math.min(c.maxWidth / 720, c.maxHeight / 340));
       if (s == 1) return child;
       return FittedBox(
         child: SizedBox(
@@ -1747,10 +1782,7 @@ class _LinhaAjuste extends StatelessWidget {
         SizedBox(
           width: 104,
           height: 42,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: _Rotulo(rotulo),
-          ),
+          child: Align(alignment: Alignment.centerLeft, child: _Rotulo(rotulo)),
         ),
         Expanded(
           child: Column(
@@ -1902,10 +1934,12 @@ class _BotaoSomState extends State<_BotaoSom> {
 /// o resumo; tocar abre (devolve o jogo), a lixeira pede confirmação e apaga. Jogo de outra versão
 /// do mapa aparece apagado ("não abre mais").
 class _JogosSalvosDialog extends StatefulWidget {
-  const _JogosSalvosDialog({required this.lista, required this.mundo});
+  const _JogosSalvosDialog({required this.lista, required this.mundos});
 
   final List<JogoGuardado> lista;
-  final Mundo mundo;
+
+  /// Os mapas do jogo (o de hoje e o dividido do Economia): o salvo abre no que tem a assinatura dele.
+  final List<Mundo> mundos;
 
   @override
   State<_JogosSalvosDialog> createState() => _JogosSalvosDialogState();
@@ -1917,8 +1951,7 @@ class _JogosSalvosDialogState extends State<_JogosSalvosDialog> {
   /// Jogo com a lixeira já tocada, esperando o "Apagar".
   int? _confirmando;
 
-  bool _abre(JogoGuardado g) =>
-      g.jogo['v'] == 1 && g.jogo['sig'] == Partida.assinaturaDe(widget.mundo);
+  bool _abre(JogoGuardado g) => mapaDoJogo(g.jogo, widget.mundos) != null;
 
   @override
   Widget build(BuildContext context) => AlertDialog(

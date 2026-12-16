@@ -90,6 +90,10 @@ class ComoJogarEconomia extends StatelessWidget {
                       'países (⬆), pega empréstimo (toque no dinheiro, no alto à esquerda) e negocia '
                       'no Mercado (a loja ao lado do dinheiro).',
                     ),
+                    const _P(
+                      'No Economia o mapa tem 44 países: a Rússia vem em 3 (Europeia, Sibéria e '
+                      'Extremo Oriente), e EUA, Canadá, Brasil, China e Austrália em 2 cada.',
+                    ),
                     _Tabela(
                       cabecalho: const [
                         'Tipo',

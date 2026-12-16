@@ -401,4 +401,72 @@ void main() {
       },
     );
   });
+
+  group('mapa dividido (v0.27.0)', () {
+    final eco = carregarMundoEconomiaDeTeste();
+
+    test(
+      'os tipos das partes: a principal fica com o do país; gelo, deserto e montanha são Remotos',
+      () {
+        final p = Partida.nova(
+          eco,
+          const Config(adversarios: 3, semente: 1, modo: Modo.economia),
+        );
+        TipoTerritorio tipo(String id) => p.tipo(idx(eco, id));
+        expect(tipo('USA'), TipoTerritorio.potencia);
+        expect(tipo('CHN'), TipoTerritorio.potencia);
+        expect(tipo('CAN'), TipoTerritorio.potencia);
+        expect(tipo('AUS'), TipoTerritorio.potencia);
+        expect(tipo('RUS'), TipoTerritorio.comum);
+        expect(tipo('BRA'), TipoTerritorio.comum);
+        expect(tipo('USA_O'), TipoTerritorio.comum);
+        expect(tipo('BRA_N'), TipoTerritorio.comum);
+        for (final id in ['CAN_N', 'RUS_SIB', 'RUS_ORI', 'CHN_O', 'AUS_O']) {
+          expect(tipo(id), TipoTerritorio.remoto, reason: id);
+        }
+      },
+    );
+
+    test(
+      'os aviões neutros seguem a régua de hoje: país fora da divisão começa igual',
+      () {
+        final hoje = Partida.nova(
+          mundo,
+          const Config(adversarios: 3, semente: 1, modo: Modo.economia),
+        );
+        final p = Partida.nova(
+          eco,
+          const Config(adversarios: 3, semente: 1, modo: Modo.economia),
+        );
+        for (final id in ['ARG', 'KAZ', 'IND', 'DZA', 'GRL', 'MNG']) {
+          expect(
+            p.estado[idx(eco, id)].tropas,
+            hoje.estado[idx(mundo, id)].tropas,
+            reason: id,
+          );
+        }
+        // cada parte começa com menos aviões que o país inteiro
+        expect(
+          p.estado[idx(eco, 'RUS_SIB')].tropas,
+          lessThan(hoje.estado[idx(mundo, 'RUS')].tropas),
+        );
+      },
+    );
+
+    test(
+      'a capital no começo vale mais só com o parâmetro (padrão: como hoje)',
+      () {
+        final p = Partida.nova(
+          eco,
+          const Config(adversarios: 3, semente: 1, modo: Modo.economia),
+        )..iniciar(idx(eco, 'BRA'));
+        final i = idx(eco, 'BRA');
+        final base = p.defesaDe(i);
+        p.eco!.p = const ParametrosEconomia(capitalNoComeco: 2);
+        expect(p.defesaDe(i), closeTo(base * 2, 1e-9));
+        p.tempo = 121;
+        expect(p.defesaDe(i), closeTo(base, 1e-9));
+      },
+    );
+  });
 }

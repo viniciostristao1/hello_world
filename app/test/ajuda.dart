@@ -9,4 +9,10 @@ Mundo carregarMundoDeTeste() => Mundo.fromJson(
       as Map<String, dynamic>,
 );
 
+/// O mapa dividido do Economia (`kMapaEconomia`).
+Mundo carregarMundoEconomiaDeTeste() => Mundo.fromJson(
+  jsonDecode(File('assets/mundo_economia.json').readAsStringSync())
+      as Map<String, dynamic>,
+);
+
 int idx(Mundo m, String id) => m.indiceDe(id)!;

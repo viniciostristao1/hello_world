@@ -1,6 +1,7 @@
 # Plano — Dividir países grandes (só no modo Economia)
 
-**Estado (16/12/2026):** plano conferido e medido; **nada implementado**. Implementar só com "pode implementar".
+**Estado:** plano de 16/12/2026; **no jogo desde a v0.27.0** (16/12/2026, "concordo com tudo" do dono, sem cortar Cazaquistão
+nem Índia/Paquistão). A medição com o mapa de verdade está na §5.1; as decisões, na §10.
 **FATO** = visto no código ou medido; **HIPÓTESE** = a confirmar; **DECISÃO DO DONO** = só ele muda.
 
 ## 1. Pedido e decisões
@@ -135,6 +136,37 @@ do mapa novo.
 - mediana instável: a partida ou acaba cedo ou se arrasta, então valem mais as contagens ≤ 15 e ≤ 30;
 - ruído: ±7 é acaso com 48 sementes; ±4 com 24.
 
+### 5.1 Medição com o mapa de verdade (v0.27.0, 24 sementes, normal)
+O `mundo_economia.json` gerado (cortes em lon/lat antes de projetar, partes com os tipos da §6) e os aviões neutros
+pela régua do arquivo (a de hoje), como nas partidas acima.
+
+| Jogadores | Mapa | Mediana | Metade das IAs fora | ≤ 15 / ≤ 20 / ≤ 30 min | IAs vivas aos 2 e 4 min |
+|---|---|---|---|---|---|
+| 6 | 37 (hoje) | 20,5 min | 6,3 min | 10 / 12 / 18 | 4,9 / 3,8 de 5 |
+| 6 | **44** | **17,7** | 5,5 | 12 / **14** / 18 | 4,8 / 3,9 |
+| 15 | 37 (hoje) | 23,5 | 4,0 | 2 / 6 / 20 | 10,5 / 7,4 de 14 |
+| 15 | **44** | 27,8 | 4,8 | 4 / 7 / 15 | 10,8 / 8,0 |
+
+- **Meta do dono (decisão 4, recomendação aceita): metade das partidas em até 20 min com 6 jogadores no normal.** Com
+  a régua de hoje, 14 de 24 acabam em até 20 min: cumpre. Outras réguas (48.000, 38.000, 30.000) deram medianas de 25,1,
+  23,4 e 9,9 min, sem tendência clara (ruído de ±4 em 24 sementes). Fica a do arquivo.
+- O protótipo da §5 alongava mais (polígonos retos e partes Comuns); o mapa de verdade, com 5 partes Remotas, ficou
+  perto do de hoje com 6 jogadores e mais longo com 15.
+- **Alavancas do começo (decisão 6):**
+
+| Jogadores | Regra | Mediana | Metade das IAs fora | ≤ 20 min | IAs vivas aos 2 e 4 min |
+|---|---|---|---|---|---|
+| 6 | nenhuma | 17,7 | 5,5 | 14 de 24 | 4,8 / 3,9 |
+| 6 | cada IA com 2 países | 28,6 | 7,4 | 5 | 4,7 / 3,9 |
+| 6 | capital ×2 nos 2 primeiros minutos | 24,7 | 6,2 | 8 | 4,9 / 3,8 |
+| 15 | nenhuma | 27,8 | 4,8 | 7 | 10,8 / 8,0 |
+| 15 | cada IA com 2 países | > 30 | 6,1 | 1 | 12,8 / 10,1 |
+| 15 | capital ×2 nos 2 primeiros minutos | > 30 | 5,7 | 6 | 12,3 / 9,8 |
+
+  As duas seguram o começo (mais IAs vivas aos 2 e 4 min) e as duas quebram a meta de 20 min. **Decisão do Claude:
+  nenhuma ligada.** A capital ficou como parâmetro desligado (`ParametrosEconomia.capitalNoComeco`, padrão 1, com
+  teste): ligar é mudar um número. Os 2 países não entraram no código.
+
 ## 6. Balanceamento
 - **Régua dos neutros fixa (obrigatório):** os aviões neutros iniciais usam a maior área do mapa de hoje (a Rússia
   inteira, gravada no arquivo do mapa). Assim, os países fora da divisão começam iguais a hoje, e cada parte começa com
@@ -184,7 +216,17 @@ do mapa novo.
   desligada) e mostrar ao dono a prévia do mapa e a duração. Número de balanceamento só muda com o OK dele.
 - **B4. Publicar** (skill `publicar-conquista`).
 
-## 10. Decisões do dono pendentes (com a recomendação)
+## 10. Decisões (16/12/2026: "concordo com tudo", sem cortar Cazaquistão nem Índia/Paquistão)
+1. **Começar:** feito na v0.27.0 (B1 e B2), com a medição B3 na §5.1.
+2. **44 territórios.** Cazaquistão e Índia/Paquistão não se dividem (dono).
+3. **Tipos das partes:** os da §6 (`kRemotos` em `tipos.dart`).
+4. **Meta de duração do Economia:** metade das partidas de IAs em até 20 min com 6 jogadores no normal. Cumprida com a
+   régua de hoje (§5.1).
+5. **Pontuação normalizada:** feita (`kJogaveisReferencia` em `pontuacao.dart`).
+6. **Regra para o começo:** medidas as duas alavancas (§5.1); nenhuma ligada, porque as duas quebram a meta do item 4.
+
+Texto do plano antes da implementação (as recomendações que o dono aceitou):
+
 1. **Começar?** Recomendo B1 e B2 juntos e a medição B3 antes de publicar.
 2. **44 ou 46 territórios?** Recomendo **44** (a lista pedida): o efeito medido já é grande. Para 46, os candidatos
    são Cazaquistão em 2 e Índia/Paquistão (o Paquistão hoje está juntado à Índia).

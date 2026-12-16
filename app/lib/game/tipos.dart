@@ -28,6 +28,9 @@ const kPotencias = {'USA', 'CHN', 'DEU', 'FRA', 'IND', 'CAN', 'AUS'};
 /// Lista fixa: países isolados, de montanha, deserto ou gelo (produzem pouco, são duros de tomar).
 const kRemotos = {
   'GRL', 'MNG', 'BOL', 'AFG', 'TCD', 'NER', 'MLI', 'MRT', 'LBY', 'KAZ', //
+  // partes do mapa dividido do Economia (v0.27.0; a parte que fica com o id do país mantém o tipo
+  // dele; EUA Oeste e Brasil Norte são Comuns): gelo, deserto e montanha
+  'CAN_N', 'RUS_SIB', 'RUS_ORI', 'CHN_O', 'AUS_O', //
 };
 
 /// Tipo fixo do território [id]; o que não está nas listas é Comum.

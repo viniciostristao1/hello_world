@@ -17,6 +17,7 @@ Fonte da verdade: o plano [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLAN
 | Regra | Código | Teste |
 |---|---|---|
 | Números (`ParametrosEconomia`) | `economia.dart` | — |
+| Mapa dividido (v0.27.0, só no Economia: Rússia em 3; EUA, Canadá, Brasil, Austrália e China em 2; 44 jogáveis): `assets/mundo_economia.json` de `gerar_mapa.py --dividir`, `kMapaEconomia`; aviões neutros pela régua do mapa de hoje (`Mundo.areaRef`, chave `ar`); o menu escolhe o mapa pelo modo e o jogo salvo pela assinatura (`mapaDoJogo`). Capital mais forte no começo (`capitalNoComeco`, padrão 1 = desligada) | `mundo.dart`, `menu_screen.dart`, `partida.dart` | `mundo_test.dart`, `economia_test.dart` "mapa dividido", `menu_test.dart` |
 | Renda = tipo × povo × (1 + educação chegando) + fábrica, × multiplicador da produção | `rendaEm`, `_economiaAvancar` | `economia_test.dart` "renda" |
 | Fábrica (+25% aviões, +0,2 $/s) e Educação (+35% renda, +10% aviões, chega em 60 s): `_fatorProducao` em `_producaoEm` | `economia.dart`, `partida.dart` | "Fábrica", "Educação" |
 | Infraestrutura: aviões que saem do país +25% por nível (`velocidadePorInfra`, `_fatorVoo` em `_decolar`). **Sem alcance** (dono, 15/12/2026) | idem | "Infraestrutura" |

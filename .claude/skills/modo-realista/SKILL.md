@@ -20,7 +20,7 @@ Fonte da verdade: `AGENTS.md` §2 e `app/lib/game/tipos.dart` (tipos) e `app/lib
 | Comum | - | ×1,0 | ×1,0 | todo o resto (Brasil, México, Argentina…) |
 | Remoto | - | ×0,6 | ×1,4 | Groenlândia, Mongólia, Bolívia, Afeganistão, Chade, Níger, Mali, Mauritânia, Líbia, Cazaquistão |
 
-- O tipo vem de `tipoPorId(id)`: lista fixa (`kPotencias`, `kRemotos`), igual em toda partida. Só os 37 países jogáveis do mapa contam (Japão e Reino Unido, por exemplo, não existem como território).
+- O tipo vem de `tipoPorId(id)`: lista fixa (`kPotencias`, `kRemotos`), igual em toda partida. Só os 37 países jogáveis do mapa contam (Japão e Reino Unido, por exemplo, não existem como território). O mapa dividido do Economia (v0.27.0, `mundo_economia.json`) tem 7 partes a mais: `CAN_N`, `RUS_SIB`, `RUS_ORI`, `CHN_O` e `AUS_O` estão em `kRemotos`; `USA_O` e `BRA_N` são Comuns; a parte que fica com o id do país mantém o tipo dele. Esses ids não existem no mapa de hoje, então o Realista não muda.
 - Produção: `_producaoEm(i)` = produção do dono × `tipo(i).producao` (a IA usa ao prever defesa).
 - Defesa em `_chegada`: cada atacante derruba `1/defesa` defensor. Com defesa 1 é a conta de sempre (30 contra 20 sobra 10; teste trava).
 - **O número no mapa é o que basta superar para conquistar:** `Efeitos.numero(..., defesa:)` mostra `tropas × defesa` em território neutro ou de quem não é aliado (`MapaPainter._defesaVista`); no seu e nos de aliados mostra a tropa real. O jogador nunca vê a conta por baixo.

@@ -2,6 +2,7 @@
 """Gera app/assets/mundo.json a partir do Natural Earth 50m (países, domínio público).
 
 Uso: python3 -I scripts/gerar_mapa.py <ne_50m_admin_0_countries.geojson> [saida.json]
+     python3 -I scripts/gerar_mapa.py <geojson> app/assets/mundo_economia.json --dividir app/assets/mundo.json
 Fonte: https://github.com/nvkelso/natural-earth-vector (geojson/ne_50m_admin_0_countries.geojson)
 
 O que faz (só biblioteca padrão, para rodar na VPS sem instalar nada):
@@ -22,6 +23,10 @@ Formato (coordenadas em décimos de unidade, inteiros, para o arquivo ficar pequ
 cada continente, de VISTAS, para o botão Continentes):
   {"v":2,"w":<largura>,"h":<altura>,"cv":{"africa":[x0,y0,x1,y1],...},"t":[{"id":"BRA","n":"Brasil","c":"South America","j":1,
     "a":[x,y],"p":[[x0,y0,x1,y1,...],...]}]}
+Com --dividir <mapa de hoje>, os países de DIVISOES saem cortados por meridianos e paralelos (só o mapa
+do modo Economia; dono, 16/12/2026; docs/DIVISAO_PAISES_PLANO.md), e o arquivo leva "ar": a maior área
+jogável do mapa de hoje, régua dos aviões neutros iniciais (sem ela, as partes menores mudariam os neutros
+do mundo todo).
 Cada "p" é um anel externo; buracos (lagos, Lesoto dentro da África do Sul) são ignorados de
 propósito: o jogo é de áreas grandes, e o buraco do Lesoto é desenhado por cima, como país.
 """
@@ -46,6 +51,20 @@ VISTAS = {
     'asia': (26, 170, -11, 77),
 }
 MIN_AREA = 14.0      # maior anel com menos área que isto: país não jogável (pequeno demais para tocar)
+# Países grandes divididos no mapa do Economia (dono, 16/12/2026: "os países você pode dividir apenas no
+# modo economia"; sem Cazaquistão nem Índia/Paquistão). Eixo do corte ('lon' = meridiano, 'lat' =
+# paralelo), os valores em ordem crescente e as partes do menor para o maior valor: (id, nome, continente).
+# A parte que fica com o id do país mantém o tipo dele e os países juntados (UKR em RUS, por exemplo).
+DIVISOES = {
+    'RUS': ('lon', [60, 110], [('RUS', 'Rússia Europeia', 'Europe'), ('RUS_SIB', 'Sibéria', 'Asia'),
+                                ('RUS_ORI', 'Extremo Oriente', 'Asia')]),
+    'USA': ('lon', [-100], [('USA_O', 'EUA Oeste', 'North America'), ('USA', 'EUA Leste', 'North America')]),
+    'CAN': ('lat', [60], [('CAN', 'Canadá Sul', 'North America'), ('CAN_N', 'Canadá Norte', 'North America')]),
+    'BRA': ('lat', [-10], [('BRA', 'Brasil Sul', 'South America'), ('BRA_N', 'Brasil Norte', 'South America')]),
+    'AUS': ('lon', [129], [('AUS_O', 'Austrália Ocidental', 'Oceania'),
+                           ('AUS', 'Austrália Oriental', 'Oceania')]),
+    'CHN': ('lon', [100], [('CHN_O', 'China Oeste', 'Asia'), ('CHN', 'China Leste', 'Asia')]),
+}
 
 
 def natural_earth(lon, lat):
@@ -145,11 +164,14 @@ def unir(aneis):
     """União de anéis vizinhos: arestas percorridas nos dois sentidos (fronteira comum) somem e o
     que sobra é costurado em contornos novos. Anel inteiro dentro de outro (enclave: Lesoto na
     África do Sul, San Marino na Itália) é descartado, senão o contorno dele aparece por dentro."""
+    return costura([(r[i], r[(i + 1) % len(r)]) for r in aneis for i in range(len(r))])
+
+
+def costura(lista):
+    """Junta arestas (a, b) em anéis: as percorridas nos dois sentidos somem (fronteira comum)."""
     arestas = {}
-    for r in aneis:
-        for i in range(len(r)):
-            a, b = r[i], r[(i + 1) % len(r)]
-            arestas[(chave(a), chave(b))] = (a, b)
+    for a, b in lista:
+        arestas[(chave(a), chave(b))] = (a, b)
     for k in list(arestas):
         if k in arestas and (k[1], k[0]) in arestas:
             del arestas[k]
@@ -180,9 +202,114 @@ def unir(aneis):
     return [r for k, r in enumerate(out) if not any(j != k and abs(area(out[j])) > abs(area(r)) and dentro(out[j], *r[0]) for j in range(len(out)))]
 
 
+def corta(anel, k, v):
+    """Divide o anel (lon/lat) pela reta coordenada k = v: (lado menor, lado maior), cada um uma lista
+    de anéis. Sutherland-Hodgman em cada lado; as "pontes" de ida e volta sobre a reta (anel côncavo
+    que cruza a reta várias vezes) somem quebrando as arestas da reta em todos os cruzamentos e
+    costurando (`costura`). O ponto do cruzamento é calculado igual para os dois lados."""
+    def cruza(a, b):
+        p, q = (a, b) if a < b else (b, a)
+        s = (v - p[k]) / (q[k] - p[k])
+        o = p[1 - k] + s * (q[1 - k] - p[1 - k])
+        return (v, o) if k == 0 else (o, v)
+
+    lados = []
+    for maior in (False, True):
+        def dentro_(p):
+            return p[k] >= v if maior else p[k] < v
+        out = []
+        for i in range(len(anel)):
+            a, b = anel[i], anel[(i + 1) % len(anel)]
+            if dentro_(a):
+                out.append(a)
+                if not dentro_(b):
+                    out.append(cruza(a, b))
+            elif dentro_(b):
+                out.append(cruza(a, b))
+        if len(out) < 3:
+            lados.append([])
+            continue
+        na_reta = sorted({p[1 - k] for p in out if p[k] == v})
+        arestas = []
+        for i in range(len(out)):
+            a, b = out[i], out[(i + 1) % len(out)]
+            if a == b:
+                continue
+            if a[k] == v and b[k] == v:
+                lo, hi = sorted((a[1 - k], b[1 - k]))
+                meio = sorted((c for c in na_reta if lo < c < hi), reverse=a[1 - k] > b[1 - k])
+                pts = [a] + [((v, c) if k == 0 else (c, v)) for c in meio] + [b]
+                arestas += list(zip(pts, pts[1:]))
+            else:
+                arestas.append((a, b))
+        lados.append([orienta(r) for r in costura(arestas) if abs(area(r)) > 1e-9])
+    return lados
+
+
+def densifica(anel, k, v):
+    """Põe um ponto a cada grau inteiro nas arestas sobre a reta do corte, para ela seguir a curva da
+    projeção; os dois lados ganham os mesmos pontos."""
+    out = []
+    for i in range(len(anel)):
+        a, b = anel[i], anel[(i + 1) % len(anel)]
+        out.append(a)
+        if a[k] == v and b[k] == v:
+            lo, hi = sorted((a[1 - k], b[1 - k]))
+            graus = [g for g in range(math.ceil(lo), math.floor(hi) + 1) if lo < g < hi]
+            for g in sorted(graus, reverse=a[1 - k] > b[1 - k]):
+                out.append((v, float(g)) if k == 0 else (float(g), v))
+    return out
+
+
+def dividir(pais, aneis):
+    """Os anéis de um país de DIVISOES repartidos entre as partes, na ordem de DIVISOES."""
+    eixo, valores, partes = DIVISOES[pais]
+    k = 0 if eixo == 'lon' else 1
+    def norm(x):
+        # linha de data: Chukotka (lon < 0) é o leste da Rússia; as Aleutas (lon > 0), o oeste dos EUA
+        if k == 0 and pais == 'RUS' and x < 0:
+            return x + 360
+        if k == 0 and pais == 'USA' and x > 0:
+            return x - 360
+        return x
+    por_parte = [[] for _ in partes]
+    for r in aneis:
+        resto = [r]
+        for j, v in enumerate(valores):
+            prox = []
+            for q in resto:
+                cs = [norm(p[k]) for p in q]
+                if max(cs) < v:
+                    por_parte[j].append(q)
+                elif min(cs) >= v:
+                    prox.append(q)
+                else:
+                    abaixo, acima = corta(q, k, v)
+                    por_parte[j] += [densifica(x, k, v) for x in abaixo]
+                    prox += [densifica(x, k, v) for x in acima]
+            resto = prox
+        por_parte[-1] += resto
+    return por_parte
+
+
+def area_ref(caminho):
+    """Maior área jogável do mapa [caminho], como o jogo calcula (`Territorio.area`: o 1º anel)."""
+    d = json.load(open(caminho, encoding='utf-8'))
+    def a(p):
+        r = [(p[i] / 10, p[i + 1] / 10) for i in range(0, len(p), 2)]
+        return area(r)
+    return max(a(c['p'][0]) for c in d['t'] if c['j'])
+
+
 def main():
-    src = sys.argv[1]
-    out = sys.argv[2] if len(sys.argv) > 2 else 'app/assets/mundo.json'
+    args = sys.argv[1:]
+    ref = None
+    if '--dividir' in args:
+        i = args.index('--dividir')
+        ref = args[i + 1]
+        del args[i:i + 2]
+    src = args[0]
+    out = args[1] if len(args) > 1 else 'app/assets/mundo.json'
     feats = json.load(open(src, encoding='utf-8'))['features']
     cs = []
     for f in feats:
@@ -192,13 +319,18 @@ def main():
         g = f['geometry']
         polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
         aneis = [orienta([tuple(q) for q in poly[0]]) for poly in polys]
-        proj = [[natural_earth(*q) for q in r] for r in aneis]
-        areas = sorted((area(r) for r in proj), reverse=True)
-        maior = max(proj, key=area)
-        xs, ys = [q[0] for q in maior], [q[1] for q in maior]
-        cs.append({'id': p['ADM0_A3'], 'n': p.get('NAME_PT') or p['NAME'], 'c': p['CONTINENT'],
-                   'aneis': aneis, 'area': sum(areas), 'maior': areas[0],
-                   'centro': ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)})
+        if ref and p['ADM0_A3'] in DIVISOES:
+            pedacos = zip(DIVISOES[p['ADM0_A3']][2], dividir(p['ADM0_A3'], aneis))
+        else:
+            pedacos = [((p['ADM0_A3'], p.get('NAME_PT') or p['NAME'], p['CONTINENT']), aneis)]
+        for (cid, nome, cont), aneis in pedacos:
+            proj = [[natural_earth(*q) for q in r] for r in aneis]
+            areas = sorted((area(r) for r in proj), reverse=True)
+            maior = max(proj, key=area)
+            xs, ys = [q[0] for q in maior], [q[1] for q in maior]
+            cs.append({'id': cid, 'n': nome, 'c': cont,
+                       'aneis': aneis, 'area': sum(areas), 'maior': areas[0],
+                       'centro': ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)})
     por_id = {c['id']: k for k, c in enumerate(cs)}
     limite = cs[por_id[PAIS_REFERENCIA]]['area']
 
@@ -285,6 +417,8 @@ def main():
         py = [q[1] - y0 for q in amostras]
         cv[nome] = [round(min(px) * 10), round(min(py) * 10), round(max(px) * 10), round(max(py) * 10)]
     dados = {'v': 2, 'w': round((max(xs) - x0) * 10), 'h': round((max(ys) - y0) * 10), 'cv': cv, 't': t}
+    if ref:
+        dados['ar'] = round(area_ref(ref), 2)
     with open(out, 'w', encoding='utf-8') as fh:
         json.dump(dados, fh, ensure_ascii=False, separators=(',', ':'))
     print(f'{len(t)} territórios, {sum(c["j"] for c in t)} jogáveis, {dados["w"]}x{dados["h"]}, '

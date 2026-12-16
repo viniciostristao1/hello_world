@@ -55,6 +55,8 @@ class ParametrosEconomia {
     this.chanceProporIA = 0.2,
     this.inicioPropostasIA = 35,
     this.avioesPorTroca = 40,
+    this.capitalNoComeco = 1,
+    this.comecoAte = 120,
   });
 
   /// Cada nível de Infraestrutura deixa os aviões que saem do país tanto mais rápidos (0,25 = +25%).
@@ -151,6 +153,12 @@ class ParametrosEconomia {
 
   /// No máximo tantos aviões numa proposta da IA.
   final int avioesPorTroca;
+
+  /// A defesa da capital (o último país de cada um) vale tantas vezes mais até [comecoAte] segundos
+  /// de jogo (1 = como nos outros modos). Alavanca medida para segurar as eliminações do começo
+  /// (`docs/DIVISAO_PAISES_PLANO.md` §5).
+  final double capitalNoComeco;
+  final double comecoAte;
 
   List<int> custos(Evolucao e) => switch (e) {
     Evolucao.fabrica => custoFabrica,

@@ -136,6 +136,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
       expect(
+        jogo.mundo.jogaveis,
+        hasLength(37),
+        reason: 'fora do Economia, o mapa de hoje',
+      );
+      expect(
         jogo.config.adversarios,
         14,
         reason: '15 jogadores = você + 14 rivais',
@@ -215,6 +220,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
       expect(jogo.config.modo, Modo.economia);
+      expect(
+        jogo.mundo.jogaveis,
+        hasLength(44),
+        reason: 'o Economia joga no mapa dividido (v0.27.0)',
+      );
       expect(jogo.config.limite, 0);
       expect(jogo.config.neblina, isTrue);
     },
@@ -587,4 +597,27 @@ void main() {
     expect(find.text('1234 pontos'), findsOneWidget);
     expect(find.textContaining('Realista'), findsWidgets);
   });
+
+  test(
+    'o jogo salvo abre no mapa da assinatura dele: o Economia de antes da v0.27.0 continua no de 37',
+    () {
+      final m37 = carregarMundoDeTeste();
+      final m44 = carregarMundoEconomiaDeTeste();
+      Map<String, dynamic> salvo(Mundo m) =>
+          jsonDecode(
+                jsonEncode(
+                  (Partida.nova(
+                    m,
+                    const Config(modo: Modo.economia),
+                  )..iniciar(m.indiceDe('ARG')!)).toJson(),
+                ),
+              )
+              as Map<String, dynamic>;
+      expect(mapaDoJogo(salvo(m37), [m37, m44]), same(m37));
+      expect(mapaDoJogo(salvo(m44), [m37, m44]), same(m44));
+      expect(Partida.deJson(m44, salvo(m44)), isNotNull);
+      expect(Partida.deJson(m37, salvo(m44)), isNull);
+      expect(mapaDoJogo({...salvo(m44), 'sig': 'outro'}, [m37, m44]), isNull);
+    },
+  );
 }

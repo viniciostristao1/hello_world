@@ -345,7 +345,7 @@ class Partida {
         EstadoTerritorio(
           kNeutro,
           t.jogavel
-              ? (8 + 22 * math.pow(t.area / mundo.areaMax, 0.4)).roundToDouble()
+              ? (8 + 22 * math.pow(t.area / mundo.areaRef, 0.4)).roundToDouble()
               : 0,
         ),
     ];
@@ -410,7 +410,13 @@ class Partida {
   double defesaDe(int i) =>
       tipo(i).defesa *
       (estado[i].tem(Melhoria.fortaleza) ? 1.5 : 1.0) *
-      (_ehCapital(i) ? kDefesaCapital : 1.0);
+      (_ehCapital(i) ? kDefesaCapital * _capitalNoComeco : 1.0);
+
+  /// Economia: a capital vale mais no começo (`ParametrosEconomia.capitalNoComeco`); 1 nos outros modos.
+  double get _capitalNoComeco {
+    final e = eco;
+    return e == null || tempo >= e.p.comecoAte ? 1.0 : e.p.capitalNoComeco;
+  }
 
   /// O último território de uma facção é a capital ([kDefesaCapital]).
   bool ehCapital(int i) => _ehCapital(i);

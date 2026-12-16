@@ -1,5 +1,6 @@
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/game/pontuacao.dart';
+import 'package:conquista_mundo/models/mundo.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'ajuda.dart';
@@ -598,6 +599,35 @@ void main() {
           fim(Resultado.vitoria, Dificuldade.normal, 11, Modo.classico, 600),
         );
         expect(mais, greaterThan(vitoria));
+      },
+    );
+
+    test(
+      'pontuação no mapa dividido do Economia (v0.27.0): cada território vale 25 × 37 / 44',
+      () {
+        final eco = carregarMundoEconomiaDeTeste();
+        int pontos(Mundo m, int territorios) {
+          final p = Partida.nova(
+            m,
+            const Config(adversarios: 3, modo: Modo.economia),
+          )..iniciar(m.indiceDe('BRA')!);
+          p.resultado = Resultado.derrota;
+          p.contagem[kJogador] = territorios;
+          return calcularPontos(p);
+        }
+
+        // 1000 × domínio + 25 × territórios, × 1,5 (normal) × 1,2 (3 rivais) × 1,25 (Economia)
+        const mult = 1.5 * 1.2 * 1.25;
+        expect(
+          pontos(mundo, 10) - pontos(mundo, 0),
+          closeTo(25 * 10 * mult, 1),
+          reason: 'no mapa de hoje, como antes',
+        );
+        expect(
+          pontos(eco, 44) - pontos(eco, 0),
+          closeTo(25 * 37 * mult, 1),
+          reason: 'os 44 do mapa dividido valem o que os 37 valiam',
+        );
       },
     );
 

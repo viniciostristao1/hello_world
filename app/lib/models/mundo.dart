@@ -95,14 +95,26 @@ class Territorio {
   }
 }
 
+/// Mapa do modo Economia: o de `assets/mundo.json` com Rússia em 3 e EUA, Canadá, Brasil, Austrália
+/// e China em 2 (44 territórios; dono, 16/12/2026: "os países você pode dividir apenas no modo
+/// economia"; `docs/DIVISAO_PAISES_PLANO.md`). Gerado por `scripts/gerar_mapa.py --dividir`.
+const kMapaEconomia = 'assets/mundo_economia.json';
+
 /// O mapa-múndi inteiro, carregado de `assets/mundo.json` (gerado por `scripts/gerar_mapa.py`).
 class Mundo {
-  Mundo._(this.largura, this.altura, this.territorios, this.vistas) {
+  Mundo._(
+    this.largura,
+    this.altura,
+    this.territorios,
+    this.vistas, {
+    double? areaRef,
+  }) {
     jogaveis = [
       for (final t in territorios)
         if (t.jogavel) t.indice,
     ];
     areaMax = jogaveis.map((i) => territorios[i].area).reduce(math.max);
+    this.areaRef = areaRef ?? areaMax;
     ordemDesenho = [for (final t in territorios) t.indice]
       ..sort((a, b) => territorios[b].area.compareTo(territorios[a].area));
     _porId = {
@@ -123,6 +135,11 @@ class Mundo {
   /// Índices dos territórios que entram no jogo.
   late final List<int> jogaveis;
   late final double areaMax;
+
+  /// Régua dos aviões neutros iniciais: a maior área jogável do mapa de hoje. No mapa dividido do
+  /// Economia vem do arquivo (`ar`): com a maior parte como régua, todos os neutros do mundo
+  /// ganhariam aviões, e as partidas encurtavam (`docs/DIVISAO_PAISES_PLANO.md` §5).
+  late final double areaRef;
 
   /// Do maior para o menor: o pequeno (Lesoto) é desenhado por cima do grande (África do Sul).
   late final List<int> ordemDesenho;
@@ -177,15 +194,19 @@ class Mundo {
           return Rect.fromLTRB(r[0] / 10, r[1] / 10, r[2] / 10, r[3] / 10);
         }(),
     };
-    return Mundo._((j['w'] as num) / 10, (j['h'] as num) / 10, ts, vistas);
+    return Mundo._(
+      (j['w'] as num) / 10,
+      (j['h'] as num) / 10,
+      ts,
+      vistas,
+      areaRef: (j['ar'] as num?)?.toDouble(),
+    );
   }
 
-  static Future<Mundo> carregar() async =>
+  static Future<Mundo> carregar([String arquivo = 'assets/mundo.json']) async =>
       // sem cache: o rootBundle guardaria a string de ~700 KB para sempre (e, nos testes, um Future de outra zona de tempo)
       Mundo.fromJson(
-        jsonDecode(
-              await rootBundle.loadString('assets/mundo.json', cache: false),
-            )
+        jsonDecode(await rootBundle.loadString(arquivo, cache: false))
             as Map<String, dynamic>,
       );
 

@@ -1,3 +1,4 @@
+import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/models/continente.dart';
 import 'package:conquista_mundo/models/mundo.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -196,4 +197,87 @@ void main() {
       );
     },
   );
+
+  group('mapa dividido do Economia (v0.27.0, docs/DIVISAO_PAISES_PLANO.md)', () {
+    final eco = carregarMundoEconomiaDeTeste();
+    const partes = {
+      'RUS': 'Rússia Europeia',
+      'RUS_SIB': 'Sibéria',
+      'RUS_ORI': 'Extremo Oriente',
+      'USA': 'EUA Leste',
+      'USA_O': 'EUA Oeste',
+      'CAN': 'Canadá Sul',
+      'CAN_N': 'Canadá Norte',
+      'BRA': 'Brasil Sul',
+      'BRA_N': 'Brasil Norte',
+      'AUS': 'Austrália Oriental',
+      'AUS_O': 'Austrália Ocidental',
+      'CHN': 'China Leste',
+      'CHN_O': 'China Oeste',
+    };
+
+    test(
+      '44 jogáveis: as 13 partes, cada uma maior que a Bolívia e com a âncora dentro',
+      () {
+        expect(eco.territorios, hasLength(mundo.territorios.length + 7));
+        expect(eco.jogaveis, hasLength(44));
+        final bol = eco.territorios[idx(eco, 'BOL')].area;
+        for (final MapEntry(key: id, value: nome) in partes.entries) {
+          final t = eco.territorios.firstWhere((x) => x.id == id);
+          expect(t.nome, nome, reason: id);
+          expect(t.jogavel, isTrue, reason: id);
+          expect(t.area, greaterThan(bol), reason: id);
+          expect(t.contem(t.ancora), isTrue, reason: id);
+        }
+        // os outros países são os mesmos do mapa de hoje
+        for (final t in mundo.territorios) {
+          if (partes.containsKey(t.id)) continue;
+          final e = eco.territorios.firstWhere((x) => x.id == t.id);
+          expect(e.membros, t.membros, reason: t.id);
+          expect(e.area, closeTo(t.area, 1e-6), reason: t.id);
+        }
+      },
+    );
+
+    test('os países juntados ficam com a parte certa', () {
+      expect(eco.territorios[idx(eco, 'UKR')].id, 'RUS');
+      expect(eco.territorios[idx(eco, 'GEO')].id, 'RUS');
+      expect(eco.territorios[idx(eco, 'VEN')].id, 'BRA_N');
+      expect(eco.territorios[idx(eco, 'URY')].id, 'BRA');
+      expect(eco.territorios[idx(eco, 'JPN')].id, 'CHN');
+      expect(eco.territorios[idx(eco, 'NZL')].id, 'AUS');
+    });
+
+    test('a régua dos neutros é a do mapa de hoje, e a assinatura é outra', () {
+      expect(eco.areaRef, closeTo(mundo.areaMax, 0.01));
+      expect(mundo.areaRef, mundo.areaMax);
+      expect(eco.areaMax, lessThan(mundo.areaMax / 2));
+      expect(Partida.assinaturaDe(eco), isNot(Partida.assinaturaDe(mundo)));
+    });
+
+    test(
+      'a parte vizinha encosta pelo corte (mesmos pontos dos dois lados)',
+      () {
+        Set<Offset> pontos(String id) => {
+          for (final r in eco.territorios.firstWhere((x) => x.id == id).aneis)
+            ...r,
+        };
+        for (final (a, b) in [
+          ('RUS', 'RUS_SIB'),
+          ('RUS_SIB', 'RUS_ORI'),
+          ('USA', 'USA_O'),
+          ('CAN', 'CAN_N'),
+          ('BRA', 'BRA_N'),
+          ('AUS', 'AUS_O'),
+          ('CHN', 'CHN_O'),
+        ]) {
+          expect(
+            pontos(a).intersection(pontos(b)).length,
+            greaterThanOrEqualTo(2),
+            reason: '$a e $b',
+          );
+        }
+      },
+    );
+  });
 }
