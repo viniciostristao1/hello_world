@@ -55,7 +55,7 @@ void main() {
           p.esquadroes.last.velocidade,
           closeTo(kVelocidadeAviao * 1.5, 1e-9),
         );
-        expect(p.eco!.dinheiro[kJogador], closeTo(1000 - 80 - 160, 1e-9));
+        expect(p.eco!.dinheiro[kJogador], closeTo(1000 - 96 - 192, 1e-9));
       },
     );
 
@@ -107,7 +107,7 @@ void main() {
 
     test('Fábrica: +25% de aviões por nível; custa dinheiro, não aviões', () {
       final p = nova();
-      p.eco!.dinheiro[kJogador] = 120;
+      p.eco!.dinheiro[kJogador] = 144; // v0.25.0: +20% (era 120)
       p.estado[bra].tropas = 10;
       expect(p.evoluir(bra, Evolucao.fabrica, kJogador), isTrue);
       expect(p.eco!.dinheiro[kJogador], closeTo(0, 1e-9));
@@ -152,14 +152,114 @@ void main() {
       return p;
     }
 
-    test('empréstimo: até 1 minuto da renda, a 20%, um por vez', () {
+    test(
+      'empréstimo: o 1º até 1 minuto da renda a 20%; com ele aberto, o 2º até 30 s a 40%; um 3º não',
+      () {
+        final p = nova();
+        p.estado[arg].dono = kJogador; // renda de 2/s: os limites saem inteiros
+        final r = p.rendaDe(kJogador);
+        expect(p.proximoEhSegundo(kJogador), isFalse);
+        expect(p.jurosDoProximo(kJogador), 0.2);
+        final v = p.limiteEmprestimo(kJogador);
+        expect(v, (r * 60).floorToDouble());
+        expect(p.pegarEmprestimo(kJogador), v);
+        expect(p.eco!.dinheiro[kJogador], closeTo(v, 1e-9));
+        expect(p.eco!.divida[kJogador]!.devido, closeTo(v * 1.2, 1e-9));
+        // o 2º (pedido do dono, v0.25.0): metade do valor, juros em dobro
+        expect(p.proximoEhSegundo(kJogador), isTrue);
+        expect(p.jurosDoProximo(kJogador), 0.4);
+        final v2 = p.limiteEmprestimo(kJogador);
+        expect(v2, (r * 30).floorToDouble());
+        expect(p.pegarEmprestimo(kJogador), v2);
+        expect(p.eco!.segunda[kJogador]!.devido, closeTo(v2 * 1.4, 1e-9));
+        expect(p.eco!.segunda[kJogador]!.vence, closeTo(p.tempo + 120, 1e-9));
+        expect(p.devidoTotal(kJogador), closeTo(v * 1.2 + v2 * 1.4, 1e-9));
+        expect(p.limiteEmprestimo(kJogador), 0);
+        expect(p.pegarEmprestimo(kJogador), 0, reason: 'no máximo 2');
+        // pagar o 1º libera o 1º de novo (barato); o 2º continua aberto
+        p.eco!.dinheiro[kJogador] = 1000;
+        expect(p.pagarDivida(kJogador), isTrue);
+        expect(p.eco!.divida[kJogador], isNull);
+        expect(p.eco!.segunda[kJogador], isNotNull);
+        expect(p.jurosDoProximo(kJogador), 0.2);
+        expect(p.pagarDivida(kJogador, segunda: true), isTrue);
+        expect(p.eco!.segunda[kJogador], isNull);
+        expect(p.devidoTotal(kJogador), 0);
+      },
+    );
+
+    test(
+      'a conta do 2º empréstimo: 40% em 2 min é mais do que a melhor evolução devolve no prazo',
+      () {
+        // Educação 1 numa Potência (renda 1,5/s): +35% = +0,525/s, chegando em 60 s. Em 120 s
+        // devolve 0,525 × (120 − 30) ≈ 47, de um preço de 120: ~39% < 40%. O 2º não enriquece.
+        const pe = ParametrosEconomia();
+        final devolve =
+            pe.rendaPotencia *
+            pe.rendaPorEducacao *
+            (pe.prazoDivida - pe.rampaEducacao / 2);
+        expect(devolve / pe.custoEducacao.first, lessThan(pe.jurosSegundo));
+        // Fábrica 1: +0,2/s de dinheiro, de 144 → 17% no prazo
+        expect(
+          pe.rendaPorFabrica * pe.prazoDivida / pe.custoFabrica.first,
+          lessThan(pe.jurosSegundo),
+        );
+        // as duas dívidas juntas cabem nos 2 min de renda (1,2 + 0,7 = 1,9 min), sem sobra
+        expect(
+          pe.minutosDeRenda * (1 + pe.jurosIniciais) +
+              pe.minutosDeRendaSegundo * (1 + pe.jurosSegundo),
+          lessThanOrEqualTo(pe.prazoDivida / 60),
+        );
+      },
+    );
+
+    test(
+      'o 2º empréstimo renova com 60% e depois 80%; a 3ª falta dele também termina o jogo',
+      () {
+        final p = semRenda();
+        p.eco!.segunda[kJogador] = Divida(140, p.tempo + 120);
+        p.avancar(120.01);
+        expect(p.eco!.segunda[kJogador]!.faltas, 1);
+        expect(p.eco!.segunda[kJogador]!.devido, closeTo(140 * 1.6, 1e-9));
+        p.avancar(120);
+        expect(
+          p.eco!.segunda[kJogador]!.devido,
+          closeTo(140 * 1.6 * 1.8, 1e-9),
+        );
+        expect(p.resultado, Resultado.andamento);
+        p.avancar(120);
+        expect(p.eco!.jogadorFaliu, isTrue);
+        expect(p.resultado, Resultado.derrota);
+        expect(p.eco!.segunda[kJogador], isNull);
+      },
+    );
+
+    test(
+      'no vencimento, cada empréstimo se paga sozinho com o dinheiro que há',
+      () {
+        final p = semRenda();
+        p.eco!.divida[kJogador] = Divida(120, p.tempo + 50);
+        p.eco!.segunda[kJogador] = Divida(70, p.tempo + 100);
+        p.eco!.dinheiro[kJogador] = 200;
+        p.avancar(50.01);
+        expect(p.eco!.divida[kJogador], isNull);
+        expect(p.eco!.segunda[kJogador], isNotNull);
+        p.avancar(50);
+        expect(p.eco!.segunda[kJogador], isNull);
+        expect(p.eco!.dinheiro[kJogador], closeTo(10, 1e-6));
+      },
+    );
+
+    test('a IA não pega o 2º empréstimo', () {
       final p = nova();
-      final v = p.limiteEmprestimo(kJogador);
-      expect(v, (p.rendaDe(kJogador) * 60).floorToDouble());
-      expect(p.pegarEmprestimo(kJogador), v);
-      expect(p.eco!.dinheiro[kJogador], closeTo(v, 1e-9));
-      expect(p.eco!.divida[kJogador]!.devido, closeTo(v * 1.2, 1e-9));
-      expect(p.pegarEmprestimo(kJogador), 0, reason: 'um por vez');
+      final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      expect(p.estado[ia].dono, 1);
+      p.eco!.divida[1] = Divida(100, p.tempo + 100);
+      p.eco!.dinheiro[1] = 0;
+      for (var k = 0; k < 200; k++) {
+        p.avancar(0.5);
+      }
+      expect(p.eco!.segunda[1], isNull);
     });
 
     test('no vencimento paga sozinho quando há dinheiro', () {
@@ -234,6 +334,7 @@ void main() {
         e.divida[kJogador] = Divida(168, p.tempo + 50)
           ..faltas = 1
           ..renovar = true;
+        e.segunda[kJogador] = Divida(70, p.tempo + 90);
         final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
         final q = Partida.deJson(mundo, j)!;
         final f = q.eco!;
@@ -251,6 +352,16 @@ void main() {
           [168, p.tempo + 50, 1, true],
         );
         expect(f.divida[1], isNull);
+        final d2 = f.segunda[kJogador]!;
+        expect(
+          [d2.devido, d2.vence, d2.faltas, d2.renovar],
+          [70, p.tempo + 90, 0, false],
+        );
+        // salvo de antes do 2º empréstimo (v0.24.0 e anteriores): sem "div2", abre sem ele
+        (j['eco'] as Map<String, dynamic>).remove('div2');
+        final velho = Partida.deJson(mundo, j)!;
+        expect(velho.eco!.segunda[kJogador], isNull);
+        expect(velho.eco!.divida[kJogador]!.devido, 168);
       },
     );
 

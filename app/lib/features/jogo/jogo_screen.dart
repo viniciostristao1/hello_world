@@ -2091,8 +2091,12 @@ class _Caixa extends StatelessWidget {
     animation: repaint,
     builder: (context, _) {
       final e = partida.eco!;
-      final d = e.divida[kJogador];
-      final ultima = d != null && d.faltas >= e.p.faltasFimDeJogo - 1;
+      // as duas dívidas (v0.25.0): o total e o vencimento mais perto
+      final ds = [e.divida[kJogador], e.segunda[kJogador]].whereType<Divida>();
+      final d = ds.isEmpty
+          ? null
+          : ds.reduce((a, b) => a.vence <= b.vence ? a : b);
+      final ultima = ds.any((x) => x.faltas >= e.p.faltasFimDeJogo - 1);
       final pisca = ultima && (partida.tempo * 2).floor().isEven;
       return Material(
         color: pisca ? const Color(0xFF8B1E1E) : kHudFundo,
@@ -2130,7 +2134,7 @@ class _Caixa extends StatelessWidget {
                     ),
                     if (d != null)
                       Text(
-                        'Deve ${_dinheiro(d.devido)} · ${_mmss(d.vence - partida.tempo)}',
+                        'Deve ${_dinheiro(partida.devidoTotal(kJogador))} · ${_mmss(d.vence - partida.tempo)}',
                         key: const Key('divida'),
                         style: estiloJogo(
                           11,
@@ -2424,7 +2428,8 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
 }
 
 /// Economia: o banco. Sem dívida, oferece o empréstimo (até 1 min da renda, a 20%, 2 min de prazo);
-/// com dívida, mostra quanto deve e quando vence, e deixa pagar agora ou renovar no vencimento.
+/// com dívida, mostra quanto deve e quando vence, e deixa pagar agora ou renovar no vencimento. Com o
+/// 1º aberto, oferece o 2º (v0.25.0: metade, a 40%); com os dois, cada um tem a sua linha.
 class _BancoDialog extends StatefulWidget {
   const _BancoDialog({required this.partida});
 
@@ -2438,8 +2443,10 @@ class _BancoDialogState extends State<_BancoDialog> {
   String? _mensagem;
 
   /// O cartão dourado (B-B, v0.24.0): o saldo, ou quanto deve, com o seu emblema.
-  Widget _cartao(Partida p, Divida? d) {
+  Widget _cartao(Partida p) {
     final e = p.eco!;
+    final deve = p.devidoTotal(kJogador);
+    final d = deve > 0 ? deve : null;
     const escuro = Color(0xFF3A2A00);
     return Container(
       key: const Key('cartao_banco'),
@@ -2488,7 +2495,7 @@ class _BancoDialogState extends State<_BancoDialog> {
           Text(
             d == null
                 ? _dinheiro(e.dinheiro[kJogador])
-                : 'DEVE ${_dinheiro(d.devido)}',
+                : 'DEVE ${_dinheiro(d)}',
             maxLines: 1,
             style: estiloJogo(
               d == null ? 32 : 26,
@@ -2591,72 +2598,288 @@ class _BancoDialogState extends State<_BancoDialog> {
     ],
   );
 
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.partida, e = p.eco!;
-    final d = e.divida[kJogador];
+  /// O botão de pegar emprestado: o 1º (grande, sem dívida) ou o 2º (com o 1º aberto). Fica à vista
+  /// e apagado quando não dá, e tocado explica (sem renda; já com os dois).
+  Widget _pegar(Partida p, {required bool grande}) {
+    final e = p.eco!;
+    final segundo = p.proximoEhSegundo(kJogador);
+    final cheio = e.divida[kJogador] != null && e.segunda[kJogador] != null;
     final limite = p.limiteEmprestimo(kJogador);
-    final juros = (e.p.jurosIniciais * 100).round();
+    final juros = p.jurosDoProximo(kJogador);
     final prazo = _mmss(e.p.prazoDivida);
-    final faltasMax = e.p.faltasFimDeJogo;
     final pode = limite >= 1 && !p.acabou;
-    final direita = <Widget>[
-      if (d == null) ...[
-        rotuloJogo('PEGAR EMPRESTADO'),
-        const SizedBox(height: 8),
-        Opacity(
-          opacity: pode ? 1 : 0.4,
-          child: Material(
-            color: kVerde.withValues(alpha: 0.16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: kVerde, width: 2),
-            ),
-            child: InkWell(
-              key: const Key('pegar_emprestimo'),
-              borderRadius: BorderRadius.circular(16),
-              onTap: pode
-                  ? () => setState(() {
-                      final v = p.pegarEmprestimo(kJogador);
-                      _mensagem =
-                          'Você pegou ${_dinheiro(v)}. Deve ${_dinheiro(e.divida[kJogador]!.devido)} em $prazo.';
-                    })
-                  : null,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                child: Row(
-                  children: [
-                    const Icon(Icons.add_circle, color: kVerdeClaro, size: 28),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            limite < 1
-                                ? 'Sem renda'
-                                : 'PEGAR ${_dinheiro(limite)}',
-                            style: estiloJogo(19),
-                          ),
-                          Text(
-                            limite < 1
-                                ? 'sem dinheiro por segundo, o banco não empresta'
-                                : 'devolve ${_dinheiro((limite * (1 + e.p.jurosIniciais)).ceilToDouble())} em $prazo · juros de $juros%',
-                            style: estiloJogo(
-                              11.5,
-                              cor: kB70,
-                              peso: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+    return Opacity(
+      opacity: pode ? 1 : 0.4,
+      child: Material(
+        color: kVerde.withValues(alpha: 0.16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: kVerde, width: 2),
+        ),
+        child: InkWell(
+          key: Key(segundo || cheio ? 'pegar_segundo' : 'pegar_emprestimo'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() {
+            if (!pode) {
+              _mensagem = cheio
+                  ? 'Já são 2 empréstimos: pague um para pegar outro.'
+                  : 'Sem dinheiro por segundo, o banco não empresta.';
+              return;
+            }
+            final v = p.pegarEmprestimo(kJogador);
+            final d = segundo ? e.segunda[kJogador]! : e.divida[kJogador]!;
+            _mensagem =
+                'Você pegou ${_dinheiro(v)}. Deve ${_dinheiro(d.devido)} em $prazo.';
+          }),
+          child: Padding(
+            padding: grande
+                ? const EdgeInsets.fromLTRB(12, 8, 12, 8)
+                : const EdgeInsets.fromLTRB(10, 5, 10, 5),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.add_circle,
+                  color: kVerdeClaro,
+                  size: grande ? 28 : 22,
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cheio
+                            ? 'MÁXIMO: 2 EMPRÉSTIMOS'
+                            : limite < 1
+                            ? 'Sem renda'
+                            : segundo
+                            ? 'PEGAR MAIS ${_dinheiro(limite)}'
+                            : 'PEGAR ${_dinheiro(limite)}',
+                        style: estiloJogo(grande ? 19 : 15),
+                      ),
+                      Text(
+                        cheio
+                            ? 'pague um para pegar outro'
+                            : limite < 1
+                            ? 'sem dinheiro por segundo, o banco não empresta'
+                            : 'devolve ${_dinheiro((limite * (1 + juros)).ceilToDouble())} em $prazo · '
+                                  'juros de ${(juros * 100).round()}%${segundo ? ' (2º empréstimo)' : ''}',
+                        style: estiloJogo(
+                          grande ? 11.5 : 10.5,
+                          cor: kB70,
+                          peso: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Uma dívida aberta: o prazo, os corações e os botões de pagar e renovar. [qual] = 1 ou 2 quando
+  /// há mais de uma (ou só o 2º), para dizer qual e quanto.
+  Widget _divida(Partida p, Divida d, {required bool segunda, int? qual}) {
+    final e = p.eco!;
+    final faltasMax = e.p.faltasFimDeJogo;
+    final sufixo = segunda ? '_2' : '';
+    final compacto = qual != null;
+    if (compacto) {
+      // duas dívidas na tela deitada (~340 de altura): três linhas curtas cada
+      final curto = d.renovar
+          ? 'vai renovar'
+          : d.faltas >= faltasMax - 1
+          ? 'última chance'
+          : d.faltas > 0
+          ? '${d.faltas}ª falta'
+          : '';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: rotuloJogo(
+                    '$qualº EMPRÉSTIMO · DEVE ${_dinheiro(d.devido)}',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'vence em ${_mmss(d.vence - p.tempo)}',
+                key: Key('banco_divida$sufixo'),
+                style: estiloJogo(11.5, cor: kB70, peso: FontWeight.w800),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Stack(
+            children: [
+              Container(
+                height: 6,
+                decoration: BoxDecoration(
+                  color: kB12,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              FractionallySizedBox(
+                widthFactor: (1 - (d.vence - p.tempo) / e.p.prazoDivida).clamp(
+                  0.03,
+                  1.0,
+                ),
+                child: Container(
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: kLaranja,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (var i = 0; i < faltasMax; i++)
+                Icon(
+                  i < faltasMax - d.faltas
+                      ? Icons.favorite
+                      : Icons.favorite_border,
+                  color: const Color(0xFFFF6B6B),
+                  size: 16,
+                ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  curto,
+                  key: d.renovar ? Key('vai_renovar$sufixo') : null,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: estiloJogo(
+                    11,
+                    cor: d.faltas >= faltasMax - 1
+                        ? const Color(0xFFFF8A80)
+                        : kLaranja,
+                    peso: FontWeight.w800,
+                  ),
+                ),
+              ),
+              BotaoJogo(
+                key: Key('pagar_divida$sufixo'),
+                texto: 'PAGAR',
+                icone: Icons.check_circle,
+                altura: 32,
+                justo: true,
+                aoTocar: e.dinheiro[kJogador] >= d.devido
+                    ? () => setState(() {
+                        p.pagarDivida(kJogador, segunda: segunda);
+                        _mensagem = 'Dívida paga!';
+                      })
+                    : null,
+              ),
+              const SizedBox(width: 6),
+              BotaoJogo(
+                key: Key('renovar_divida$sufixo'),
+                texto: d.renovar ? 'Não renovar' : 'Renovar',
+                icone: Icons.autorenew,
+                cor: d.renovar ? const Color(0xFFFF8A80) : kB70,
+                contorno: true,
+                altura: 32,
+                justo: true,
+                aoTocar: () => setState(
+                  () =>
+                      p.pedirRenovacao(kJogador, !d.renovar, segunda: segunda),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        rotuloJogo(
+          qual == null
+              ? 'VENCIMENTO'
+              : '$qualº EMPRÉSTIMO · DEVE ${_dinheiro(d.devido)}',
+        ),
+        const SizedBox(height: 6),
+        _linhaPrazo(
+          1 - (d.vence - p.tempo) / e.p.prazoDivida,
+          'pegou',
+          Text(
+            'vence em ${_mmss(d.vence - p.tempo)}',
+            key: Key('banco_divida$sufixo'),
+            style: estiloJogo(11.5, cor: kB70, peso: FontWeight.w800),
+          ),
+        ),
+        SizedBox(height: compacto ? 4 : 8),
+        _coracoes(
+          d.faltas,
+          faltasMax,
+          d.renovar
+              ? 'Vai renovar no vencimento, mesmo com dinheiro: conta como falta.'
+              : d.faltas >= faltasMax - 1
+              ? 'Última chance: não pagar no vencimento termina o jogo.'
+              : d.faltas > 0
+              ? '${d.faltas}ª falta: sem dinheiro no próximo vencimento, os juros sobem de novo.'
+              : 'No vencimento, paga sozinho se houver dinheiro.',
+          chave: d.renovar ? Key('vai_renovar$sufixo') : null,
+        ),
+        SizedBox(height: compacto ? 6 : 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            BotaoJogo(
+              key: Key('pagar_divida$sufixo'),
+              texto: 'PAGAR AGORA',
+              icone: Icons.check_circle,
+              altura: compacto ? 36 : 42,
+              aoTocar: e.dinheiro[kJogador] >= d.devido
+                  ? () => setState(() {
+                      p.pagarDivida(kJogador, segunda: segunda);
+                      _mensagem = 'Dívida paga!';
+                    })
+                  : null,
+            ),
+            BotaoJogo(
+              key: Key('renovar_divida$sufixo'),
+              texto: d.renovar ? 'Não renovar' : 'Renovar',
+              icone: Icons.autorenew,
+              cor: d.renovar ? const Color(0xFFFF8A80) : kB70,
+              contorno: true,
+              altura: compacto ? 36 : 42,
+              aoTocar: () => setState(
+                () => p.pedirRenovacao(kJogador, !d.renovar, segunda: segunda),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partida, e = p.eco!;
+    final d1 = e.divida[kJogador], d2 = e.segunda[kJogador];
+    final prazo = _mmss(e.p.prazoDivida);
+    final faltasMax = e.p.faltasFimDeJogo;
+    final segundoPct = (e.p.jurosSegundo * 100).round();
+    final direita = <Widget>[
+      if (d1 == null && d2 == null) ...[
+        rotuloJogo('PEGAR EMPRESTADO'),
+        const SizedBox(height: 8),
+        _pegar(p, grande: true),
         const SizedBox(height: 10),
         _linhaPrazo(
           0,
@@ -2670,62 +2893,16 @@ class _BancoDialogState extends State<_BancoDialog> {
         _coracoes(
           0,
           faltasMax,
-          'Um por vez. Sem dinheiro no prazo, renova: 40%, depois 60%. Na $faltasMaxª falta, o jogo acaba.',
+          'Até 2 ao mesmo tempo: o 2º é metade e custa $segundoPct%. Sem dinheiro no prazo, '
+          'renova com juros maiores. Na $faltasMaxª falta, o jogo acaba.',
         ),
       ] else ...[
-        rotuloJogo('VENCIMENTO'),
-        const SizedBox(height: 6),
-        _linhaPrazo(
-          1 - (d.vence - p.tempo) / e.p.prazoDivida,
-          'pegou',
-          Text(
-            'vence em ${_mmss(d.vence - p.tempo)}',
-            key: const Key('banco_divida'),
-            style: estiloJogo(11.5, cor: kB70, peso: FontWeight.w800),
-          ),
-        ),
-        const SizedBox(height: 8),
-        _coracoes(
-          d.faltas,
-          faltasMax,
-          d.renovar
-              ? 'Vai renovar no vencimento, mesmo com dinheiro: conta como falta.'
-              : d.faltas >= faltasMax - 1
-              ? 'Última chance: não pagar no vencimento termina o jogo.'
-              : d.faltas > 0
-              ? '${d.faltas}ª falta: sem dinheiro no próximo vencimento, os juros sobem de novo.'
-              : 'No vencimento, paga sozinho se houver dinheiro.',
-          chave: d.renovar ? const Key('vai_renovar') : null,
-        ),
+        if (d1 != null)
+          _divida(p, d1, segunda: false, qual: d2 == null ? null : 1),
+        if (d1 != null && d2 != null) const SizedBox(height: 12),
+        if (d2 != null) _divida(p, d2, segunda: true, qual: 2),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            BotaoJogo(
-              key: const Key('pagar_divida'),
-              texto: 'PAGAR AGORA',
-              icone: Icons.check_circle,
-              altura: 42,
-              aoTocar: e.dinheiro[kJogador] >= d.devido
-                  ? () => setState(() {
-                      p.pagarDivida(kJogador);
-                      _mensagem = 'Dívida paga!';
-                    })
-                  : null,
-            ),
-            BotaoJogo(
-              key: const Key('renovar_divida'),
-              texto: d.renovar ? 'Não renovar' : 'Renovar',
-              icone: Icons.autorenew,
-              cor: d.renovar ? const Color(0xFFFF8A80) : kB70,
-              contorno: true,
-              altura: 42,
-              aoTocar: () =>
-                  setState(() => p.pedirRenovacao(kJogador, !d.renovar)),
-            ),
-          ],
-        ),
+        _pegar(p, grande: false),
       ],
       if (_mensagem != null)
         Padding(
@@ -2745,7 +2922,7 @@ class _BancoDialogState extends State<_BancoDialog> {
       corpo: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cartao(p, d),
+          _cartao(p),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -2923,7 +3100,9 @@ class _EmblemaMercado extends StatelessWidget {
   );
 }
 
-/// Selo do seu ganho numa troca: verde "+$30", laranja "−$11", cinza "±$0".
+/// Selo do seu ganho numa troca, pelo preço justo (custo de reposição): verde "lucro $30", laranja
+/// "prejuízo $11", cinza "justo". Com palavras desde a v0.25.0: o dono leu "+$60" como o dinheiro
+/// que recebia ("dou 20 aviões, ganho $60").
 Widget _seloGanho(double g, {double fonte = 13, Key? key}) {
   final v = g.round();
   final cor = v > 0
@@ -2939,7 +3118,11 @@ Widget _seloGanho(double g, {double fonte = 13, Key? key}) {
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
-      '${v > 0 ? '+' : (v < 0 ? '−' : '±')}\$${v.abs()}',
+      v > 0
+          ? 'lucro \$$v'
+          : v < 0
+          ? 'prejuízo \$${v.abs()}'
+          : 'justo',
       style: TextStyle(
         color: Colors.white,
         fontWeight: FontWeight.w900,
@@ -2968,12 +3151,35 @@ class _MercadoDialog extends StatefulWidget {
 
 class _MercadoDialogState extends State<_MercadoDialog> {
   String? _mensagem;
-  // padrão: $160 por 1 nível de Fábrica (uma IA de qualquer nível que perca um 1º nível aceita:
-  // a difícil pede $120 × 1,3 = $156)
+  // padrão: dinheiro por 1 nível de Fábrica, com o preço posto sozinho (`_ajustarPreco`)
   ItemMercado _da = ItemMercado.dinheiro, _quer = ItemMercado.fabrica;
-  int _qtdDa = 160, _qtdQuer = 1;
+  int _qtdDa = 100, _qtdQuer = 1;
 
-  static int _passo(ItemMercado i) => i == ItemMercado.avioes ? 10 : 20;
+  static int _passo(ItemMercado i) => 10;
+
+  @override
+  void initState() {
+    super.initState();
+    _ajustarPreco();
+  }
+
+  /// Põe o preço sozinho (v0.25.0, pedido do dono: "dou 20 aviões ganho $60, dou 40 e ganho $20?"):
+  /// o lado do preço (`precoNoQuero`: o dinheiro; senão os aviões contra um nível) vai para o
+  /// sugerido de `precoDaProposta` sempre que muda o item ou a quantidade do outro lado. Mexer no
+  /// próprio preço (− e +) não é desfeito.
+  void _ajustarPreco() {
+    final noQuero = precoNoQuero(_da, _quer);
+    final r = widget.partida.precoDaProposta(
+      Oferta(_da, _qtdDa),
+      Oferta(_quer, _qtdQuer),
+    );
+    if (noQuero == null || r == null) return;
+    if (noQuero) {
+      _qtdQuer = r.sugerido;
+    } else {
+      _qtdDa = r.sugerido;
+    }
+  }
 
   static int _inicial(ItemMercado i) => switch (i) {
     ItemMercado.avioes => 20,
@@ -3047,13 +3253,9 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          flex: 11,
-                          child: SingleChildScrollView(child: mesa),
-                        ),
+                        Expanded(child: SingleChildScrollView(child: mesa)),
                         const VerticalDivider(width: 18),
                         Expanded(
-                          flex: 9,
                           child: SingleChildScrollView(
                             child: Padding(
                               padding: const EdgeInsets.only(right: 6),
@@ -3137,8 +3339,12 @@ class _MercadoDialogState extends State<_MercadoDialog> {
         content: SingleChildScrollView(
           child: Text(
             'Cada proposta mostra quem propõe (o símbolo; o visto azul é aliado), o que dá ⇄ o '
-            'que quer e, no selo, quanto você ganha. O anel é o tempo que falta para ela sair da '
-            'mesa; o cadeado diz que só um aliado pode aceitar.\n\n'
+            'que quer e, no selo, o seu lucro ou prejuízo perto do preço justo (o que vale para '
+            'você o outro lado). O anel é o tempo que falta para ela sair da mesa; o cadeado diz que '
+            'só um aliado pode aceitar. Proposta de IA que deixa de valer para você sai da mesa.\n\n'
+            'Ao montar a sua, o preço se põe sozinho (o dinheiro; ou os aviões contra um nível): o '
+            'melhor para você entre o preço justo e o que alguma IA paga agora. Dá para mudar no − e '
+            '+, até o máximo que uma IA chegaria a pagar.\n\n'
             'Cada lado vale o que custaria repor, para quem troca: dinheiro 1 por 1; avião '
             '~${_dinheiro(e.p.valorAviao)} (~${_dinheiro(e.p.valorAviao * (1 + e.p.urgenciaAviao))} '
             'para quem está sob ataque); um nível vale, para quem recebe, o preço do próximo nível no '
@@ -3376,9 +3582,15 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     );
   }
 
-  /// Montar uma proposta: Dou e Quero pelos ícones, o seu ganho e quem aceitaria.
+  /// Montar uma proposta: Dou e Quero pelos ícones, o seu ganho e quem aceitaria. O lado do preço
+  /// (`precoNoQuero`) se põe sozinho quando muda o outro lado (`_ajustarPreco`).
   Widget _nova(Partida p) {
     final e = p.eco!;
+    final noQuero = precoNoQuero(_da, _quer);
+    final preco = p.precoDaProposta(
+      Oferta(_da, _qtdDa),
+      Oferta(_quer, _qtdQuer),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -3388,11 +3600,18 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           'da',
           _da,
           _qtdDa,
+          // trocar o item recomeça os dois lados do padrão (o preço de antes não vale mais)
           (i) => setState(() {
             _da = i;
             _qtdDa = _inicial(i);
+            _qtdQuer = _inicial(_quer);
+            _ajustarPreco();
           }),
-          (q) => setState(() => _qtdDa = q),
+          (q) => setState(() {
+            _qtdDa = q;
+            if (noQuero == true) _ajustarPreco();
+          }),
+          minimo: noQuero == false ? 1 : _passo(_da),
           maximo: switch (_da) {
             ItemMercado.avioes => p.avioesParaTroca(kJogador),
             ItemMercado.dinheiro => e.dinheiro[kJogador].floor(),
@@ -3408,8 +3627,16 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           (i) => setState(() {
             _quer = i;
             _qtdQuer = _inicial(i);
+            _qtdDa = _inicial(_da);
+            _ajustarPreco();
           }),
-          (q) => setState(() => _qtdQuer = q),
+          (q) => setState(() {
+            _qtdQuer = q;
+            if (noQuero == false) _ajustarPreco();
+          }),
+          minimo: noQuero == true ? 1 : _passo(_quer),
+          // pedindo o preço: até o máximo que uma IA chegaria a pagar ("10 aviões por $100" não)
+          maximo: noQuero == true ? preco?.teto : null,
         ),
         const SizedBox(height: 8),
         _conferencia(p),
@@ -3441,6 +3668,17 @@ class _MercadoDialogState extends State<_MercadoDialog> {
   /// "saem de Brasil 20 · Argentina 10".
   String _detalhe(Partida p) {
     final partes = <String>[];
+    final noQuero = precoNoQuero(_da, _quer);
+    final preco = p.precoDaProposta(
+      Oferta(_da, _qtdDa),
+      Oferta(_quer, _qtdQuer),
+    );
+    if (noQuero != null && preco != null) {
+      final item = noQuero ? _quer : _da;
+      partes.add(
+        'preço justo ${item == ItemMercado.dinheiro ? '\$${preco.justo}' : '${preco.justo} aviões'}',
+      );
+    }
     if (_quer.nivel) {
       final ev = _quer.evolucao!, i = p.paisQueGanha(kJogador, ev);
       if (i != null) {
@@ -3577,10 +3815,12 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               color: Color(0xFF2E7D32),
             ),
           )
-        : x.darPeloMenos != null
-        ? valor('', _da, x.darPeloMenos!)
-        : x.receberAte != null && x.receberAte! > 0
+        : precoNoQuero(_da, _quer) == true &&
+              x.receberAte != null &&
+              x.receberAte! > 0
         ? valor('até ', _quer, x.receberAte!)
+        : precoNoQuero(_da, _quer) == false && x.darPeloMenos != null
+        ? valor('', _da, x.darPeloMenos!)
         : const Text('—', style: cinza);
     return Column(
       key: Key('ia_${x.f}'),
@@ -3633,8 +3873,10 @@ class _MercadoDialogState extends State<_MercadoDialog> {
     int qtd,
     ValueChanged<ItemMercado> aoItem,
     ValueChanged<int> aoQtd, {
+    required int minimo,
     int? maximo,
   }) {
+    final passo = _passo(item);
     final seletor = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -3660,8 +3902,8 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               IconButton(
                 key: Key('${chave}_menos'),
                 visualDensity: VisualDensity.compact,
-                onPressed: qtd > _passo(item)
-                    ? () => aoQtd(qtd - _passo(item))
+                onPressed: qtd > minimo
+                    ? () => aoQtd(math.max(minimo, qtd - passo))
                     : null,
                 icon: const Icon(Icons.remove_circle_outline),
               ),
@@ -3687,9 +3929,13 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               IconButton(
                 key: Key('${chave}_mais'),
                 visualDensity: VisualDensity.compact,
-                // do seu lado, para no que você tem
-                onPressed: maximo == null || qtd + _passo(item) <= maximo
-                    ? () => aoQtd(qtd + _passo(item))
+                // do seu lado, para no que você tem; pedindo o preço, no que uma IA pagaria
+                onPressed: maximo == null || qtd < maximo
+                    ? () => aoQtd(
+                        maximo == null
+                            ? qtd + passo
+                            : math.min(maximo, qtd + passo),
+                      )
                     : null,
                 icon: const Icon(Icons.add_circle_outline),
               ),
@@ -3702,30 +3948,20 @@ class _MercadoDialogState extends State<_MercadoDialog> {
         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
       ),
     );
-    return LayoutBuilder(
-      builder: (context, c) {
-        if (c.maxWidth >= 350) {
-          return Row(children: [rotulo, seletor, const Spacer(), quantidade]);
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                rotulo,
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: seletor,
-                  ),
-                ),
-              ],
-            ),
-            Align(alignment: Alignment.centerRight, child: quantidade),
-          ],
-        );
-      },
+    // tudo numa linha (pedido do dono, v0.25.0: o − e o + desciam para baixo dos ícones): em tela
+    // estreita, os ícones encolhem e a quantidade fica inteira, para o toque
+    return Row(
+      children: [
+        rotulo,
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: seletor,
+          ),
+        ),
+        quantidade,
+      ],
     );
   }
 

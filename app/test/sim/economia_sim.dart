@@ -342,4 +342,17 @@ void main() {
       duelo('E8', a: a, b: n, jogos: 48, nivel: Dificuldade.dificil);
     }
   });
+
+  test('E9 preços +20% (v0.25.0, pedido do dono)', () {
+    // os preços de antes da v0.25.0 contra os de hoje, nas mesmas sementes
+    const antes = ParametrosEconomia(
+      custoFabrica: [120, 240, 480],
+      custoInfra: [80, 160, 320],
+      custoEducacao: [100, 200, 400],
+    );
+    for (final ias in [3, 5]) {
+      bateria('E9 preços de antes', ias: ias, jogos: 48, par: antes);
+      bateria('E9 preços +20%', ias: ias, jogos: 48);
+    }
+  });
 }

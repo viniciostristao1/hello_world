@@ -114,6 +114,18 @@ class EventoMercado {
   final Proposta proposta;
 }
 
+/// Onde fica o preço numa proposta que dá [da] e quer [quer]: no dinheiro, se há; senão nos aviões
+/// contra um nível. true = no que se quer; false = no que se dá; null = nível por nível (ou o mesmo
+/// item): sem preço. A tela do Mercado põe esse lado sozinha (v0.25.0).
+bool? precoNoQuero(ItemMercado da, ItemMercado quer) {
+  if (da == quer) return null;
+  if (quer == ItemMercado.dinheiro) return true;
+  if (da == ItemMercado.dinheiro) return false;
+  if (quer == ItemMercado.avioes) return true;
+  if (da == ItemMercado.avioes) return false;
+  return null;
+}
+
 /// Regras do Mercado dentro da `Partida`.
 extension RegrasMercado on Partida {
   EstadoEconomia get _em => eco!;
@@ -374,7 +386,8 @@ extension RegrasMercado on Partida {
       if (!da.item.nivel) {
         final u = da.item == ItemMercado.avioes ? valorAviaoPara(f) : 1.0;
         dar = (p / u - 1e-9).ceil();
-      } else if (!quer.item.nivel) {
+      }
+      if (!quer.item.nivel) {
         final u = valorDado(f, Oferta(quer.item, 1));
         final tem = quer.item == ItemMercado.avioes
             ? avioesParaTroca(f)
@@ -407,6 +420,95 @@ extension RegrasMercado on Partida {
       porIA: porIA,
     );
   }
+
+  /// O preço da proposta do jogador que dá [da] e quer [quer] (a quantidade do lado do preço,
+  /// `precoNoQuero`, não conta). Pedido do dono (v0.25.0, com prints): "dou 20 aviões, ganho $60;
+  /// dou 40 e ganho $20? Tem até valor negativo" e "10 aviões por $100!?": o pedido ficava em $100
+  /// fosse quanto fosse o outro lado, e nada segurava um preço que nenhuma IA paga.
+  /// - [justo]: o que o outro lado vale para você, pelo custo de reposição (nem lucro nem prejuízo).
+  /// - [sugerido]: o que a tela põe sozinha: quando você recebe o preço, o maior entre o justo e o que
+  ///   alguma IA paga agora; quando você paga, o menor entre o justo e o que alguma IA aceita agora.
+  ///   Nunca uma troca que te faz perder.
+  /// - [teto] (só quando você recebe o preço): acima disso nenhuma IA aceitaria nunca (o avião vale no
+  ///   máximo [valorAviao] × (1 + [urgenciaAviao]) para ela e o nível no máximo o preço do último
+  ///   nível, menos a margem da fácil). Nunca abaixo do justo.
+  ({int justo, int sugerido, int? teto})? precoDaProposta(
+    Oferta da,
+    Oferta quer,
+  ) {
+    final noQuero = precoNoQuero(da.item, quer.item);
+    if (noQuero == null) return null;
+    final pe = _em.p;
+    final vaJog = valorAviaoPara(kJogador);
+    if (noQuero) {
+      final unidade = quer.item == ItemMercado.dinheiro ? 1.0 : vaJog;
+      final justo = math.max(
+        1,
+        (valorDado(kJogador, da) / unidade + 1e-9).round(),
+      );
+      var melhor = 0;
+      for (var f = 1; f < faccoes; f++) {
+        if (!_noMercado(f) ||
+            !podeTrocar(kJogador, f, da.item, quer.item) ||
+            !_cabeOferta(f, da)) {
+          continue;
+        }
+        final u = quer.item == ItemMercado.dinheiro ? 1.0 : valorAviaoPara(f);
+        final tem = quer.item == ItemMercado.dinheiro
+            ? dinheiroParaTroca(f).floor()
+            : avioesParaTroca(f);
+        final ate = (valorRecebido(f, da) / (u * (1 + margemMercado(f))) + 1e-9)
+            .floor();
+        melhor = math.max(melhor, math.min(tem, ate));
+      }
+      final maxIA = switch (da.item) {
+        ItemMercado.avioes => da.qtd * pe.valorAviao * (1 + pe.urgenciaAviao),
+        ItemMercado.dinheiro => da.qtd.toDouble(),
+        _ => pe.custos(da.item.evolucao!).last.toDouble(),
+      };
+      final menorUnidade = quer.item == ItemMercado.dinheiro
+          ? 1.0
+          : pe.valorAviao;
+      final teto = math.max(
+        justo,
+        (maxIA / (menorUnidade * (1 + pe.margemMercado.facil)) + 1e-9).floor(),
+      );
+      return (
+        justo: justo,
+        sugerido: math.min(teto, math.max(justo, melhor)),
+        teto: teto,
+      );
+    }
+    final unidade = da.item == ItemMercado.dinheiro ? 1.0 : vaJog;
+    final justo = math.max(
+      1,
+      (valorRecebido(kJogador, quer) / unidade + 1e-9).round(),
+    );
+    int? menor;
+    for (var f = 1; f < faccoes; f++) {
+      if (!_noMercado(f) ||
+          !podeTrocar(kJogador, f, da.item, quer.item) ||
+          !_temOferta(f, quer)) {
+        continue;
+      }
+      final u = da.item == ItemMercado.dinheiro ? 1.0 : valorAviaoPara(f);
+      final dar = (valorDado(f, quer) * (1 + margemMercado(f)) / u - 1e-9)
+          .ceil();
+      menor = menor == null ? dar : math.min(menor, dar);
+    }
+    return (
+      justo: justo,
+      sugerido: menor != null && menor < justo ? menor : justo,
+      teto: null,
+    );
+  }
+
+  /// A IA [f] ainda quer dar [da] por [quer] (lucro dela pela margem) e isso ainda vale para o
+  /// jogador (ganho dele > 0)? Pelo custo de reposição de agora.
+  bool _valeParaOsDois(int f, Oferta da, Oferta quer) =>
+      valorRecebido(f, quer) >=
+          valorDado(f, da) * (1 + margemMercado(f)) - 1e-6 &&
+      ganhoDe(kJogador, da: quer, recebe: da) > 0;
 
   /// [f] tira da mesa a proposta [id] dele. Devolve se tirou.
   bool retirarProposta(int id, int f) {
@@ -495,6 +597,14 @@ extension RegrasMercado on Partida {
   /// dois, e o 1º ataque a uma IA sai entre ~36 e ~45 s.
   void _mercadoAvancar(double dt) {
     _em.propostas.removeWhere((p) => tempo >= p.expira || !_noMercado(p.de));
+    // uma vez por segundo de jogo: a proposta de IA que deixou de valer para os dois sai da mesa
+    // (v0.25.0, pedido do dono: "tem até valor negativo": a IA pagava $23 por 10 aviões e, com você
+    // sob ataque, cada avião seu passou a valer $3). Só as do jogador ficam até ele tirar.
+    if ((tempo - dt).floor() != tempo.floor()) {
+      _em.propostas.removeWhere(
+        (p) => p.de != kJogador && !_valeParaOsDois(p.de, p.da, p.quer),
+      );
+    }
     if (!iaAtiva ||
         tempo < _em.p.inicioPropostasIA ||
         _em.propostas.any((p) => p.de != kJogador)) {
@@ -606,8 +716,7 @@ extension RegrasMercado on Partida {
           _cabeOferta(f, quer) &&
           _temOferta(kJogador, quer) &&
           _cabeOferta(kJogador, da) &&
-          valorRecebido(f, quer) >= valorDado(f, da) * (1 + m) - 1e-6 &&
-          ganhoDe(kJogador, da: quer, recebe: da) > 0) {
+          _valeParaOsDois(f, da, quer)) {
         out.add((da, quer));
       }
     }

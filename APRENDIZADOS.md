@@ -2,6 +2,14 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-16 — v0.25.0 (Mercado com preço, +20%, 2º empréstimo)
+- **Causa:** o dono mandou 5 prints: "dou 20 aviões ganho $60, dou 40 e ganho $20? Tem até valor negativo", "10 aviões por $100!?", o − e o + numa linha abaixo dos ícones; e pediu +20% nas compras e um 2º empréstimo "mais caro, mas calcule para não enriquecer fácil".
+- **Mudou:** `precoNoQuero`, `precoDaProposta` e `_valeParaOsDois` em `mercado.dart`; `segunda`, `proximoEhSegundo`, `jurosDoProximo` e `devidoTotal` em `economia.dart` (salvo com `div2`); na tela, `_ajustarPreco`, `_lado` numa linha só, selo com palavras e `_pegar`/`_divida` no banco; `BotaoJogo(justo:)`; o guia; a simulação `E9 preços`.
+- **Lição:** número sem unidade engana. O "+$60" era lucro sobre o valor justo, e o dono leu como o dinheiro que recebia. Selo de valor relativo leva a palavra ("lucro", "prejuízo") e a referência ("preço justo $40").
+- **Lição:** proposta de IA justa ao nascer pode deixar de ser, porque o `sobAtaque` muda o valor do avião a cada segundo. A mesa precisa ser reconferida enquanto a proposta vive, não só na hora de publicar.
+- **Lição:** o `FilledButton` do M3 reserva 48 px de altura (tapTargetSize padded) mesmo com `minimumSize` 32. Em linha apertada, `shrinkWrap` (`BotaoJogo(justo: true)`): só assim as duas dívidas couberam no banco na tela deitada.
+- **Lição (simulação):** +20% nos preços quase não muda quantas partidas de IAs acabam em 15 min (22 contra 23 de 48, com 4 jogadores), mas alonga as que se arrastam (mediana de 15,9 para 18,9 min). Com 24 sementes a mediana de 6 jogadores pulou 5 min; só com 48 a leitura ficou estável.
+
 ## 2026-12-15 — v0.24.0 (janelas escuras do jogo e cronômetro)
 - **Causa:** o dono escolheu V-A, B-B e J-B na galeria das janelas do jogo e pediu o cronômetro da sessão (coração com eletrocardiograma), com tempo de jogo programado, hora de Brasília e aviso sem encerrar.
 - **Mudou:** `estilo_jogo.dart` (peças das janelas escuras), `_PainelRitmo` e topo escuro em `jogo_screen.dart`, `_BancoDialog` reescrito, `jogadores_panel.dart` em placar, `services/tempo_sessao.dart` e `relogio_sessao.dart`. Testes do painel e da velocidade seguiram o layout novo; +11 testes.
@@ -84,8 +92,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Mudou:** `MapaPainter._contornoDuplo` (branco com borda escura, para o grupo de quem convida); `_PedidoEAvisos(velocidade:)` com 5 s (jogador) / 3 s (IAs), máx. 2.
 - **Medido (headless, jogador parado com 9999 aviões):** metade das facções some em 1 a 4 min (15 jogadores, normal/difícil) e no fácil quase tudo em 2 min: cada facção começa com 1 país, então um ataque certo a elimina. Base para o debate de duração da partida (não implementado).
 - **Lição:** tempo de tela de aviso é em segundos reais (`partida.tempo / velocidade`), nunca em segundos de jogo.
-
-## 2026-12-14 — v0.18.1 (cruzamento de aviões, rótulo da velocidade, menu em uma linha)
-- **Causa:** dois países mandando tudo um contra o outro chegavam cada um ao país vazio do outro e trocavam de dono sem fim.
-- **Mudou:** `Partida._cruzamentos` (esquadrões inimigos no mesmo par de países em sentidos contrários, com `progresso` somando 1 ou mais, anulam o menor; `Esquadrao.quantidade` virou mutável); botão `velocidade` com `Icons.speed` e itens "Velocidade do jogo: X"; `_Pequeno` com `FittedBox`.
-- **Lição:** em teste de menu da velocidade, o texto agora tem prefixo; `FittedBox(scaleDown)` + `softWrap:false` evita quebrar botão de uma linha. Não visto em aparelho.

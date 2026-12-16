@@ -126,6 +126,7 @@ class BotaoJogo extends StatelessWidget {
     this.cor = kVerde,
     this.contorno = false,
     this.altura = 44,
+    this.justo = false,
   });
 
   final String texto;
@@ -134,6 +135,10 @@ class BotaoJogo extends StatelessWidget {
   final Color cor;
   final bool contorno;
   final double altura;
+
+  /// Sem a margem de toque do Material (48 de altura): para linhas apertadas, como as duas dívidas
+  /// do banco na tela deitada.
+  final bool justo;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +158,8 @@ class BotaoJogo extends StatelessWidget {
             : cor.withValues(alpha: 0.35),
         disabledForegroundColor: kB54,
         minimumSize: Size(0, altura),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: justo ? 12 : 16),
+        tapTargetSize: justo ? MaterialTapTargetSize.shrinkWrap : null,
         shape: forma,
         elevation: 0,
         textStyle: estilo.copyWith(fontFamily: fonte),

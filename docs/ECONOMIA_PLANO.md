@@ -48,11 +48,14 @@ no mapa.**
 
 | Evolução | Efeito por nível (3 níveis) | Custo dos níveis | Negociável |
 |---|---|---|---|
-| **Fábrica** | +25% de aviões e +0,2 de dinheiro por segundo | 120, 240, 480 | sim |
-| **Infraestrutura** | aviões que **saem** do país voam +25% mais rápido (§3.1) | 80, 160, 320 | sim |
-| **Educação** | renda do país +35% e +10% de aviões, chegando em 60 s | 100, 200, 400 | **nunca** |
+| **Fábrica** | +25% de aviões e +0,2 de dinheiro por segundo | 144, 288, 576 | sim |
+| **Infraestrutura** | aviões que **saem** do país voam +25% mais rápido (§3.1) | 96, 192, 384 | sim |
+| **Educação** | renda do país +35% e +10% de aviões, chegando em 60 s | 120, 240, 480 | **nunca** |
 
 - Custos: o dobro do rascunho. Pelo preço do rascunho a IA comprava quase tudo e escolher não pesava (§14).
+  **+20% na v0.25.0** (pedido do dono: "tornar as coisas um pouco mais caras de compras, uns 20%"; eram 120/240/480,
+  80/160/320 e 100/200/400). Os exemplos de §4.1 com $80, $120, $138 e afins são das versões citadas neles. Como
+  mudar preço de novo: skill `modo-economia` §6.
 - **Conquistado, o território perde todas as evoluções e 60% do povo** (decisão do dono: é a revolta do povo; os 60%
   vêm da simulação). O povo volta aos poucos (cheio de novo em ~1,5 min).
 - A produção para no limite do país (99 aviões; sem Depósito no Economia, o limite não sobe): num país cheio, a Fábrica
@@ -161,9 +164,22 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   ("vira o 2º nível de Fábrica em Brasil · saem de Brasil 20") e cada IA pelo símbolo (acesa com anel verde se
   aceita; apagada com o quanto pediria, `previaProposta.porIA`). O texto das regras foi para o botão ?. Substitui
   as frases "Para você: dá ≈ …" da v0.21.2.
+- **Preço da sua proposta (v0.25.0, pedido do dono com prints):** "dou 20 aviões ganho $60, dou 40 e ganho $20? Tem
+  até valor negativo" e "10 aviões por $100!? Ajuste". O pedido ficava em $100 fosse quanto fosse o outro lado; o
+  selo "+$60" (lucro sobre o valor justo) foi lido como o dinheiro recebido; uma proposta de IA ficava na mesa com
+  prejuízo para o jogador depois que ele passava a estar sob ataque; e nada segurava um pedido que nenhuma IA paga.
+  Agora (`precoDaProposta`, `precoNoQuero`):
+  - **o preço se põe sozinho**: o lado do preço (o dinheiro; ou os aviões contra um nível) vai para o melhor para você
+    entre o **preço justo** (o que o outro lado vale para você, pelo custo de reposição) e o que alguma IA aceita
+    agora, sempre que muda o item ou a quantidade do outro lado. Ex.: 20 aviões → $40, 40 aviões → $80;
+  - **teto do pedido**: acima do que uma IA chegaria a pagar nunca (avião a $3 menos a margem da fácil, nível pelo
+    último nível): 10 aviões vão no máximo a $28, 40 a $114. O − e o + andam de 10 em 10 e param no teto;
+  - **selo com palavras**: "lucro $34", "prejuízo $10" ou "justo", e a linha diz o preço justo;
+  - **proposta de IA que deixa de valer para os dois sai da mesa** (conferido a cada 1 s de jogo, `_valeParaOsDois`);
+  - **o − e o + na mesma linha dos ícones**; em tela estreita os ícones encolhem.
 - **Tela:** botão da loja ao lado do dinheiro, com o número de propostas que você pode aceitar; avisos de proposta
-  aceita e de proposta nova para você. A proposta nova começa em "$160 por 1 nível de Fábrica" (uma IA de qualquer
-  nível que perca um 1º nível aceita). Desde a v0.21.1: a quantidade de aviões diz "N aviões" (era só o número, e o
+  aceita e de proposta nova para você. A proposta nova começa em dinheiro por 1 nível de Fábrica, com o preço posto
+  sozinho (até a v0.24.0, "$160"). Desde a v0.21.1: a quantidade de aviões diz "N aviões" (era só o número, e o
   dono leu como preço), o + para no que você tem, e uma linha verde ou laranja confere a proposta antes de pôr na mesa
   (`previaProposta`): quem aceitaria agora ou, se ninguém, quanto pede a IA mais barata. Ex.: 1 Infraestrutura por 1
   Fábrica nunca passa (a IA dá $80 à Infraestrutura e pede ≥ $126 pela Fábrica).
@@ -172,7 +188,7 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
 Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não há calote.
 
 - **Empréstimo:** do "banco" do jogo, de **até 1 minuto da renda** do momento, **um por vez** (só se pega outro depois
-  de quitar). O botão mostra quanto dá para pegar e quanto se vai dever.
+  de quitar). Desde a v0.25.0, com ele aberto, dá para pegar um 2º, menor e mais caro (§5.1). O botão mostra quanto dá para pegar e quanto se vai dever.
 - **Prazo de 2 min** (de jogo), **juros de 20%**: pega 100, deve 120.
 - **Inflação = juros que sobem a cada renovação** (+20 pontos): quem não paga no vencimento renova, com os juros sobre
   o que deve.
@@ -190,6 +206,26 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
   jogo, e os países dela ficam neutros com os aviões que têm.
 - O empréstimo é de até 1 min da renda **no momento em que se pega**: quem pega e depois perde países pode não ter como
   pagar. É o risco que a regra quer.
+
+### 5.1 O 2º empréstimo (v0.25.0, pedido do dono)
+"Quero poder tomar um segundo empréstimo. Mais caro, lógico, mas calcule para que também não seja tão vantagem a
+pessoa ir pegando empréstimo e ir melhorando as coisas e enriquecendo facilmente."
+
+- **Regra:** com o 1º aberto, dá para pegar um 2º, de **até 30 s da renda**, a **40%**, prazo de 2 min. Renovar soma os
+  mesmos 20 pontos (60%, depois 80%), e a 3ª falta de qualquer um dos dois termina o jogo. No máximo 2 abertos;
+  pagando o 1º, o próximo volta a ser o 1º (barato). A IA não pega o 2º. Números: `minutosDeRendaSegundo`,
+  `jurosSegundo`.
+- **A conta:** o empréstimo compra antes, e o que se ganha é o que a evolução rende no prazo. A que mais rende em
+  dinheiro é a Educação de 1º nível numa Potência: +0,525/s, chegando em 60 s, ~47 em 2 min sobre um preço de 120
+  (~39%). A Fábrica rende 0,2/s (17% em 2 min sobre 144); a Infraestrutura não rende dinheiro. O 1º empréstimo (20%)
+  vale para quem investe bem; o 2º (40%) **não se paga em dinheiro com nenhuma evolução**: serve para a pressa
+  (segurar um ataque, não perder uma chance), não para enriquecer.
+- **Metade do valor:** as duas dívidas juntas (1,2 + 0,7 = 1,9 min de renda) cabem nos 2 min de renda do prazo, sem
+  sobra: quem pega os dois passa os 2 min pagando. Com o 2º do mesmo tamanho do 1º, a soma (2,6 min) não caberia e
+  levaria quase sempre a uma falta.
+- **Tela:** com o 1º aberto, o banco mostra "PEGAR MAIS $X · juros de 40% (2º empréstimo)"; com os dois, uma linha
+  curta para cada (quanto deve, prazo, corações, Pagar e Renovar) e o botão de pegar apagado, que explica. O cartão
+  e o topo mostram o total; o topo, o vencimento mais perto.
 
 ## 6. Vitória e derrota
 - Vitória: **conquistar o mundo** (não resta inimigo vivo), igual ao jogo livre. Derrota: ficar sem território ou a
@@ -290,7 +326,7 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
 4. **Conquistar apaga todas as evoluções** do país: é a revolta do povo (15/12/2026).
 5. **Dívida** (15/12/2026; substitui o calote do rascunho): o limite é não ter como pagar. Prazo de 2 min a 20%;
    renovar soma juros (40%, depois 60%); a **3ª falta termina o jogo**. **Sem calote.** A inflação são esses juros que sobem.
-6. **Empréstimo de até 1 min de renda, um por vez** (15/12/2026).
+6. **Empréstimo de até 1 min de renda, um por vez** (15/12/2026). O 2º empréstimo, menor e mais caro, veio na decisão 18.
 7. **Mercado mundial** (15/12/2026): propostas abertas a quem não está em guerra; com aliado, troca direta de recursos;
    com neutro, só por dinheiro e **sem aviões**.
 8. **Avião por dinheiro entre aliados: pode, com limite** (a IA só vende o que sobra; 30 s entre trocas) (15/12/2026).
@@ -319,6 +355,13 @@ Regra do dono (15/12/2026): **o limite da dívida é não ter como pagar.** Não
     (era ×2; "para eu conquistar quero que apareça 150", e o dono da capital continua com os aviões reais). Escolhas
     do Claude dentro do pedido: avião a $3 sob ataque, preço no meio do ganho, conferir a mesa a cada 1 s; a 1ª
     proposta ficou em ~39 s de jogo (até 49 s), e não em até 45 s sempre, porque mais cedo nenhuma troca serve aos dois.
+
+18. **Mercado corrigido, preços +20% e 2º empréstimo** (16/12/2026, v0.25.0, com 5 prints): "corrija o mercado"
+    (preço que acompanha o que se dá, teto do pedido, selo com palavras, proposta de IA ruim sai da mesa; §4.1);
+    "uns 20% mais caras" as compras (§3); − e + na mesma linha dos ícones; "quero poder tomar um segundo empréstimo,
+    mais caro... calcule" (§5.1). Escolhas do Claude dentro do pedido, a confirmar: os 20% só nas evoluções (avião a
+    $2 e juros como estavam; as melhorias do Realista, pagas com aviões, não mudaram); o 2º empréstimo de 30 s a 40%
+    e a IA sem ele; o preço sugerido nunca te faz perder; teto pela fácil.
 
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
@@ -417,6 +460,22 @@ os números são direção, não valor exato. Tempo = segundos de jogo a 1×.
 - **Começo:** dinheiro inicial 120 não mudou a vantagem nem a duração de forma clara; ficou 0.
 - **Pesos da IA equilibrada** (Fábrica-Educação-Infraestrutura): 2-1-1, 1-1-1, 1-1-2 e 1-0,5-3 empatam nos duelos;
   mais Infraestrutura encurta a partida de 6 jogadores (20 → 13 a 18 min). Ficou 1-1-2.
+
+### 14.5 Preços +20% (v0.25.0, decisão 18; grupo `E9 preços`, 48 sementes, IAs normais)
+| Jogadores | Preços | Mediana | Acabam ≤ 15 min | ≤ 30 min | Gasto por IA |
+|---|---|---|---|---|---|
+| 4 | de antes (120/80/100) | 15,9 min | 23/48 | 44/48 | 4470 |
+| 4 | **+20%** (144/96/120) | 18,9 min | 22/48 | 41/48 | 5411 |
+| 6 | de antes | 16,4 min | 21/48 | 43/48 | 2902 |
+| 6 | **+20%** | 20,5 min | 19/48 | 37/48 | 3614 |
+
+- Quantas partidas acabam cedo quase não muda (−1 e −2 de 48, dentro do ruído); as que se arrastam ficam mais
+  longas. As IAs compram as mesmas evoluções (Fábrica 7,7, Infraestrutura 14,2, Educação 7,3 com 4 jogadores) e
+  gastam 20% a mais. Com 24 sementes a mediana de 6 jogadores pulou de 15,6 para 20,5 min e a de 4 nem mexeu:
+  mediana de partida curta ou arrastada pede 48 sementes.
+- As medianas "de antes" (~16 min) já são mais altas que as do §14.2 (13 a 15 min): as regras mudaram depois
+  (capital ×3, Mercado). A meta de 15 min do dono segue de pé para metade das partidas; a velocidade do jogo encurta o
+  relógio.
 
 ### 14.4 Velocidade (decisão 13)
 O botão de hoje (0,25× a 3×) acelera tudo, economia inclusive: renda, juros e prazos contam tempo de jogo. A escolha

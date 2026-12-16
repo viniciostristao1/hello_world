@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.25.0 — 2026-12-16
+- **Mercado corrigido:** ao montar a sua proposta, o preço se põe sozinho e acompanha o que você dá: 20 aviões pedem $40, 40 aviões pedem $80 (o preço justo, $2 por avião; se algum aliado paga mais, já vem o preço dele). O + do pedido para no máximo que uma IA pagaria: 10 aviões vão no máximo a $28, então "10 aviões por $100" não dá mais. O selo diz com palavras: "lucro $34", "prejuízo $10" ou "justo", e a linha mostra o preço justo. Proposta de IA que fica ruim para você (por exemplo, quando você passa a estar sob ataque e cada avião seu vale $3) sai da mesa. O − e o + ficam na mesma linha dos ícones.
+- **Evoluções 20% mais caras:** Fábrica $144, $288 e $576; Infraestrutura $96, $192 e $384; Educação $120, $240 e $480.
+- **2º empréstimo:** com o 1º aberto, o banco oferece mais (até 30 s da sua renda) a 40%, com prazo de 2 min. É caro de propósito: nenhuma evolução devolve 40% do preço em 2 min, então ele serve para a pressa, não para enriquecer. Com os dois abertos, cada um tem a sua linha com Pagar e Renovar, e o topo mostra o total.
+
 ## v0.24.0 — 2026-12-15
 - **Janelas do jogo no estilo novo (as que você escolheu):** o topo do jogo ficou escuro. A velocidade do jogo e a dos aviões novos viraram um botão só, que abre o painel Ritmo com as duas em pílulas (V-A). O Banco tem o cartão dourado, a linha do prazo e corações para as chances (B-B). Os Jogadores viraram placar: você na lista, barra de territórios, aliança marcada na borda e botões redondos de aliar (ou reforços) e guerra (J-B).
 - **Coração no canto de baixo à direita:** mostra há quanto tempo você está jogando desde que abriu o jogo (pausas contam; abrir de novo zera). Tocando nele, você escolhe quanto quer jogar (5 a 60 min) e vê a hora de Brasília em que acaba. No último minuto aparece "Falta 1 minuto" com a contagem grande; no fim, só o aviso "Terminou seu tempo. Bom descanso!" (o jogo não para).
@@ -71,8 +76,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 ## v0.18.2 — 2026-12-14
 - **Convite de aliança:** os países de quem convida (e do aliado dele, se a dupla convida o terceiro) pulsam com contorno branco de borda escura, que aparece em qualquer cor de país. Antes era amarelo e sumia sobre países amarelos.
 - **Avisos de aliança/guerra menos poluídos:** no máximo 2 de uma vez, fonte menor, e somem em 3 s (entre IAs) ou 5 s (se envolve você), contados em segundos de verdade, não de jogo (antes eram 3 avisos por 8 s de jogo: a 0,5× passavam de 15 s na tela).
-
-## v0.18.1 — 2026-12-14
-- **Aviões que se cruzam se anulam:** se dois países inimigos mandam aviões um contra o outro, os grupos se encontram no ar e o menor some; só o saldo do maior segue e ataca. Chega de dois países trocando de dono sem parar. Aliados não se anulam.
-- **Botão de velocidade com explicação:** ícone de velocímetro e, no menu, "Velocidade do jogo: 1×" (como "Aviões novos" no botão do avião).
-- **Menu inicial:** CAMPANHA, DESAFIO DO DIA e RECORDES ficam numa linha só (o texto encolhe se faltar largura).

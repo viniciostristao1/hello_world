@@ -31,9 +31,9 @@ class ParametrosEconomia {
     this.rendaPorEducacao = 0.35,
     this.producaoPorEducacao = 0.10,
     this.rampaEducacao = 60,
-    this.custoFabrica = const [120, 240, 480],
-    this.custoInfra = const [80, 160, 320],
-    this.custoEducacao = const [100, 200, 400],
+    this.custoFabrica = const [144, 288, 576],
+    this.custoInfra = const [96, 192, 384],
+    this.custoEducacao = const [120, 240, 480],
     this.povoNaConquista = 0.4,
     this.recuperacaoPovo = 1 / 90,
     this.dinheiroInicial = 0,
@@ -42,6 +42,8 @@ class ParametrosEconomia {
     this.jurosPorRenovacao = 0.2,
     this.faltasFimDeJogo = 3,
     this.minutosDeRenda = 1,
+    this.minutosDeRendaSegundo = 0.5,
+    this.jurosSegundo = 0.4,
     this.iaUsaEmprestimo = true,
     this.pesosIA = const (fabrica: 1, educacao: 1, infra: 2),
     this.valorAviao = 2,
@@ -76,7 +78,9 @@ class ParametrosEconomia {
   final double rampaEducacao;
 
   /// Custo de cada nível, em ordem (o tamanho da lista é o nível máximo). O dobro do rascunho: pelo
-  /// preço do rascunho a IA comprava quase tudo e escolher não pesava (plano §14).
+  /// preço do rascunho a IA comprava quase tudo e escolher não pesava (plano §14). +20% na v0.25.0
+  /// (pedido do dono: "uns 20% mais caras"; eram 120/240/480, 80/160/320 e 100/200/400). Para mudar
+  /// preço de novo: skill `modo-economia` §6.
   final List<int> custoFabrica;
   final List<int> custoInfra;
   final List<int> custoEducacao;
@@ -95,6 +99,16 @@ class ParametrosEconomia {
   final double jurosPorRenovacao;
   final int faltasFimDeJogo;
   final double minutosDeRenda;
+
+  /// O 2º empréstimo (v0.25.0, pedido do dono: "mais caro, lógico, mas que não seja tão vantagem ir
+  /// pegando empréstimo e enriquecendo"): só com o 1º aberto, até [minutosDeRendaSegundo] da renda,
+  /// a [jurosSegundo] (renovar soma os mesmos +20 pontos: 60%, depois 80%). A conta (plano §5.1): o
+  /// investimento que mais rende devolve ~39% do preço em 2 min (Educação 1 numa Potência, com os 60 s
+  /// de chegada); 40% em 2 min não se paga em dinheiro: serve para a pressa (defesa, ataque), não para
+  /// enriquecer. Metade do valor: as duas dívidas juntas (1,2 + 0,7 min de renda) cabem nos 2 min de
+  /// renda, sem sobra. A IA não pega o 2º.
+  final double minutosDeRendaSegundo;
+  final double jurosSegundo;
 
   /// Simulação: a IA pega empréstimo para investir.
   final bool iaUsaEmprestimo;
@@ -191,6 +205,7 @@ class EstadoEconomia {
   EstadoEconomia(int faccoes, int territorios)
     : dinheiro = List.filled(faccoes, 0.0),
       divida = List.filled(faccoes, null),
+      segunda = List.filled(faccoes, null),
       niveis = {
         for (final e in Evolucao.values) e: List.filled(territorios, 0),
       },
@@ -209,7 +224,12 @@ class EstadoEconomia {
   ParametrosEconomia p = const ParametrosEconomia();
 
   final List<double> dinheiro;
+
+  /// O 1º empréstimo aberto de cada facção.
   final List<Divida?> divida;
+
+  /// O 2º empréstimo (só do jogador; pego com o 1º aberto, v0.25.0). Pode ficar sozinho se o 1º é pago.
+  final List<Divida?> segunda;
   final Map<Evolucao, List<int>> niveis;
 
   /// Educação que já faz efeito (sobe até o nível comprado em `rampaEducacao` segundos).
@@ -262,6 +282,10 @@ class EstadoEconomia {
       for (final d in divida)
         d == null ? null : [d.devido, d.vence, d.faltas, d.renovar],
     ],
+    'div2': [
+      for (final d in segunda)
+        d == null ? null : [d.devido, d.vence, d.faltas, d.renovar],
+    ],
     'niv': {for (final e in Evolucao.values) e.name: niveis[e]},
     'edu': educacaoEfetiva,
     'povo': povo,
@@ -293,14 +317,17 @@ class EstadoEconomia {
     }
 
     dinheiro.setAll(0, nums('din', dinheiro.length));
+    Divida? umaDivida(List? d) => d == null
+        ? null
+        : (Divida((d[0] as num).toDouble(), (d[1] as num).toDouble())
+            ..faltas = d[2] as int
+            ..renovar = d[3] as bool);
     final div = j['div'] as List;
+    // 2º empréstimo (v0.25.0): salvo antigo não tem
+    final div2 = (j['div2'] as List?) ?? List.filled(segunda.length, null);
     for (var f = 0; f < divida.length; f++) {
-      final d = div[f] as List?;
-      divida[f] = d == null
-          ? null
-          : (Divida((d[0] as num).toDouble(), (d[1] as num).toDouble())
-              ..faltas = d[2] as int
-              ..renovar = d[3] as bool);
+      divida[f] = umaDivida(div[f] as List?);
+      segunda[f] = umaDivida(div2[f] as List?);
     }
     final niv = j['niv'] as Map<String, dynamic>;
     for (final e in Evolucao.values) {
@@ -406,36 +433,64 @@ extension RegrasEconomia on Partida {
     return true;
   }
 
-  /// Quanto [f] pode pegar emprestado agora (até `minutosDeRenda` da renda; 0 com dívida aberta).
-  double limiteEmprestimo(int f) => _eco.divida[f] != null
-      ? 0
-      : (rendaDe(f) * 60 * _eco.p.minutosDeRenda).floorToDouble();
+  /// O próximo empréstimo de [f] é o 2º (o 1º está aberto)?
+  bool proximoEhSegundo(int f) => _eco.divida[f] != null;
 
-  /// Pega o empréstimo inteiro que cabe. Devolve o valor (0 se não pôde).
+  /// Quanto [f] pode pegar emprestado agora: sem dívida, o 1º (até `minutosDeRenda` da renda); com
+  /// o 1º aberto, o 2º (até `minutosDeRendaSegundo`); com os dois, nada.
+  double limiteEmprestimo(int f) {
+    if (_eco.divida[f] == null) {
+      return (rendaDe(f) * 60 * _eco.p.minutosDeRenda).floorToDouble();
+    }
+    if (_eco.segunda[f] != null) return 0;
+    return (rendaDe(f) * 60 * _eco.p.minutosDeRendaSegundo).floorToDouble();
+  }
+
+  /// Juros do próximo empréstimo de [f] (20% o 1º, 40% o 2º).
+  double jurosDoProximo(int f) =>
+      proximoEhSegundo(f) ? _eco.p.jurosSegundo : _eco.p.jurosIniciais;
+
+  /// Pega o próximo empréstimo inteiro que cabe (o 1º ou, com ele aberto, o 2º). Devolve o valor (0
+  /// se não pôde).
   double pegarEmprestimo(int f) {
     if (!economia || acabou) return 0;
     final v = limiteEmprestimo(f);
     if (v < 1) return 0;
+    final segunda = proximoEhSegundo(f);
+    final d = Divida(v * (1 + jurosDoProximo(f)), tempo + _eco.p.prazoDivida);
+    if (segunda) {
+      _eco.segunda[f] = d;
+    } else {
+      _eco.divida[f] = d;
+    }
     _eco.dinheiro[f] += v;
-    _eco.divida[f] = Divida(
-      v * (1 + _eco.p.jurosIniciais),
-      tempo + _eco.p.prazoDivida,
-    );
     _eco.emprestimos[f]++;
     return v;
   }
 
-  /// Paga a dívida antes do vencimento. Devolve se pagou.
-  bool pagarDivida(int f) {
-    final d = _eco.divida[f];
+  /// A dívida [segunda] (o 2º empréstimo) ou o 1º de [f].
+  Divida? dividaDe(int f, {bool segunda = false}) =>
+      segunda ? _eco.segunda[f] : _eco.divida[f];
+
+  /// Quanto [f] deve ao todo (os dois empréstimos).
+  double devidoTotal(int f) =>
+      (_eco.divida[f]?.devido ?? 0) + (_eco.segunda[f]?.devido ?? 0);
+
+  /// Paga a dívida (o 1º empréstimo ou, com [segunda], o 2º) antes do vencimento. Devolve se pagou.
+  bool pagarDivida(int f, {bool segunda = false}) {
+    final d = dividaDe(f, segunda: segunda);
     if (d == null || _eco.dinheiro[f] < d.devido) return false;
-    _quitar(f, d);
+    _quitar(f, d, segunda);
     return true;
   }
 
-  void _quitar(int f, Divida d) {
+  void _quitar(int f, Divida d, bool segunda) {
     _eco.dinheiro[f] -= d.devido;
-    _eco.divida[f] = null;
+    if (segunda) {
+      _eco.segunda[f] = null;
+    } else {
+      _eco.divida[f] = null;
+    }
     if (f == kJogador) {
       _eco.eventos.add(
         EventoEconomia(EventoDivida.paga, tempo, d.devido, d.faltas),
@@ -445,8 +500,8 @@ extension RegrasEconomia on Partida {
 
   /// [f] pede para renovar no próximo vencimento em vez de pagar (conta como falta), ou desiste.
   /// Devolve se havia dívida.
-  bool pedirRenovacao(int f, bool renovar) {
-    final d = _eco.divida[f];
+  bool pedirRenovacao(int f, bool renovar, {bool segunda = false}) {
+    final d = dividaDe(f, segunda: segunda);
     if (d == null) return false;
     d.renovar = renovar;
     return true;
@@ -471,26 +526,29 @@ extension RegrasEconomia on Partida {
       }
     }
     for (var f = 0; f < faccoes; f++) {
-      final d = e.divida[f];
-      if (d == null || tempo < d.vence) continue;
-      if (!d.renovar && e.dinheiro[f] >= d.devido) {
-        _quitar(f, d);
-        continue;
-      }
-      d.faltas++;
-      e.faltasTotais[f]++;
-      if (d.faltas >= e.p.faltasFimDeJogo) {
-        _falir(f);
-        continue;
-      }
-      // 1ª falta: +40%; 2ª: +60% (20% iniciais + 20 pontos por renovação)
-      d.devido *= 1 + e.p.jurosIniciais + e.p.jurosPorRenovacao * d.faltas;
-      d.vence += e.p.prazoDivida;
-      d.renovar = false;
-      if (f == kJogador) {
-        e.eventos.add(
-          EventoEconomia(EventoDivida.renovada, tempo, d.devido, d.faltas),
-        );
+      for (final segunda in const [false, true]) {
+        final d = segunda ? e.segunda[f] : e.divida[f];
+        if (d == null || tempo < d.vence) continue;
+        if (!d.renovar && e.dinheiro[f] >= d.devido) {
+          _quitar(f, d, segunda);
+          continue;
+        }
+        d.faltas++;
+        e.faltasTotais[f]++;
+        if (d.faltas >= e.p.faltasFimDeJogo) {
+          _falir(f);
+          break;
+        }
+        // 1º: +40% na 1ª falta, +60% na 2ª (20% iniciais + 20 pontos por renovação); 2º: 60%, 80%
+        final base = segunda ? e.p.jurosSegundo : e.p.jurosIniciais;
+        d.devido *= 1 + base + e.p.jurosPorRenovacao * d.faltas;
+        d.vence += e.p.prazoDivida;
+        d.renovar = false;
+        if (f == kJogador) {
+          e.eventos.add(
+            EventoEconomia(EventoDivida.renovada, tempo, d.devido, d.faltas),
+          );
+        }
       }
     }
     _mercadoAvancar(dt);
@@ -501,6 +559,7 @@ extension RegrasEconomia on Partida {
   void _falir(int f) {
     _eco.faliuEm[f] = tempo;
     _eco.divida[f] = null;
+    _eco.segunda[f] = null;
     _eco.dinheiro[f] = 0;
     if (f == kJogador) {
       _eco.jogadorFaliu = true;

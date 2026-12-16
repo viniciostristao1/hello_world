@@ -228,9 +228,9 @@ class ComoJogarEconomia extends StatelessWidget {
                       'A IA aceita se ganhar com a troca: a fácil quer ${pct(p.margemMercado.facil)} '
                       'de lucro, a normal ${pct(p.margemMercado.normal)} e a difícil '
                       '${pct(p.margemMercado.dificil)}. As propostas das IAs só aparecem se valem '
-                      'para os dois, e dividem o ganho com você: o selo verde em cada uma diz '
-                      'quanto você ganha ("+\$30"). '
-                      'Na sua proposta, dá para pedir mais (até o mínimo da IA).',
+                      'para os dois, e dividem o ganho com você: o selo de cada uma diz o seu lucro '
+                      '("lucro \$30") perto do preço justo, o que vale para você o outro lado. Se '
+                      'deixa de valer para você (ex.: você passa a estar sob ataque), ela sai da mesa.',
                     ),
                     _Item(
                       'Onde está a vantagem',
@@ -253,8 +253,11 @@ class ComoJogarEconomia extends StatelessWidget {
                       'Os aviões que você dá saem dos seus 2 países com mais aviões, no máximo a '
                       'metade de cada (nenhum fica vazio), nunca de país sob ataque, e só quando a '
                       'troca acontece; a proposta mostra de onde ("Brasil 20 · Argentina 10"). Ao '
-                      'montar a sua, o selo diz quanto você ganha ou perde, e cada IA aparece pelo '
-                      'símbolo: acesa se aceita agora, apagada com o quanto pediria.',
+                      'montar a sua, o preço se põe sozinho (o dinheiro; ou os aviões contra um '
+                      'nível): o melhor para você entre o preço justo e o que alguma IA paga agora. '
+                      'O − e o + mudam o preço, até o máximo que uma IA chegaria a pagar. Cada IA '
+                      'aparece pelo símbolo: acesa se aceita agora, apagada com o quanto pagaria ou '
+                      'pediria.',
                     ),
                     _P(
                       'Quando abre: as IAs aceitam propostas desde que começam a jogar (fácil aos '
@@ -284,6 +287,15 @@ class ComoJogarEconomia extends StatelessWidget {
                     _P(
                       'Guarde uns ${pct(guardar)} da renda até o prazo: com o dinheiro na mão, a '
                       'dívida se paga sozinha.',
+                    ),
+                    _P(
+                      'Com um aberto, dá para pegar um 2º: até '
+                      '${(p.minutosDeRendaSegundo * 60).round()} s da renda, a '
+                      '${pct(p.jurosSegundo)} (renovando, ${pct(p.jurosSegundo + p.jurosPorRenovacao)} '
+                      'e ${pct(p.jurosSegundo + 2 * p.jurosPorRenovacao)}). É caro de propósito: '
+                      'nenhuma evolução devolve ${pct(p.jurosSegundo)} do preço em '
+                      '${(p.prazoDivida / 60).round()} min, então ele não enriquece ninguém; serve '
+                      'para a pressa (segurar um ataque, não perder uma chance).',
                     ),
                     _P(
                       'Sem o dinheiro no prazo, a dívida renova e cresce '
