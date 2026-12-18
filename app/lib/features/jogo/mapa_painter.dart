@@ -49,16 +49,17 @@ class Efeitos {
   /// "10 → 9 → 8 …" apareça enquanto os aviões chegam. Se o dono muda, conta até 0 antes de trocar.
   ///
   /// [defesa] multiplica o número (modo realista, alvos que não são seus nem de aliados): mostra o
-  /// que basta superar para conquistar.
-  int numero(Partida p, int i, {double defesa = 1}) {
+  /// que basta superar para conquistar. [guarda]: aviões de guarda somados antes de multiplicar (o
+  /// último território de quem não é seu nem aliado, v0.29.0).
+  int numero(Partida p, int i, {double defesa = 1, double guarda = 0}) {
     final real = p.estado[i].tropas;
     final m = _mostrado[i];
     if (m == null) {
       _donoVisto[i] = p.estado[i].dono;
       _mostrado[i] = real;
-      return (real * defesa).floor();
+      return ((real + guarda) * defesa).floor();
     }
-    return (m * defesa).floor();
+    return ((m + guarda) * defesa).floor();
   }
 
   /// Avança as contagens (chamar uma vez por quadro, antes de desenhar).
@@ -214,11 +215,27 @@ class MapaPainter extends CustomPainter {
         _sinalAliado(canvas, pos, r);
       }
       if (partida.numeroVisivel(i)) {
+        final fonte = (r * 1.3).clamp(8.0, 18.0);
+        final meu = e.dono != kNeutro && partida.aliados(kJogador, e.dono);
+        final g = partida.guardaEm(i);
         final tp = _numero(
-          efeitos.numero(partida, i, defesa: _defesaVista(i)),
-          (r * 1.3).clamp(8.0, 18.0),
+          efeitos.numero(
+            partida,
+            i,
+            defesa: _defesaVista(i),
+            guarda: meu ? 0 : g,
+          ),
+          fonte,
         );
         tp.paint(canvas, pos + Offset(-tp.width / 2, r));
+        if (g >= 0.5) {
+          _escudo(
+            canvas,
+            pos + Offset(tp.width / 2 + 2, r),
+            fonte,
+            meu ? g.floor() : null,
+          );
+        }
       }
     }
   }
@@ -284,16 +301,51 @@ class MapaPainter extends CustomPainter {
   }
 
   /// Defesa que multiplica o número mostrado: só em território que o jogador atacaria (neutro ou de
-  /// quem não é aliado). No seu e nos de aliados aparece a tropa real. No Simples, só a capital
-  /// (×[kDefesaCapital], v0.21.2: o dono quer ver os 150 que derrubam uma capital de 50); no Realista
-  /// e no Economia, também o tipo e a Fortaleza.
+  /// quem não é aliado). No seu e nos de aliados aparece a tropa real. No Simples, 1 (a guarda do
+  /// último território entra somada, v0.29.0); no Realista e no Economia, o tipo e a Fortaleza.
   double _defesaVista(int i) {
     final d = partida.estado[i].dono;
     if (d != kNeutro && partida.aliados(kJogador, d)) return 1;
-    if (!partida.realista && !partida.economia) {
-      return partida.ehCapital(i) ? kDefesaCapital : 1;
-    }
+    if (!partida.realista && !partida.economia) return 1;
     return partida.defesaDe(i);
+  }
+
+  /// Escudo da guarda (v0.29.0) ao lado do número, no último território de cada um. No seu e nos de
+  /// aliados, com quantos aviões de guarda há ([n]); nos outros, só o escudo (o número já a soma).
+  void _escudo(Canvas canvas, Offset canto, double fonte, int? n) {
+    final h = fonte * 0.95;
+    final w = h * 0.8;
+    final y = canto.dy + fonte * 0.18;
+    final x = canto.dx;
+    final escudo = Path()
+      ..moveTo(x, y)
+      ..lineTo(x + w, y)
+      ..lineTo(x + w, y + h * 0.5)
+      ..quadraticBezierTo(x + w, y + h * 0.85, x + w / 2, y + h)
+      ..quadraticBezierTo(x, y + h * 0.85, x, y + h * 0.5)
+      ..close();
+    canvas.drawPath(escudo, Paint()..color = const Color(0xFFFFD54F));
+    canvas.drawPath(
+      escudo,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = const Color(0xFF3E2723),
+    );
+    if (n == null) return;
+    final tp = TextPainter(
+      text: TextSpan(
+        text: '$n',
+        style: TextStyle(
+          color: const Color(0xFFFFE082),
+          fontSize: fonte * 0.75,
+          fontWeight: FontWeight.w800,
+          shadows: const [Shadow(blurRadius: 2, color: Colors.black)],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(x + w + 2, y + (h - tp.height) / 2));
   }
 
   /// Sinal de aliado: bolinha azul com um visto, no canto do emblema (só nos países de aliados).

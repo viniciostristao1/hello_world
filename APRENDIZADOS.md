@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-18 — v0.29.0 (guarda do último país, IAs pelos neutros, fronteiras reais)
+- **Causa:** o dono viu países sem dono a partida inteira e pediu (18/12/2026): IAs com menos de 3 países só em neutros (defesa e retaliação por cima), reserva em casa, "regra do 1 território" com 50 aviões que só defendem no lugar da capital ×3 (para todos, todos os modos), IAs começando aos 20/15/8 s e as divisas do Economia com cara de fronteira (a da Rússia tinha dois cortes).
+- **Mudou:** `kGuardaMax`/`kGuardaPorSeg`, `guarda` por facção (refaz em `avancar`, cai primeiro em `_chegada`, zera na conquista, no jogo salvo), `guardaEm`, `guardaMaxima` (`capitalNoComeco` a multiplica), `forcaDefesa`; `defesaDe` sem a capital; `alvoDaIA` com `kExpansaoIA`, `_agrideDe` e `emGuerra`; `planoDaIA` e `enviar(reserva:)` com `kReservaIA` (`_paraAtacar`); `_defender` soma a guarda; `graca` 20/15/8; painel: `numero(guarda:)` e `_escudo`; guia do Economia. Gerador: `--estados` (admin-1), `fronteira`, `turva`, `regiao`, `recorta`, novo `dividir`.
+- **Lição:** a causa dos neutros parados era a regra do "manda tudo": a IA que ataca esvazia a origem, então o país de outra IA (2 ou 3 aviões) era sempre mais barato que um neutro de 20; a guarda e a reserva tiram essa isca.
+- **Lição:** `dart format` no `partida_test.dart` inteiro de novo (480 linhas de ruído); voltei com `git checkout` e reapliquei só os trechos. Formatar só arquivos pequenos ou o trecho novo à parte.
+- **Medido (plano do Economia, seção 15.11; grupo `G1`, só IAs, 24 sementes, antes = cópia da v0.28.0):** neutros aos 10 min de 11–23 para 0–8; IAs vivas aos 5 min com 15 jogadores de 6–11 para 13–14; duração muda pouco (−5 a +3 min), encurta onde se arrastava (Simples 15 jog. difícil 25,6 → 14,9 min). A bateria passou de 1:45 para 8:50 na VPS (mais IAs vivas por mais tempo = mais jogadas por passo).
+
 ## 2026-12-16 — v0.28.0 (Mercado vivo, M1 a M4)
 - **Causa:** pedido do dono ("o mais real possível", várias propostas, preço que anda, IAs entre si); plano no `docs/ECONOMIA_PLANO.md` §15, "concordo com tudo" do dono.
 - **Mudou:** `EstadoEconomia.indice` (avião, Fábrica, Infra; base 1 / 0,85 / 0,85) que anda a cada troca (`_moverIndice`, 4% × min(1, V ÷ 100)) e volta com meia-vida de 120 s; nível pelo destino × índice (`precoNivelPara`); a IA decide pelo valor dela (`valorRecebido`, `valorDado(para:)`), propõe sem escolher para quem (até 2 por IA, mesa 3, `_alguemPode`) e aceita as das outras; reserva (`dinheiroLivre`, `avioesPrometidos`, também em `evoluir`); `ajustarProposta`; retirada da sua por mercado 30% contra e por dívida; espera de 60 s para revender nível (`nivelEm`, `esperaRevenda`); jogo salvo com `idx`, `nivEm`, `aMercado` e `ganho0`.
@@ -91,8 +98,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Causa:** o dono achou difícil segurar o dedo para escolher 50% e pediu duplo clique ou dois toques no mesmo país, em todos os modos.
 - **Mudou:** `_toque` (2º toque no marcado põe `_fracao` em 0,5; o 3º desmarca), `_segurar` sem `showMenu` (só marca com 100%), faixa explicando o 2º toque; testes do duplo clique, do toque devagar e do segurar no automático.
 - **Decisões minhas:** contar toques em vez de usar `onDoubleTap` (que seguraria todo toque simples por ~0,3 s à espera do segundo); manter o segurar marcando, porque com o automático o toque divide os aviões e o ⬆ precisa de um país marcado.
-
-## 2026-12-15 — v0.19.0 (modo Economia, fases 1 e 2)
-- **Causa:** plano `docs/ECONOMIA_PLANO.md` aprovado pelo dono ("pode aplicar tudo") depois das simulações; regras no `economia.dart` (parte de `partida.dart`), tela na `jogo_screen.dart`.
-- **Mudou:** `_Caixa` (dinheiro e dívida no topo, pisca na última chance; toque abre `_BancoDialog`), `_EvolucoesDialog` pelo ⬆, avisos de `EventoEconomia` (paga/renovada) junto dos da diplomacia e alerta sonoro na renovação, fim "Dívida impagável", recordes fora; `EstadoEconomia.toJson/carregar` no jogo salvo (`eco`); menu com Economia (neblina sim, só "Sem limite"); painel com dinheiro e legenda; número com defesa no mapa.
-- **Lição:** na tela deitada do celular (~360 de altura) diálogo com lista em pé esconde o fim: botões vão para `actions` e opções lado a lado (pego por teste de toque que "não acertava o widget" e confirmado na prévia em PNG).

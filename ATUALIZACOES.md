@@ -2,6 +2,12 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.29.0 — 2026-12-18
+- **Guarda do último país (todos os modos, você também):** quem fica com um país só tem nele 50 aviões de guarda, além dos seus. Eles só defendem: caem primeiro quando o país é atacado e se refazem 1 por segundo. Para atacar, só valem os aviões que o país produz. Um escudo ao lado do número mostra a guarda: no seu país e no de aliados, com quantos aviões de guarda há; no dos rivais, o número já vem somado. Substitui a capital ×3.
+- **As IAs começam pelos países sem dono:** enquanto têm menos de 3 países, só atacam países sem dono (ou quem as está atacando ou em guerra com elas). Ao atacar, deixam um quarto dos aviões em casa.
+- **As IAs começam a jogar mais cedo:** fácil aos 20 s, normal aos 15 s e difícil aos 8 s (eram 30, 25 e 20).
+- **Mapa do Economia com fronteiras de verdade:** as divisas de Rússia, EUA, Canadá, Brasil, Austrália e China seguem os limites reais dos estados (na China, as serras do oeste), e as retas compridas viraram linhas irregulares. A divisa da Rússia com dois cortes foi corrigida. Algumas partes mudaram de tamanho: o Brasil Norte e a Sibéria cresceram, o EUA Oeste diminuiu.
+
 ## v0.28.0 — 2026-12-16
 - **Mercado vivo:** cada coisa tem um preço de mercado, na linha do alto da janela do Mercado: o avião (começa em $2) e os níveis de Fábrica e de Infraestrutura (começam em 85% do custo de construir). O preço sobe quando muitos procuram e desce quando sobra oferta, um pouco a cada troca, e volta ao normal com o tempo; a seta mostra para onde andou.
 - **Nível pelo destino:** um nível comprado custa o do nível que ele vira no seu país, a preço de mercado. Se vira o seu 2º nível de Fábrica, custa 85% de $288 ($245), não mais os $166 de antes: comprar sai uns 15% mais barato que construir, sem o desconto de empilhar.
@@ -72,10 +78,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 
 ## v0.19.1 — 2026-12-15
 - **Enviar metade ficou mais fácil (todos os modos):** toque no seu país e **toque nele de novo** (rápido, como um duplo clique, ou devagar): passa a mandar só **50%** dos aviões; depois toque no destino. Um 3º toque desmarca. Não precisa mais segurar o dedo e escolher num menu; segurar agora só marca o país (útil com o modo automático).
-
-## v0.19.0 — 2026-12-15
-- **Modo Economia (novo):** no passo 3 do NOVO JOGO, ao lado de Simples e Realista. É o Realista (tipos de país, neblina, número com defesa) com **dinheiro**: cada país rende por segundo, e o dinheiro aparece no topo.
-  - **Evoluções**, pagas com dinheiro (não com aviões): marque um país seu e toque no ⬆. **Fábrica** (+25% de aviões), **Infraestrutura** (aviões que saem dali voam 25% mais rápido) e **Educação** (+35% de dinheiro e +10% de aviões, chega em 1 min), 3 níveis cada.
-  - **Revolta:** conquistado, o país perde as evoluções e 60% do povo (rende menos até se recuperar).
-  - **Banco** (toque no dinheiro): empréstimo de até 1 minuto da sua renda, a 20%, para pagar em 2 min. Sem dinheiro no vencimento, a dívida renova a 40% e depois a 60%; **a 3ª falta termina o jogo**. Dá para pagar antes ou renovar de propósito.
-  - Partida sem limite de tempo; fora dos recordes nesta versão (entrou na v0.20.0). O painel Jogadores mostra o dinheiro de cada um (com neblina, só o seu e o dos aliados).

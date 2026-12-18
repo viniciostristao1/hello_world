@@ -29,16 +29,31 @@ nem Índia/Paquistão). A medição com o mapa de verdade está na §5.1; as dec
 - **Alternativa, não recomendada agora:** Natural Earth **admin-1** (estados) agrupados. A divisão fica com os limites
   reais, mas é mais um arquivo para baixar, e o contorno de fora dos estados não bate ponto a ponto com o admin-0: sobram
   frestas com os vizinhos. É mais código para ajustar.
-- **Os cortes** (testados no protótipo da simulação, §5; prévia aproximada na conversa de 16/12/2026):
+- **Fronteiras reais desde a v0.29.0** (pedido do dono, 18/12/2026: "quero uma noção de realidade, nem que seja
+  simulando fronteira, turvando", aceitando partes de tamanhos diferentes). Na v0.27.0 a Rússia tinha uma divisa com
+  dois cortes (uma corda solta entre a Sibéria e o Extremo Oriente) e as outras eram retas. Agora o gerador baixa
+  também o admin-1 (`--estados`, obrigatório com `--dividir`) e, para cada corte:
+  1. junta os estados de cada parte (`DIVISOES`: campo do admin-1 e grupos);
+  2. pega a fronteira comum mais longa (`fronteira`);
+  3. turva os trechos retos com mais de 1° (`turva`), como o 60°N do Canadá. É um deslocamento do ponto do meio, com
+     sorteio fixo por país (`divisa-<id>`), e o resto da fronteira fica como é;
+  4. recorta o contorno do admin-0 por essa linha (`regiao` e `recorta`). O contorno de fora não muda e não sobra
+     fresta com os vizinhos. As pontas do corte saem do país por pontos escritos à mão (`ini` e `fim`), e um
+     cruzamento fora da linha é erro.
+- **Os cortes** (v0.27.0 por meridiano e paralelo, protótipo no §5; v0.29.0 pelos estados):
 
-| País | Corte | Partes (id · nome) | Países pequenos que já entram juntos hoje |
+| País | Corte (v0.27.0 → v0.29.0) | Partes (id · nome) | Países pequenos que já entram juntos hoje |
 |---|---|---|---|
-| Rússia | 60°L (Urais) e 110°L | `RUS` Rússia Europeia · `RUS_SIB` Sibéria · `RUS_ORI` Extremo Oriente | UKR, BLR, FIN, EST, LVA, LTU, MDA, GEO, ARM, AZE → Rússia Europeia |
-| EUA | 100°O | `USA` EUA Leste · `USA_O` EUA Oeste (com Alasca e Havaí) | — |
-| Canadá | 60°N (o limite real dos territórios do norte) | `CAN` Canadá Sul · `CAN_N` Canadá Norte | — |
-| Brasil | 10°S | `BRA` Brasil Sul · `BRA_N` Brasil Norte (com o Nordeste) | VEN, GUY, SUR → Norte; PRY, URY → Sul |
-| Austrália | 129°L (o limite real da Austrália Ocidental) | `AUS` Austrália Oriental · `AUS_O` Austrália Ocidental | NZL → Oriental |
-| China | 100°L | `CHN` China Leste · `CHN_O` China Oeste (Xinjiang, Tibete) | JPN, KOR, PRK, HKG, MAC → Leste; KAS → Oeste (a conferir ao gerar) |
+| Rússia | 60°L e 110°L → distritos Central, Noroeste e Volga × Urais e Sibéria × Extremo Oriente | `RUS` Rússia Europeia · `RUS_SIB` Sibéria · `RUS_ORI` Extremo Oriente | UKR, BLR, FIN, EST, LVA, LTU, MDA, GEO, ARM, AZE → Rússia Europeia |
+| EUA | 100°O → região Oeste do Natural Earth (Montana, Wyoming, Colorado e Novo México na divisa) | `USA` EUA Leste · `USA_O` EUA Oeste (com Alasca e Havaí) | — |
+| Canadá | 60°N → Yukon, Territórios do Noroeste e Nunavut (o 60°N turvado; as ilhas de Nunavut pelo mar da Baía e do Estreito de Hudson) | `CAN` Canadá Sul · `CAN_N` Canadá Norte | — |
+| Brasil | 10°S → estados do Norte e do Nordeste × Centro-Oeste, Sudeste e Sul (de Rondônia/Mato Grosso até a Bahia/Espírito Santo) | `BRA` Brasil Sul · `BRA_N` Brasil Norte (com o Nordeste) | VEN, GUY, SUR → Norte; PRY, URY → Sul |
+| Austrália | 129°L, o limite real da Austrália Ocidental (turvado) | `AUS` Austrália Oriental · `AUS_O` Austrália Ocidental | NZL → Oriental |
+| China | 100°L → Xinjiang, Tibete e Qinghai × o resto (as serras de Qilian e de Hengduan, pelas divisas de Gansu, Sichuan e Yunnan) | `CHN` China Leste · `CHN_O` China Oeste | JPN, KOR, PRK, HKG, MAC → Leste; KAS → Oeste |
+
+- **Áreas que mudaram na v0.29.0** (unidades do mapa): Brasil Norte 13.756 → 15.683 e Sul 10.955 → 9.117; EUA Oeste
+  10.605 → 8.751 e Leste 11.727 → 13.581; Sibéria 22.629 → 24.644; China Oeste 10.376 → 9.612. As outras partes mudaram
+  pouco; ids, ordem, países juntados e a régua dos neutros (`ar`) ficaram iguais, e o `mundo.json` saiu idêntico.
 
 - **Ids estáveis:** a parte principal fica com o id do país, para os membros juntados continuarem achando o
   território (`indiceDe('UKR')`) e o tipo continuar valendo. As outras partes ganham um sufixo. Como o gerador ordena
@@ -171,7 +186,8 @@ pela régua do arquivo (a de hoje), como nas partidas acima.
 - **Régua dos neutros fixa (obrigatório):** os aviões neutros iniciais usam a maior área do mapa de hoje (a Rússia
   inteira, gravada no arquivo do mapa). Assim, os países fora da divisão começam iguais a hoje, e cada parte começa com
   17 a 23 aviões, contra 22 a 30 do país inteiro.
-- **Capital ×3** (todos os modos desde a v0.21.2): não muda.
+- **Capital ×3** (todos os modos desde a v0.21.2): não muda. Na v0.29.0 virou a guarda de 50 aviões no último país,
+  em todos os modos (pedido do dono, 18/12/2026; `capitalNoComeco` passou a multiplicar a guarda, ainda desligado).
 - **Tipos das partes** (decisão 3): recomendo que a parte principal fique com o tipo do país. EUA Leste, Canadá Sul,
   Austrália Oriental e China Leste ficam Potência; Rússia Europeia e Brasil Sul ficam Comum. Para as partes novas:
   - **Remoto** (gelo, deserto, montanha, como Groenlândia, Mongólia e Cazaquistão): Canadá Norte, Sibéria, Extremo

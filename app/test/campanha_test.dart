@@ -600,53 +600,78 @@ void main() {
 
   group('partida mais longa (v0.18.3)', () {
     test(
-      'o último país de uma facção defende ×3 (v0.21.2; era ×2); com 2 países, não',
+      'o último país de uma facção tem a guarda de 50 (v0.29.0; era a capital ×3); com 2 países, não',
       () {
         final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
           ..iaAtiva = false
           ..diplomaciaAtiva = false
           ..iniciar(bra);
         expect(p.contagem[kJogador], 1);
-        expect(p.defesaDe(bra), kDefesaCapital);
-        expect(
-          kDefesaCapital,
-          3,
-          reason: 'pedido do dono: capital de 50 pede 150',
-        );
+        expect(p.guardaEm(bra), kGuardaMax);
+        expect(kGuardaMax, 50, reason: 'pedido do dono: 50 aviões de defesa');
+        expect(p.defesaDe(bra), 1.0, reason: 'sem multiplicar: a guarda soma');
+        expect(p.forcaDefesa(bra), p.estado[bra].tropas + 50);
         final outro = mundo.jogaveis.firstWhere(
           (i) => p.estado[i].dono == kNeutro,
         );
         p.estado[outro].dono = kJogador;
         p.avancar(0.1);
-        expect(p.defesaDe(bra), 1.0);
-        expect(p.defesaDe(outro), 1.0);
-        // neutro nunca é capital
+        expect(p.guardaEm(bra), 0);
+        expect(p.guardaEm(outro), 0);
+        // neutro nunca tem guarda
         final n = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro);
-        expect(p.defesaDe(n), 1.0);
+        expect(p.guardaEm(n), 0);
       },
     );
 
-    test('um ataque que venceria o país comum não derruba a capital', () {
+    test(
+      'a guarda cai primeiro e se refaz 1 por segundo; os aviões do dono ficam para jogar',
+      () {
+        final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
+          ..iaAtiva = false
+          ..diplomaciaAtiva = false
+          ..iniciar(bra);
+        p.estado[bra].tropas = 10;
+        final ia = p.estado[bra].dono == 1 ? 2 : 1;
+        final origem = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == ia);
+        p.estado[origem].tropas = 15; // 15 > 10, mas a guarda soma 50
+        p.enviar([origem], bra, ia);
+        final voo = p.esquadroes.first.duracao;
+        p.avancar(voo + 0.01);
+        expect(p.estado[bra].dono, kJogador);
+        // a guarda levou os 15 (e se refez durante o voo, até o máximo)
+        expect(p.guarda[kJogador], closeTo(kGuardaMax - 15 + 0.01, 0.05));
+        expect(p.estado[bra].tropas, closeTo(10 + voo + 0.01, 0.05));
+        p.avancar(5);
+        expect(p.guarda[kJogador], closeTo(kGuardaMax - 15 + 5.01, 0.05));
+        p.avancar(20);
+        expect(p.guarda[kJogador], kGuardaMax, reason: 'para no máximo');
+      },
+    );
+
+    test('um ataque maior que tropa + guarda derruba o último território', () {
       final p = Partida.nova(mundo, const Config(adversarios: 3, semente: 5))
         ..iaAtiva = false
         ..diplomaciaAtiva = false
         ..iniciar(bra);
-      p.estado[bra].tropas = 10;
       final ia = p.estado[bra].dono == 1 ? 2 : 1;
       final origem = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == ia);
-      p.estado[origem].tropas = 15; // 15 > 10, mas a capital vale 30
+      p.producaoVivo = 0; // ninguém produz no voo
+      p.estado[origem].tropas = 99;
+      p.estado[bra].tropas = 30; // 30 + 50 de guarda = 80 < 99
       p.enviar([origem], bra, ia);
       p.avancar(p.esquadroes.first.duracao + 0.01);
-      expect(p.estado[bra].dono, kJogador);
+      expect(p.estado[bra].dono, ia);
+      expect(p.estado[bra].tropas, closeTo(99 - 80, 0.1));
     });
 
     test(
-      'as IAs só atacam depois da graça do nível: fácil 30 s, normal 25, difícil 20',
+      'as IAs só atacam depois da graça do nível: fácil 20 s, normal 15, difícil 8 (v0.29.0)',
       () {
         expect(
           [for (final d in Dificuldade.values) d.graca],
-          [30, 25, 20],
-          reason: 'pedido do dono',
+          [20, 15, 8],
+          reason: 'pedido do dono, 18/12/2026',
         );
         for (final d in Dificuldade.values) {
           final p =
@@ -656,8 +681,11 @@ void main() {
                 )
                 ..diplomaciaAtiva = false
                 ..iniciar(bra);
+          // IAs fortes e neutros baratos: passada a graça, elas atacam (os neutros primeiro, v0.29.0)
           for (final i in mundo.jogaveis) {
-            if (p.estado[i].dono != kJogador) p.estado[i].tropas = 60;
+            final dono = p.estado[i].dono;
+            if (dono == kNeutro) p.estado[i].tropas = 20;
+            if (dono != kNeutro && dono != kJogador) p.estado[i].tropas = 60;
           }
           for (var k = 0; k < d.graca - 1; k++) {
             p.avancar(1);

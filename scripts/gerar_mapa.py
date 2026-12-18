@@ -2,8 +2,10 @@
 """Gera app/assets/mundo.json a partir do Natural Earth 50m (países, domínio público).
 
 Uso: python3 -I scripts/gerar_mapa.py <ne_50m_admin_0_countries.geojson> [saida.json]
-     python3 -I scripts/gerar_mapa.py <geojson> app/assets/mundo_economia.json --dividir app/assets/mundo.json
-Fonte: https://github.com/nvkelso/natural-earth-vector (geojson/ne_50m_admin_0_countries.geojson)
+     python3 -I scripts/gerar_mapa.py <geojson> app/assets/mundo_economia.json --dividir app/assets/mundo.json \
+         --estados <ne_50m_admin_1_states_provinces.geojson>
+Fonte: https://github.com/nvkelso/natural-earth-vector (geojson/ne_50m_admin_0_countries.geojson e, para o
+mapa do Economia, geojson/ne_50m_admin_1_states_provinces.geojson; baixados na hora, fora do repositório)
 
 O que faz (só biblioteca padrão, para rodar na VPS sem instalar nada):
  1. descarta a Antártida;
@@ -23,8 +25,9 @@ Formato (coordenadas em décimos de unidade, inteiros, para o arquivo ficar pequ
 cada continente, de VISTAS, para o botão Continentes):
   {"v":2,"w":<largura>,"h":<altura>,"cv":{"africa":[x0,y0,x1,y1],...},"t":[{"id":"BRA","n":"Brasil","c":"South America","j":1,
     "a":[x,y],"p":[[x0,y0,x1,y1,...],...]}]}
-Com --dividir <mapa de hoje>, os países de DIVISOES saem cortados por meridianos e paralelos (só o mapa
-do modo Economia; dono, 16/12/2026; docs/DIVISAO_PAISES_PLANO.md), e o arquivo leva "ar": a maior área
+Com --dividir <mapa de hoje>, os países de DIVISOES saem cortados pela fronteira real entre grupos de
+estados (só o mapa do modo Economia; dono, 16/12/2026; fronteira real e turvada desde 18/12/2026;
+docs/DIVISAO_PAISES_PLANO.md), e o arquivo leva "ar": a maior área
 jogável do mapa de hoje, régua dos aviões neutros iniciais (sem ela, as partes menores mudariam os neutros
 do mundo todo).
 Cada "p" é um anel externo; buracos (lagos, Lesoto dentro da África do Sul) são ignorados de
@@ -32,6 +35,7 @@ propósito: o jogo é de áreas grandes, e o buraco do Lesoto é desenhado por c
 """
 import json
 import math
+import random
 import sys
 
 ESCALA = 330.0       # unidades do mapa por unidade de projeção (largura total ~ 2000)
@@ -52,19 +56,58 @@ VISTAS = {
 }
 MIN_AREA = 14.0      # maior anel com menos área que isto: país não jogável (pequeno demais para tocar)
 # Países grandes divididos no mapa do Economia (dono, 16/12/2026: "os países você pode dividir apenas no
-# modo economia"; sem Cazaquistão nem Índia/Paquistão). Eixo do corte ('lon' = meridiano, 'lat' =
-# paralelo), os valores em ordem crescente e as partes do menor para o maior valor: (id, nome, continente).
+# modo economia"; sem Cazaquistão nem Índia/Paquistão). Desde 18/12/2026 (dono: "quero uma noção de
+# realidade, nem que seja simulando fronteira, turvando") o corte segue a fronteira real entre grupos de
+# estados do Natural Earth admin-1 (`--estados`), e não mais um meridiano ou paralelo; os trechos retos
+# longos (o paralelo 60° do Canadá, as divisas dos EUA, a da Austrália Ocidental) são turvados (`turva`).
+# Por país: as partes (id, nome, continente) na ordem dos cortes; o campo do admin-1 que agrupa; os
+# grupos de estados de cada parte, menos a última (o resto); e, por corte, como a linha sai do país:
+# 'perto' = ponto perto da ponta onde ela começa, 'ini'/'fim' = pontos fora do país (na água ou no
+# vizinho) depois de cada ponta, 'saidas' = direção em que cada ponta segue até o fim do mundo.
 # A parte que fica com o id do país mantém o tipo dele e os países juntados (UKR em RUS, por exemplo).
 DIVISOES = {
-    'RUS': ('lon', [60, 110], [('RUS', 'Rússia Europeia', 'Europe'), ('RUS_SIB', 'Sibéria', 'Asia'),
-                                ('RUS_ORI', 'Extremo Oriente', 'Asia')]),
-    'USA': ('lon', [-100], [('USA_O', 'EUA Oeste', 'North America'), ('USA', 'EUA Leste', 'North America')]),
-    'CAN': ('lat', [60], [('CAN', 'Canadá Sul', 'North America'), ('CAN_N', 'Canadá Norte', 'North America')]),
-    'BRA': ('lat', [-10], [('BRA', 'Brasil Sul', 'South America'), ('BRA_N', 'Brasil Norte', 'South America')]),
-    'AUS': ('lon', [129], [('AUS_O', 'Austrália Ocidental', 'Oceania'),
-                           ('AUS', 'Austrália Oriental', 'Oceania')]),
-    'CHN': ('lon', [100], [('CHN_O', 'China Oeste', 'Asia'), ('CHN', 'China Leste', 'Asia')]),
+    'RUS': ([('RUS', 'Rússia Europeia', 'Europe'), ('RUS_SIB', 'Sibéria', 'Asia'),
+             ('RUS_ORI', 'Extremo Oriente', 'Asia')], 'region',
+            [{'Central', 'Northwestern', 'Volga'}, {'Urals', 'Siberian'}],
+            # Urais: do Mar de Kara (entre a Nova Zembla, europeia, e Yamal, asiática) ao Cazaquistão
+            [{'perto': (65, 69), 'ini': [(66.6, 69.9), (67.0, 72.0), (70.0, 75.0), (72.0, 78.0)],
+              # no sul, a linha acaba num recorte do Cazaquistão: contorna o leste de Oremburgo (europeu)
+              'fim': [(60.6, 52.05), (62.2, 51.6), (62.2, 49.0)],
+              'saidas': ('N', 'S')},
+             # Sibéria × Extremo Oriente (limite de Krasnoyarsk, Irkutsk e Chita com Sakha e Amur): do Mar
+             # de Laptev à China
+             # (no norte, o fim da fronteira real atravessa um canal e uma faixa de terra; dali, pela água do
+             # golfo de Khatanga, entre a ilha Begichev e a costa)
+             {'perto': (111, 74), 'ini': [(110.8, 73.76), (111.3, 73.88), (111.7, 73.86), (112.5, 73.9),
+                                          (113.3, 73.95), (114.2, 74.4)],
+              'fim': [(122.1, 52.8)], 'saidas': ('N', 'S')}]),
+    'USA': ([('USA_O', 'EUA Oeste', 'North America'), ('USA', 'EUA Leste', 'North America')], 'region',
+            [{'West'}], [{'perto': (-104, 49), 'ini': [(-104.0, 49.6)], 'fim': [(-106.7, 31.4)], 'saidas': ('N', 'S')}]),
+    'CAN': ([('CAN_N', 'Canadá Norte', 'North America'), ('CAN', 'Canadá Sul', 'North America')], 'name',
+            [{'Yukon', 'Northwest Territories', 'Nunavut'}],
+            # o paralelo 60° vai do Alasca à Baía de Hudson; dali a linha segue pela água, entre as ilhas do
+            # norte e o Quebec, até o mar do Labrador
+            [{'perto': (-139, 60), 'ini': [(-139.8, 60.1)], 'fim': [(-93.0, 60.6), (-88.0, 61.3), (-82.5, 61.3),
+                                                      (-79.0, 61.55), (-78.6, 62.75), (-77.0, 62.85),
+                                                      (-74.0, 62.6), (-71.0, 62.15), (-68.0, 61.3),
+                                                      (-65.5, 61.0), (-63.0, 61.0), (-58.0, 61.0)],
+              'saidas': ('W', 'E')}]),
+    'BRA': ([('BRA_N', 'Brasil Norte', 'South America'), ('BRA', 'Brasil Sul', 'South America')], 'name',
+            [{'Acre', 'Amapá', 'Amazonas', 'Pará', 'Rondônia', 'Roraima', 'Tocantins', 'Maranhão', 'Piauí',
+              'Ceará', 'Rio Grande do Norte', 'Paraíba', 'Pernambuco', 'Alagoas', 'Sergipe', 'Bahia'}],
+            [{'perto': (-60.7, -13.7), 'ini': [(-61.2, -14.0)], 'fim': [(-38.5, -18.6)], 'saidas': ('W', 'E')}]),
+    'AUS': ([('AUS_O', 'Austrália Ocidental', 'Oceania'), ('AUS', 'Austrália Oriental', 'Oceania')], 'name',
+            [{'Western Australia'}], [{'perto': (129, -15), 'ini': [(129.0, -14.0)], 'fim': [(129.0, -32.5)],
+                                     'saidas': ('N', 'S')}]),
+    'CHN': ([('CHN_O', 'China Oeste', 'Asia'), ('CHN', 'China Leste', 'Asia')], 'name',
+            [{'Xinjiang', 'Xizang', 'Qinghai'}], [{'perto': (96.4, 42.7), 'ini': [(96.4, 43.3)], 'fim': [(97.6, 27.9), (96.0, 26.0)],
+                                                  'saidas': ('N', 'S')}]),
 }
+TURVA_MIN = 1.0      # trecho reto da fronteira com mais que isto (graus) é turvado
+TURVA_AMP = 0.25     # desvio de cada ponto do meio, em fração do trecho (máx. TURVA_MAX graus)
+TURVA_MAX = 0.9
+TURVA_PASSO = 0.15   # o turvado para quando o trecho fica menor que isto (graus)
+FIM_DO_MUNDO = (-260.0, -89.9, 260.0, 89.9)  # caixa por onde a região do corte se fecha, longe de tudo
 
 
 def natural_earth(lon, lat):
@@ -202,93 +245,197 @@ def costura(lista):
     return [r for k, r in enumerate(out) if not any(j != k and abs(area(out[j])) > abs(area(r)) and dentro(out[j], *r[0]) for j in range(len(out)))]
 
 
-def corta(anel, k, v):
-    """Divide o anel (lon/lat) pela reta coordenada k = v: (lado menor, lado maior), cada um uma lista
-    de anéis. Sutherland-Hodgman em cada lado; as "pontes" de ida e volta sobre a reta (anel côncavo
-    que cruza a reta várias vezes) somem quebrando as arestas da reta em todos os cruzamentos e
-    costurando (`costura`). O ponto do cruzamento é calculado igual para os dois lados."""
-    def cruza(a, b):
-        p, q = (a, b) if a < b else (b, a)
-        s = (v - p[k]) / (q[k] - p[k])
-        o = p[1 - k] + s * (q[1 - k] - p[1 - k])
-        return (v, o) if k == 0 else (o, v)
-
-    lados = []
-    for maior in (False, True):
-        def dentro_(p):
-            return p[k] >= v if maior else p[k] < v
-        out = []
-        for i in range(len(anel)):
-            a, b = anel[i], anel[(i + 1) % len(anel)]
-            if dentro_(a):
-                out.append(a)
-                if not dentro_(b):
-                    out.append(cruza(a, b))
-            elif dentro_(b):
-                out.append(cruza(a, b))
-        if len(out) < 3:
-            lados.append([])
-            continue
-        na_reta = sorted({p[1 - k] for p in out if p[k] == v})
-        arestas = []
-        for i in range(len(out)):
-            a, b = out[i], out[(i + 1) % len(out)]
-            if a == b:
-                continue
-            if a[k] == v and b[k] == v:
-                lo, hi = sorted((a[1 - k], b[1 - k]))
-                meio = sorted((c for c in na_reta if lo < c < hi), reverse=a[1 - k] > b[1 - k])
-                pts = [a] + [((v, c) if k == 0 else (c, v)) for c in meio] + [b]
-                arestas += list(zip(pts, pts[1:]))
-            else:
-                arestas.append((a, b))
-        lados.append([orienta(r) for r in costura(arestas) if abs(area(r)) > 1e-9])
-    return lados
+def aneis_de(feat):
+    g = feat['geometry']
+    polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
+    return [[tuple(q) for q in poly[0]] for poly in polys]
 
 
-def densifica(anel, k, v):
-    """Põe um ponto a cada grau inteiro nas arestas sobre a reta do corte, para ela seguir a curva da
-    projeção; os dois lados ganham os mesmos pontos."""
-    out = []
-    for i in range(len(anel)):
-        a, b = anel[i], anel[(i + 1) % len(anel)]
-        out.append(a)
-        if a[k] == v and b[k] == v:
-            lo, hi = sorted((a[1 - k], b[1 - k]))
-            graus = [g for g in range(math.ceil(lo), math.floor(hi) + 1) if lo < g < hi]
-            for g in sorted(graus, reverse=a[1 - k] > b[1 - k]):
-                out.append((v, float(g)) if k == 0 else (float(g), v))
+def fronteira(ga, gb):
+    """A fronteira comum entre os estados de ga e os de gb (arestas percorridas em sentidos opostos),
+    encadeada; devolve a cadeia mais longa (a fronteira de verdade; sobram pedacinhos no litoral)."""
+    de_a = {}
+    for f in ga:
+        for r in aneis_de(f):
+            for i in range(len(r) - 1):
+                de_a[(chave(r[i]), chave(r[i + 1]))] = (r[i], r[i + 1])
+    comuns = []
+    for f in gb:
+        for r in aneis_de(f):
+            for i in range(len(r) - 1):
+                k = (chave(r[i + 1]), chave(r[i]))
+                if k in de_a:
+                    comuns.append(de_a[k])
+    saem = {}
+    for p, q in comuns:
+        saem.setdefault(chave(p), []).append(q)
+    entram = {chave(q) for _, q in comuns}
+    cadeias = []
+    for ini in [p for p, _ in comuns if chave(p) not in entram]:
+        c, k = [ini], chave(ini)
+        while saem.get(k):
+            q = saem[k].pop()
+            c.append(q)
+            k = chave(q)
+        cadeias.append(c)
+    if not cadeias:
+        raise SystemExit('fronteira: os dois grupos de estados não se tocam')
+    return max(cadeias, key=len)
+
+
+def turva(linha, rng):
+    """Trecho reto longo da fronteira (mais que TURVA_MIN graus depois de simplificar) vira uma linha
+    irregular (deslocamento do ponto do meio, recursivo), como um rio ou uma serra; as pontas de cada
+    trecho não mudam. O resto da fronteira, que já é irregular, fica como está."""
+    base = dp(linha, 0.02)
+    out = [base[0]]
+
+    def meio(a, b):
+        n = math.dist(a, b)
+        if n < TURVA_PASSO:
+            return [b]
+        d = rng.uniform(-1, 1) * min(TURVA_AMP * n, TURVA_MAX)
+        m = ((a[0] + b[0]) / 2 - (b[1] - a[1]) / n * d, (a[1] + b[1]) / 2 + (b[0] - a[0]) / n * d)
+        return meio(a, m) + meio(m, b)
+
+    # os pontos de `linha` entre dois pontos da base continuam (detalhe real); só o trecho reto turva
+    k = 0
+    for a, b in zip(base, base[1:]):
+        j = linha.index(b, k)
+        if math.dist(a, b) > TURVA_MIN:
+            out += meio(a, b)
+        else:
+            out += linha[k + 1:j + 1]
+        k = j
     return out
 
 
-def dividir(pais, aneis):
-    """Os anéis de um país de DIVISOES repartidos entre as partes, na ordem de DIVISOES."""
-    eixo, valores, partes = DIVISOES[pais]
-    k = 0 if eixo == 'lon' else 1
-    def norm(x):
+def ponto_dentro(feats):
+    """Um ponto bem dentro do maior estado do grupo (lon/lat)."""
+    r = max((r for f in feats for r in aneis_de(f)), key=area)
+    return ancora(r)
+
+
+def regiao(linha, corte, ref_a, ref_b):
+    """O polígono do lado da parte a: a linha (com as pontas de fora do país) e, para fechar, cada ponta
+    segue reto até a caixa FIM_DO_MUNDO e a caixa é contornada pelo lado em que fica ref_a."""
+    x0, y0, x1, y1 = FIM_DO_MUNDO
+    pts = list(reversed(corte['ini'])) + linha + corte['fim']
+
+    def sai(p, d):
+        return {'N': (p[0], y1), 'S': (p[0], y0), 'W': (x0, p[1]), 'E': (x1, p[1])}[d]
+
+    a, b = sai(pts[0], corte['saidas'][0]), sai(pts[-1], corte['saidas'][1])
+    caminho = [a] + pts + [b]
+
+    def pos(p):  # posição no contorno da caixa, sentido anti-horário a partir do canto de baixo à esquerda
+        if p[1] == y0:
+            return (p[0] - x0) / (x1 - x0)
+        if p[0] == x1:
+            return 1 + (p[1] - y0) / (y1 - y0)
+        if p[1] == y1:
+            return 2 + (x1 - p[0]) / (x1 - x0)
+        return 3 + (y1 - p[1]) / (y1 - y0)
+
+    cantos = [(0.0, (x0, y0)), (1.0, (x1, y0)), (2.0, (x1, y1)), (3.0, (x0, y1))]
+    candidatos = []
+    for sentido in (1, -1):
+        volta, t, fim = [], pos(b), pos(a)
+        if sentido == 1:
+            ordem = sorted(cantos, key=lambda c: (c[0] - t) % 4)
+            volta = [p for c, p in ordem if 0 < (c - t) % 4 < (fim - t) % 4]
+        else:
+            ordem = sorted(cantos, key=lambda c: (t - c[0]) % 4)
+            volta = [p for c, p in ordem if 0 < (t - c) % 4 < (t - fim) % 4]
+        candidatos.append(caminho + volta)
+    for r in candidatos:
+        if dentro(r, *ref_a) and not dentro(r, *ref_b):
+            # um empurrão de centímetros: nenhum ponto do corte cai em cima de um ponto do país
+            def mexe(p):
+                return (p[0] + 3.1e-7, p[1] + 7.3e-7)
+            return orienta([mexe(p) for p in r]), {chave(mexe(p)) for p in pts}
+    raise SystemExit('regiao: nenhum lado separa os dois grupos (conferir as saídas do corte)')
+
+
+def recorta(aneis, reg, da_linha, norm):
+    """Os anéis do país (lon/lat) repartidos pela região reg: (dentro, fora). As arestas do país e as da
+    região são quebradas em todos os cruzamentos (o mesmo ponto para as duas); dentro = arestas do país
+    dentro da região + arestas da região dentro do país; fora = as do país fora + as da região dentro do
+    país, ao contrário. Anel sem cruzamento vai inteiro para o lado de um ponto dele (com `norm`, para a
+    linha de data). Cruzamento fora da linha do corte (nas saídas ou na caixa) é erro."""
+    lados = ([], [])
+    caixas = [(min(reg[j][0], reg[(j + 1) % len(reg)][0]), max(reg[j][0], reg[(j + 1) % len(reg)][0]),
+               min(reg[j][1], reg[(j + 1) % len(reg)][1]), max(reg[j][1], reg[(j + 1) % len(reg)][1]))
+              for j in range(len(reg))]
+    for anel in aneis:
+        por_p, por_r = {}, {}
+        for i in range(len(anel)):
+            a, b = anel[i], anel[(i + 1) % len(anel)]
+            bx0, bx1, by0, by1 = min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1])
+            for j, (cx0, cx1, cy0, cy1) in enumerate(caixas):
+                if cx1 < bx0 or cx0 > bx1 or cy1 < by0 or cy0 > by1:
+                    continue
+                c, d = reg[j], reg[(j + 1) % len(reg)]
+                den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+                if den == 0:
+                    continue
+                t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den
+                u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den
+                if 0 < t < 1 and 0 < u < 1:
+                    if chave(c) not in da_linha or chave(d) not in da_linha:
+                        raise SystemExit(f'recorta: a saída do corte cruza o país perto de {c} -> {d}')
+                    q = (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+                    por_p.setdefault(i, []).append((t, q))
+                    por_r.setdefault(j, []).append((u, q))
+        if not por_p:
+            lados[0 if dentro(reg, *norm(anel[0])) else 1].append(anel)
+            continue
+
+        def quebra(r, por, outro):
+            out = []
+            for i in range(len(r)):
+                ps = [r[i]] + [q for _, q in sorted(por.get(i, []))] + [r[(i + 1) % len(r)]]
+                for u, v in zip(ps, ps[1:]):
+                    if chave(u) != chave(v):
+                        out.append((u, v, dentro(outro, (u[0] + v[0]) / 2, (u[1] + v[1]) / 2)))
+            return out
+
+        ap = quebra(anel, por_p, reg)
+        ar = quebra(reg, por_r, anel)
+        den = [(u, v) for u, v, x in ap if x] + [(u, v) for u, v, x in ar if x]
+        fora = [(u, v) for u, v, x in ap if not x] + [(v, u) for u, v, x in ar if x]
+        for k, arestas in enumerate((den, fora)):
+            lados[k].extend(orienta(r) for r in costura(arestas) if abs(area(r)) > 1e-9)
+    return lados
+
+
+def dividir(pais, aneis, estados):
+    """Os anéis de um país de DIVISOES repartidos entre as partes, na ordem de DIVISOES: cada corte
+    separa um grupo de estados do resto, pela fronteira real (turvada nos trechos retos)."""
+    partes, campo, grupos, cortes = DIVISOES[pais]
+    feats = [f for f in estados if f['properties']['adm0_a3'] == pais]
+    rng = random.Random(f'divisa-{pais}')
+
+    def norm(p):
         # linha de data: Chukotka (lon < 0) é o leste da Rússia; as Aleutas (lon > 0), o oeste dos EUA
-        if k == 0 and pais == 'RUS' and x < 0:
-            return x + 360
-        if k == 0 and pais == 'USA' and x > 0:
-            return x - 360
-        return x
-    por_parte = [[] for _ in partes]
-    for r in aneis:
-        resto = [r]
-        for j, v in enumerate(valores):
-            prox = []
-            for q in resto:
-                cs = [norm(p[k]) for p in q]
-                if max(cs) < v:
-                    por_parte[j].append(q)
-                elif min(cs) >= v:
-                    prox.append(q)
-                else:
-                    abaixo, acima = corta(q, k, v)
-                    por_parte[j] += [densifica(x, k, v) for x in abaixo]
-                    prox += [densifica(x, k, v) for x in acima]
-            resto = prox
-        por_parte[-1] += resto
+        if pais == 'RUS' and p[0] < 0:
+            return (p[0] + 360, p[1])
+        if pais == 'USA' and p[0] > 0:
+            return (p[0] - 360, p[1])
+        return p
+
+    por_parte, resto, usados = [], aneis, set()
+    for grupo, corte in zip(grupos, cortes):
+        ga = [f for f in feats if f['properties'][campo] in grupo]
+        usados |= grupo
+        gb = [f for f in feats if f['properties'][campo] not in usados]
+        linha = fronteira(ga, gb)
+        if math.dist(linha[-1], corte['perto']) < math.dist(linha[0], corte['perto']):
+            linha.reverse()
+        reg, da_linha = regiao(turva(linha, rng), corte, ponto_dentro(ga), ponto_dentro(gb))
+        dentro_, resto = recorta(resto, reg, da_linha, norm)
+        por_parte.append(dentro_)
+    por_parte.append(resto)
     return por_parte
 
 
@@ -308,6 +455,13 @@ def main():
         i = args.index('--dividir')
         ref = args[i + 1]
         del args[i:i + 2]
+    estados = None
+    if '--estados' in args:
+        i = args.index('--estados')
+        estados = json.load(open(args[i + 1], encoding='utf-8'))['features']
+        del args[i:i + 2]
+    if ref and not estados:
+        raise SystemExit('--dividir pede --estados <ne_50m_admin_1_states_provinces.geojson>')
     src = args[0]
     out = args[1] if len(args) > 1 else 'app/assets/mundo.json'
     feats = json.load(open(src, encoding='utf-8'))['features']
@@ -320,7 +474,7 @@ def main():
         polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
         aneis = [orienta([tuple(q) for q in poly[0]]) for poly in polys]
         if ref and p['ADM0_A3'] in DIVISOES:
-            pedacos = zip(DIVISOES[p['ADM0_A3']][2], dividir(p['ADM0_A3'], aneis))
+            pedacos = zip(DIVISOES[p['ADM0_A3']][0], dividir(p['ADM0_A3'], aneis, estados))
         else:
             pedacos = [((p['ADM0_A3'], p.get('NAME_PT') or p['NAME'], p['CONTINENT']), aneis)]
         for (cid, nome, cont), aneis in pedacos:

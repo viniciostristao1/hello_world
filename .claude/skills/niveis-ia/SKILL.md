@@ -15,7 +15,7 @@ Fonte da verdade: `AGENTS.md` §2 (Lógica central → Níveis) e o enum `Dificu
 ## 1. O que cada nível faz (v0.8.0)
 | Parâmetro | Fácil | Normal | Difícil |
 |---|---|---|---|
-| `graca` (s de jogo antes de começar a jogar; v0.21.3, pedido do dono; era 30 para todos) | 30 | 25 | 20 |
+| `graca` (s de jogo antes de começar a jogar; v0.29.0, pedido do dono; 30/25/20 na v0.21.3; 30 para todos antes) | 20 | 15 | 8 |
 | `intervaloIA` (s entre jogadas) | 9 | 5 | 1,3 |
 | `passividade` (chance de não fazer nada) | 40% | 20% | 0 |
 | `producao` (fração dos aviões/s) | 0,6 | 0,8 | 1,0 |
@@ -25,11 +25,13 @@ Fonte da verdade: `AGENTS.md` §2 (Lógica central → Níveis) e o enum `Dificu
 | `defende` | não | não | sim |
 | `reforcoAliado` (parte dos aviões parados que manda quando o jogador pede reforços) | 50% | 40% | 30% |
 
-- **Alvo (`alvoDaIA`):** nota = aviões do alvo × defesa + distância/50 + sorteio(ruido) − (produção do tipo − 1) × 8, menor vence (defesa e produção do tipo só mudam no Realista); nunca aliado; guerra declarada −20; aliado de inimigo −8; no difícil, quem está atacando a IA −12 (retaliação). Na missão, só países da região (`_palco`).
+- **Neutros primeiro (v0.29.0, pedido do dono, todos os modos):** com menos de `kExpansaoIA` (3) países, a IA só escolhe neutros, quem a está atacando (`_agrideDe`) e quem está em guerra com ela; sem neutro no palco, qualquer um. Atacar outra IA não declara guerra: o pedido é para ela não se desgastar cedo.
+- **Alvo (`alvoDaIA`):** nota = `forcaDefesa` (aviões + guarda, × defesa) + distância/50 + sorteio(ruido) − (produção do tipo − 1) × 8, menor vence (defesa e produção do tipo só mudam no Realista); nunca aliado; guerra declarada −20; aliado de inimigo −8; no difícil, quem está atacando a IA −12 (retaliação). Na missão, só países da região (`_palco`).
 - **Melhorias (só Realista, `_melhorarIA`):** antes de atacar, a IA compra com a chance do nível (25/50/90%); detalhes na skill `modo-realista`.
-- **Ataque (`planoDaIA`):** soma origens, das mais próximas do alvo, até passar de defesa + margem. O fácil só usa a maior base, então não vence alvos que ela sozinha não vence.
-- **Defesa (`_defender`, só difícil):** para cada território da IA com aviões hostis a caminho, estima a defesa na chegada (aviões atuais + produção + reforços já voando); se não aguenta, manda reforço das bases mais próximas que cheguem antes. Território com aviões hostis a caminho também não serve de origem de ataque.
-- **Regra do jogo que explica o desenho:** todo ataque manda **todos** os aviões; o território de origem fica vazio. A IA que escolhe "o mais barato" ataca o território que o rival acabou de esvaziar, e foi isso que fez o difícil sem defesa perder do normal.
+- **Ataque (`planoDaIA`):** soma origens, das mais próximas do alvo, até passar de `forcaDefesa` + margem; de cada origem só saem 75% (`kReservaIA` 0,25 fica em casa, v0.29.0). O fácil só usa a maior base, então não vence alvos que ela sozinha não vence.
+- **Defesa (`_defender`, só difícil):** para cada território da IA com aviões hostis a caminho, estima a defesa na chegada (aviões atuais + produção + guarda + reforços já voando); se não aguenta, manda reforço das bases mais próximas que cheguem antes. Território com aviões hostis a caminho também não serve de origem de ataque.
+- **Regra do jogo que explica o desenho:** o ataque do jogador manda **todos** os aviões; o território de origem fica vazio. A IA que escolhe "o mais barato" ataca o território que o rival acabou de esvaziar, e foi isso que fez o difícil sem defesa perder do normal. Desde a v0.29.0 a IA deixa 25% em casa, e as IAs deixaram de ser o alvo mais barato umas das outras (o motivo dos neutros que sobravam a partida inteira).
+- **Guarda do último território (v0.29.0, todos, jogador incluído; no lugar da capital ×3):** `kGuardaMax` 50 aviões que só defendem, caem primeiro e se refazem `kGuardaPorSeg` 1/s (× velocidade dos aviões novos); só valem com 1 país (`guardaEm`). O mapa mostra a guarda somada a quem ataca, com um escudo.
 
 ## 2. Como foi medido, e como medir de novo
 Critério do dono: "o fácil está no mínimo médio" → o fácil tem de ser claramente mais fraco que o normal.
@@ -46,7 +48,7 @@ Critério do dono: "o fácil está no mínimo médio" → o fácil tem de ser cl
 
 ## 4. Conferência
 1. `flutter analyze lib/ test/` limpo; `flutter test --concurrency=1` com a suíte inteira (um comando por vez).
-2. Testes que ancoram os níveis: `inteligência por nível` em `app/test/partida_test.dart` (parâmetros em ordem, produção por nível, fácil sem soma de origens, margem 0, defesa do difícil, retaliação, campeonato).
+2. Testes que ancoram os níveis: `inteligência por nível` em `app/test/partida_test.dart` (parâmetros em ordem, produção por nível, fácil sem soma de origens, margem 0, defesa do difícil, retaliação, campeonato) e `IAs começam pelos neutros e guardam reserva` (neutros primeiro, retaliação, guerra, sem neutro, reserva, guarda no plano, jogo salvo); guarda e graça em `campanha_test.dart` ("partida mais longa").
 3. Mexeu em número: rode também a bateria de duelos acima e anote o resultado no diário.
 
 ## 5. Armadilhas já vistas

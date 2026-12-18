@@ -548,4 +548,84 @@ void main() {
       }
     }
   });
+
+  /// G1 (v0.29.0, pedido do dono de 18/12/2026): guarda de 50 no último território, IAs que começam
+  /// pelos neutros (até 3 países), reserva de 25% em casa e começo em 20/15/8 s. Só IAs, nos 3 modos
+  /// (o Economia no mapa de 44); mede a duração, as IAs vivas e quantos neutros sobram. Usa só a API
+  /// que a v0.28.0 já tinha: a mesma bateria roda numa cópia da v0.28.0 para comparar.
+  test('G1 IAs: neutros primeiro e guarda (3 modos)', () {
+    final mundoEco = carregarMundoEconomiaDeTeste();
+    const marcosN = [120, 300, 600];
+    for (final modo in [Modo.classico, Modo.realista, Modo.economia]) {
+      final m = modo == Modo.economia ? mundoEco : mundo;
+      final g = idx(m, 'GRL');
+      for (final nivel in [Dificuldade.normal, Dificuldade.dificil]) {
+        for (final ias in [3, 5, 14]) {
+          final fins = <double>[];
+          final vivasEm = {for (final k in marcos) k: 0.0};
+          final neutrosEm = {for (final k in marcosN) k: 0.0};
+          var cedo = 0;
+          const jogos = 24;
+          for (var s = 1; s <= jogos; s++) {
+            final p = Partida.nova(
+              m,
+              Config(
+                adversarios: ias,
+                semente: s,
+                dificuldade: nivel,
+                modo: modo,
+              ),
+            )..diplomaciaAtiva = false;
+            p.iniciar(g);
+            p.estado[g].tropas = 9999;
+            int neutros() => [
+              for (final i in m.jogaveis)
+                if (p.estado[i].dono == kNeutro) i,
+            ].length;
+            var t = 0.0;
+            double? fim;
+            final ok = <int>{};
+            while (t < 1800) {
+              p.avancar(passo);
+              t += passo;
+              for (final k in marcosN) {
+                if (t >= k && ok.add(k)) {
+                  neutrosEm[k] = neutrosEm[k]! + neutros();
+                }
+              }
+              for (final k in marcos) {
+                if (t >= k && ok.add(-k)) vivasEm[k] = vivasEm[k]! + vivas(p);
+              }
+              if (t > 31 && vivas(p) <= 1) {
+                fim = t;
+                break;
+              }
+            }
+            for (final k in marcosN) {
+              if (ok.add(k)) neutrosEm[k] = neutrosEm[k]! + neutros();
+            }
+            for (final k in marcos) {
+              if (ok.add(-k)) vivasEm[k] = vivasEm[k]! + vivas(p);
+            }
+            if (fim != null && fim <= 300) cedo++;
+            fins.add(fim ?? double.infinity);
+          }
+          fins.sort();
+          String med(Map<int, double> x, int k) =>
+              (x[k]! / jogos).toStringAsFixed(1);
+          // ignore: avoid_print
+          print(
+            'SIM|G1|${modo.name}|${ias + 1} jog|${nivel.name}|mediana ${min(fins[jogos ~/ 2])} min'
+            '|acabam <=15/<=20/<=30 min ${fins.where((f) => f <= 900).length}/'
+            '${fins.where((f) => f <= 1200).length}/${fins.where((f) => f <= 1800).length} de $jogos'
+            '|acabam em 5 min $cedo'
+            '|IAs vivas 5/10/15/20 min ${med(vivasEm, 300)}/${med(vivasEm, 600)}/'
+            '${med(vivasEm, 900)}/${med(vivasEm, 1200)}'
+            '|neutros 2/5/10 min ${med(neutrosEm, 120)}/${med(neutrosEm, 300)}/${med(neutrosEm, 600)}'
+            ' de ${m.jogaveis.length - ias - 1}',
+          );
+        }
+      }
+    }
+  });
 }

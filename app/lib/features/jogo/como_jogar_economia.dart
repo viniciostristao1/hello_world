@@ -121,6 +121,13 @@ class ComoJogarEconomia extends StatelessWidget {
                       'dinheiro e leva ~${((1 - p.povoNaConquista) / p.recuperacaoPovo / 60).ceil()} '
                       'min para encher de novo. A conquista também apaga todas as evoluções do país.',
                     ),
+                    _P(
+                      'Quem fica com um país só (você também) tem nele ${kGuardaMax.round()} aviões '
+                      'de guarda (o escudo ao lado do número): só defendem, caem primeiro e se refazem '
+                      '${kGuardaPorSeg.round()} por segundo. Os rivais começam pelos países sem dono (até '
+                      'terem 3, a não ser contra quem os ataca) e '
+                      'deixam um quarto dos aviões em casa ao atacar.',
+                    ),
                   ],
                 ),
                 _Secao(

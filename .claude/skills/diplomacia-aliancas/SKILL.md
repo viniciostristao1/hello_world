@@ -55,7 +55,7 @@ A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais
 - **Mudar a regra de aceitação:** só em `propor`. Qualquer chamada nova a `_rng` ali muda a sequência de todo o jogo; não sorteie quando o proponente é mais forte (hoje não sorteia).
 - **Mudar o limite de alianças:** `kMaxAlianca`; o texto "máximo 3" aparece em `jogadores_panel.dart`, `ARQUITETURA.md` e no teste "uma aliança tem no máximo 3 jogadores".
 - **Mudar quem convida quando:** `_diplomaciaIA` e os campos `pedidoDesde`, `diploMin`, `diploMax`, `chancePedido`.
-- **Mudar a prioridade de alvo:** `alvoDaIA`; o teste "a IA prioriza atacar quem declarou guerra a ela" monta o cenário com margens de 12 e 8 pontos; se mudar os −20/−8, recalcule as margens.
+- **Mudar a prioridade de alvo:** `alvoDaIA`; o teste "a IA prioriza atacar quem declarou guerra a ela" monta o cenário com margens de 12 e 8 pontos; se mudar os −20/−8, recalcule as margens. Desde a v0.29.0 a IA com menos de 3 países só ataca neutros, quem a ataca e quem está em guerra com ela (`kExpansaoIA`); por isso o cenário dá 3 países à IA. Atacar não declara guerra (só `declararGuerra`).
 - **Mensagem nova ao jogador:** `RespostaAlianca` ganha valor; o `switch` de `textoDaResposta` não compila sem tratá-lo (é a rede de segurança).
 
 ## 4. Conferência

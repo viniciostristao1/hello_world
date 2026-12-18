@@ -501,7 +501,25 @@ void main() {
       );
       double d(int i) => (p.mundo.territorios[i].ancora - base).distance / 50;
       p.estado[neutro].tropas = 20;
-      p.contagem[kJogador] = 2; // com 1 país só ele seria a capital (defesa ×2)
+      // a IA com 3 países (com 1 ou 2 ela só atacaria neutros, v0.29.0); os 2 novos, pequenos, não
+      // mudam a base dela
+      for (final i
+          in p.mundo.jogaveis
+              .where(
+                (i) =>
+                    p.estado[i].dono == kNeutro &&
+                    i != neutro &&
+                    i != arg &&
+                    i != usa,
+              )
+              .take(2)
+              .toList()) {
+        p.estado[i]
+          ..dono = f
+          ..tropas = 1;
+      }
+      p.avancar(0);
+      p.contagem[kJogador] = 2; // com 1 país só ele teria a guarda de 50
       // sem guerra o neutro ganha por 12 pontos; com guerra o jogador ganha por 8
       p.estado[bra].tropas = p.estado[neutro].tropas + d(neutro) - d(bra) + 12;
       if (p.estado[bra].tropas < 0) p.estado[bra].tropas = 0;
@@ -1036,8 +1054,8 @@ void main() {
             (i) => p.estado[i].dono == kNeutro,
           );
           p.estado[alvo].tropas = 20;
-          p.estado[base].tropas =
-              22; // 22 contra 20: passa com margem 0, não com margem 3
+          // 29 aviões, 21 saem (a IA guarda 25%): 21 contra 20 passa com margem 0, não com margem 3
+          p.estado[base].tropas = 29;
           final plano = p.planoDaIA(1);
           expect(plano != null, nivel == f, reason: nivel.name);
         }
@@ -1099,6 +1117,7 @@ void main() {
       );
       e.decorrido = e.duracao - 8;
       p.esquadroes.add(e);
+      p.avancar(0); // reconta: a IA 1 tem 2 países (sem guarda)
       return (p: p, x: bx, y: by);
     }
 
@@ -1231,6 +1250,139 @@ void main() {
         );
       },
     );
+  });
+
+  group('IAs começam pelos neutros e guardam reserva (v0.29.0, pedido do dono)', () {
+    /// A IA 1 com [territorios] países; a IA 2 com um país barato (1 avião) além do de início; um
+    /// neutro de 20; todo o resto caro (99). Recontado (avancar(0)) para a guarda valer certo.
+    ({Partida p, int neutro, int barato, int base}) cenario({
+      int territorios = 1,
+      Dificuldade d = Dificuldade.normal,
+    }) {
+      final p = nova(adversarios: 2, semente: 3, d: d);
+      final base = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+      final a = mundo.territorios[base].ancora;
+      final perto =
+          [
+            for (final i in mundo.jogaveis)
+              if (p.estado[i].dono == kNeutro) i,
+          ]..sort(
+            (x, y) => (mundo.territorios[x].ancora - a).distance.compareTo(
+              (mundo.territorios[y].ancora - a).distance,
+            ),
+          );
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono != 1) p.estado[i].tropas = 99;
+      }
+      for (final i in perto.take(territorios - 1)) {
+        p.estado[i]
+          ..dono = 1
+          ..tropas = 40;
+      }
+      p.estado[base].tropas = 40;
+      final barato = perto[territorios];
+      p.estado[barato]
+        ..dono = 2
+        ..tropas = 1;
+      final neutro = perto[territorios + 1];
+      p.estado[neutro].tropas = 20;
+      p.avancar(0);
+      return (p: p, neutro: neutro, barato: barato, base: base);
+    }
+
+    test(
+      'com menos de 3 países, a IA só ataca neutro, mesmo com um rival mais barato',
+      () {
+        for (final n in [1, 2]) {
+          final c = cenario(territorios: n);
+          expect(c.p.alvoDaIA(1), c.neutro, reason: '$n país(es)');
+        }
+        final c = cenario(territorios: 3);
+        expect(
+          c.p.alvoDaIA(1),
+          c.barato,
+          reason: 'com 3, volta ao mais barato',
+        );
+      },
+    );
+
+    test(
+      'quem a ataca vira alvo mesmo antes dos 3 países (a defesa vem por cima)',
+      () {
+        final c = cenario();
+        c.p.esquadroes.add(
+          Esquadrao(
+            origem: c.barato,
+            destino: c.base,
+            dono: 2,
+            quantidade: 1,
+            de: mundo.territorios[c.barato].ancora,
+            para: mundo.territorios[c.base].ancora,
+          ),
+        );
+        expect(c.p.alvoDaIA(1), c.barato);
+      },
+    );
+
+    test('quem está em guerra com ela também vira alvo antes dos 3 países', () {
+      final c = cenario();
+      c.p.declararGuerra(2, 1);
+      expect(c.p.alvoDaIA(1), c.barato);
+    });
+
+    test('sem neutro no palco, a IA ataca o rival mais barato, como antes', () {
+      final c = cenario();
+      for (final i in mundo.jogaveis) {
+        if (c.p.estado[i].dono == kNeutro) c.p.estado[i].dono = 2;
+      }
+      c.p.avancar(0);
+      expect(c.p.alvoDaIA(1), c.barato);
+    });
+
+    test(
+      'a IA deixa 25% dos aviões em casa ao atacar; o jogador manda tudo',
+      () {
+        final c = cenario(d: Dificuldade.dificil); // o difícil não hesita
+        c.p.jogadaIA(1);
+        final voo = c.p.esquadroes.where((e) => e.dono == 1).toList();
+        expect(voo, hasLength(1));
+        expect(voo.single.destino, c.neutro);
+        expect(voo.single.quantidade, 30, reason: '75% de 40');
+        expect(c.p.estado[c.base].tropas, closeTo(10, 1e-9));
+        final p = nova();
+        final alvo = mundo.jogaveis.firstWhere(
+          (i) => p.estado[i].dono == kNeutro,
+        );
+        final antes = p.estado[bra].inteiras;
+        p.enviar([bra], alvo, kJogador);
+        expect(p.esquadroes.single.quantidade, antes);
+      },
+    );
+
+    test('a IA conta a guarda do último território do rival ao planejar', () {
+      final c = cenario(territorios: 3);
+      // o rival 2 fica só com o país barato: 1 avião + 50 de guarda
+      for (final i in mundo.jogaveis) {
+        if (c.p.estado[i].dono == 2 && i != c.barato) {
+          c.p.estado[i].dono = kNeutro;
+        }
+      }
+      c.p.avancar(0);
+      expect(c.p.forcaDefesa(c.barato), closeTo(1 + kGuardaMax, 1e-9));
+      expect(
+        c.p.alvoDaIA(1),
+        c.neutro,
+        reason: '20 < 51: o neutro fica mais barato',
+      );
+    });
+
+    test('o jogo salvo guarda a guarda de cada um', () {
+      final p = nova();
+      p.guarda[1] = 12.5;
+      final q = Partida.deJson(mundo, jsonDecode(jsonEncode(p.toJson())))!;
+      expect(q.guarda[1], 12.5);
+      expect(q.guarda[kJogador], kGuardaMax);
+    });
   });
 
   group('reforços de aliados', () {

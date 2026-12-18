@@ -454,18 +454,17 @@ void main() {
     );
 
     test(
-      'a capital no começo vale mais só com o parâmetro (padrão: como hoje)',
+      'a guarda no começo vale mais só com o parâmetro (padrão: como hoje; v0.29.0, era a capital)',
       () {
         final p = Partida.nova(
           eco,
           const Config(adversarios: 3, semente: 1, modo: Modo.economia),
         )..iniciar(idx(eco, 'BRA'));
-        final i = idx(eco, 'BRA');
-        final base = p.defesaDe(i);
+        expect(p.guardaMaxima, kGuardaMax);
         p.eco!.p = const ParametrosEconomia(capitalNoComeco: 2);
-        expect(p.defesaDe(i), closeTo(base * 2, 1e-9));
+        expect(p.guardaMaxima, kGuardaMax * 2);
         p.tempo = 121;
-        expect(p.defesaDe(i), closeTo(base, 1e-9));
+        expect(p.guardaMaxima, kGuardaMax);
       },
     );
   });

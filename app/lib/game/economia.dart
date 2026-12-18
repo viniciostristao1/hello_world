@@ -158,16 +158,16 @@ class ParametrosEconomia {
   final double chanceProporIA;
 
   /// Segundos de jogo a partir dos quais as IAs põem propostas (aceitar, aceitam desde que jogam,
-  /// `Dificuldade.graca`: fácil 30 s, normal 25, difícil 20). Pedido do dono (v0.21.1): primeiras negociações em até 1:30 de relógio a 0,5×,
+  /// `Dificuldade.graca`: fácil 20 s, normal 15, difícil 8 desde a v0.29.0). Pedido do dono (v0.21.1): primeiras negociações em até 1:30 de relógio a 0,5×,
   /// ou seja, 45 s de jogo; com 35, a 1ª sai entre ~35 e ~45 s (simulação no `ECONOMIA_PLANO`).
   final double inicioPropostasIA;
 
   /// No máximo tantos aviões numa proposta da IA.
   final int avioesPorTroca;
 
-  /// A defesa da capital (o último país de cada um) vale tantas vezes mais até [comecoAte] segundos
-  /// de jogo (1 = como nos outros modos). Alavanca medida para segurar as eliminações do começo
-  /// (`docs/DIVISAO_PAISES_PLANO.md` §5).
+  /// A guarda do último território (`kGuardaMax`; era a defesa da capital até a v0.28.0) vale tantas
+  /// vezes mais até [comecoAte] segundos de jogo (1 = como nos outros modos). Alavanca medida para
+  /// segurar as eliminações do começo (`docs/DIVISAO_PAISES_PLANO.md` §5); desligada.
   final double capitalNoComeco;
   final double comecoAte;
 

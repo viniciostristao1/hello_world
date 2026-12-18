@@ -14,7 +14,8 @@ países grandes, só no Economia, tem plano próprio: [`DIVISAO_PAISES_PLANO.md`
 ## 1. Ideia
 Um terceiro modo, **Economia**, ao lado de Simples e Realista. Ele **nasce do Realista**: herda os 3 tipos de
 território (Potência, Comum, Remoto), a neblina, o número do mapa já com a defesa e as regras da v0.18.3 (capital ×2, ×3 desde a v0.21.2,
-em todos os modos; IAs só jogam depois de 30 s, desde a v0.21.3 por nível: fácil 30, normal 25, difícil 20). **Não herda as melhorias do Realista** (Fortaleza, Porto, Aeroporto, Depósito): no Economia as
+em todos os modos, e guarda de 50 aviões no último país desde a v0.29.0; IAs só jogam depois de 30 s, desde a v0.21.3 por
+nível: fácil 30, normal 25, difícil 20; desde a v0.29.0, 20, 15 e 8). **Não herda as melhorias do Realista** (Fortaleza, Porto, Aeroporto, Depósito): no Economia as
 evoluções são só Fábrica, Infraestrutura e Educação. **O Simples e o Realista não mudam em nada.**
 
 A economia é o **motor da guerra**: a ação continua sendo o principal e **vence quem conquista o mundo**. Quem cuida mal
@@ -165,7 +166,7 @@ propõe. "Neutro" aqui é a facção sem aliança e sem guerra com você (`Relac
   dos países do doador mais perto dele.
 - **Troca de nível:** o doador perde o nível no país dele de nível mais baixo; o receptor ganha no país onde a IA
   compraria (Fábrica no que mais produz e não está cheio; Infraestrutura na maior base). Sem país com lugar, não troca.
-- **IA na mesa:** na jogada (desde que a IA começa a jogar: `Dificuldade.graca`, fácil 30 s, normal 25, difícil 20; v0.21.3), aceita a primeira proposta que lhe dá lucro. A partir de
+- **IA na mesa:** na jogada (desde que a IA começa a jogar: `Dificuldade.graca`, fácil 20 s, normal 15, difícil 8 desde a v0.29.0), aceita a primeira proposta que lhe dá lucro. A partir de
   `inicioPropostasIA` (35 s de jogo), sem proposta aberta, põe uma: com certeza se a mesa não tem proposta de IA
   (conferido a cada 1 s, sem esperar a vez da IA, v0.21.2), senão às vezes (20%). Sob ataque, compra aviões; segura e
   com aviões sobrando, vende a você quando você está sob ataque; com dinheiro, compra um nível que vira o 2º ou 3º
@@ -264,8 +265,9 @@ pessoa ir pegando empréstimo e ir melhorando as coisas e enriquecendo facilment
 ## 6. Vitória e derrota
 - Vitória: **conquistar o mundo** (não resta inimigo vivo), igual ao jogo livre. Derrota: ficar sem território ou a
   3ª falta da dívida.
-- A economia só decide **quem chega lá**. As regras da v0.18.3 continuam valendo no Economia: capital defende ×3 (era ×2; v0.21.2) e as
-  IAs só jogam depois da trava do nível (fácil 30 s, normal 25, difícil 20; v0.21.3): ela bloqueia a jogada inteira,
+- A economia só decide **quem chega lá**. As regras da v0.18.3 continuam valendo no Economia: o último país defende mais (capital ×2, ×3 na
+  v0.21.2; guarda de 50 aviões desde a v0.29.0, seção 15.11) e as IAs só jogam depois da trava do nível (fácil 20 s,
+  normal 15, difícil 8 desde a v0.29.0): ela bloqueia a jogada inteira,
   compras incluídas; com dinheiro inicial 0 não pesa (§14).
 - **Só partida sem limite de tempo** (decisão do dono): no Economia, o passo 4 do NOVO JOGO deixa 10 min e
   Relâmpago apagados (v0.23.0; antes nem apareciam). Campanha e Desafio do dia ficam fora; **nos Recordes entra desde a v0.20.0**, com o ×1,25 do Realista.
@@ -759,3 +761,43 @@ põe à venda a preço de mercado, repetindo; lucro por minuto, mediana de 24 se
 - **Travar mais é decisão do dono.** Opções: (a) espera de 120 s (corta mais, não zera); (b) a IA paga no máximo o
   custo do nível que o vendedor perde, mais a margem (acaba o lucro, mas volta a regra de antes da decisão 6: o preço
   depende de quem vende).
+
+### 15.11 Guarda do último país e IAs pelos neutros (v0.29.0, 18/12/2026)
+Pedido do dono (18/12/2026), em todos os modos: guarda de 50 aviões no último país (no lugar da capital ×3), IAs com
+menos de 3 países só em neutros (com retaliação e guerra por cima), reserva de 25% em casa e IAs começando aos 20/15/8 s.
+O mapa do Economia ganhou as fronteiras reais na mesma versão (`docs/DIVISAO_PAISES_PLANO.md`, seção 3).
+
+Grupo `G1` do `test/sim/economia_sim.dart`: só IAs (o jogador parado na Groenlândia), diplomacia desligada, 24 sementes,
+até 30 min; a mesma bateria rodou numa cópia da v0.28.0 (antes → depois). No Economia, o "antes" é também o mapa de
+antes das fronteiras novas.
+
+| Modo | Jog. | Nível | Mediana (min) | Acabam ≤20 min | Neutros aos 2/5/10 min |
+|---|---|---|---|---|---|
+| Simples | 4 | normal | 18.3 → 21.0 | 14 → 12 de 24 | 27.1/20.4/12.3 → 23.3/13.3/0.9 (de 33) |
+| Simples | 6 | normal | 23.6 → 25.2 | 9 → 7 de 24 | 26.1/21.2/12.5 → 19.2/9.2/0.1 (de 31) |
+| Simples | 15 | normal | 25.0 → 26.4 | 6 → 8 de 24 | 20.0/19.0/13.0 → 2.0/0.0/0.0 (de 22) |
+| Simples | 4 | difícil | 5.6 → 7.4 | 24 → 24 de 24 | 27.8/16.9/11.0 → 24.8/16.1/2.7 (de 33) |
+| Simples | 6 | difícil | 9.5 → 11.0 | 24 → 24 de 24 | 26.0/23.1/14.2 → 20.3/14.5/2.6 (de 31) |
+| Simples | 15 | difícil | 25.6 → 14.9 | 8 → 15 de 24 | 20.0/18.6/17.6 → 2.7/0.0/0.0 (de 22) |
+| Realista | 4 | normal | 18.5 → 18.6 | 13 → 15 de 24 | 27.0/22.2/14.6 → 24.2/17.0/3.9 (de 33) |
+| Realista | 6 | normal | 20.9 → 15.7 | 12 → 16 de 24 | 26.1/22.4/13.8 → 19.8/12.0/1.2 (de 31) |
+| Realista | 15 | normal | 28.4 → 23.9 | 11 → 5 de 24 | 19.7/19.0/15.5 → 5.0/0.0/0.0 (de 22) |
+| Realista | 4 | difícil | 8.9 → 12.0 | 23 → 23 de 24 | 28.7/22.7/11.7 → 25.9/21.0/7.8 (de 33) |
+| Realista | 6 | difícil | 16.6 → 15.5 | 19 → 20 de 24 | 26.9/24.1/19.0 → 20.5/15.8/7.6 (de 31) |
+| Realista | 15 | difícil | >30 → 27.0 | 3 → 6 de 24 | 19.5/18.4/17.2 → 5.5/0.0/0.0 (de 22) |
+| Economia | 4 | normal | 27.5 → 27.2 | 9 → 8 de 24 | 32.5/26.0/17.4 → 30.3/18.4/4.1 (de 40) |
+| Economia | 6 | normal | 24.0 → 24.4 | 8 → 11 de 24 | 32.3/26.3/15.9 → 26.7/15.9/2.3 (de 38) |
+| Economia | 15 | normal | >30 → >30 | 4 → 1 de 24 | 26.0/24.6/18.8 → 9.3/0.3/0.0 (de 29) |
+| Economia | 4 | difícil | 5.7 → 7.7 | 24 → 24 de 24 | 33.8/22.8/16.6 → 31.5/25.0/7.7 (de 40) |
+| Economia | 6 | difícil | 9.5 → 10.2 | 23 → 24 de 24 | 32.5/27.3/16.9 → 27.0/20.4/5.0 (de 38) |
+| Economia | 15 | difícil | 16.6 → 13.2 | 17 → 22 de 24 | 26.2/24.7/23.4 → 9.9/0.1/0.0 (de 29) |
+
+- **Os neutros eram o problema que o dono viu e acabaram:** aos 10 min, antes sobravam 11 a 23 países sem dono; agora
+  sobram 0 a 8. Com 15 jogadores, quase nenhum aos 5 min (antes, 18 a 25).
+- **Mais IAs vivas no começo** (a guarda): aos 5 min, com 15 jogadores, 6 a 11 vivas antes e 13 a 14 agora.
+- **Duração:** muda pouco na maioria dos casos (de −5 a +3 min). Encurta onde as partidas se arrastavam (15 jogadores
+  no difícil: Simples 25,6 → 14,9 min, Economia 16,6 → 13,2; Realista com 6 no normal, 20,9 → 15,7) e alonga um pouco
+  as de 4 e 6 jogadores no Simples e no difícil (+0,7 a +3,1 min). O Economia normal com 15 jogadores segue acima de
+  30 min, como antes; com 6, 11 de 24 acabam em até 20 min (antes 8).
+- **Não medido:** contra humano. Parado na Groenlândia, o jogador não é atacado; no jogo de verdade a guarda dele também
+  pesa, e as IAs que começam pelos neutros demoram mais a chegar até ele.

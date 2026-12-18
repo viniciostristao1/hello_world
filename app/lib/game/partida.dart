@@ -24,11 +24,23 @@ const double kTetoProducao = 99;
 /// Aeroporto: os aviões que saem do território voam nesta vez mais rápido.
 const double kBonusAeroporto = 1.5;
 
-/// Defesa do último território de uma facção (a "capital"): ninguém cai num ataque só. Era ×2 na
-/// v0.18.3; ×3 desde a v0.21.2 (pedido do dono: "o jogo como um todo durar mais"). Só pesa para quem
-/// ataca: a capital com 50 aviões precisa de 150 para cair, e o mapa mostra 150 a quem ataca; o dono
-/// dela continua com 50 para jogar.
-const double kDefesaCapital = 3.0;
+/// Guarda do último território (v0.29.0, pedido do dono, 18/12/2026: "o que faria as IAs sobreviverem
+/// por mais tempo é criar uma regra do 1 território"; vale para todos, você também, em todos os modos).
+/// Quem fica com um território só tem nele, além dos aviões, até [kGuardaMax] aviões de guarda: só
+/// defendem (nunca saem para atacar), caem primeiro quando o país é atacado e se refazem
+/// [kGuardaPorSeg] por segundo (vezes a velocidade dos aviões novos), também enquanto o dono tem mais
+/// territórios, mas só valem quando ele tem um só. No lugar da capital ×3 (v0.21.2 a v0.28.0), que
+/// crescia com os aviões do dono; a guarda é fixa, e o mapa a mostra num escudo.
+const double kGuardaMax = 50;
+const double kGuardaPorSeg = 1;
+
+/// Enquanto tem menos territórios que isto, a IA só ataca neutros (pedido do dono, 18/12/2026: "afinal
+/// neutros não atacam"), a não ser quem a está atacando; sem neutro no palco, ataca como antes.
+const int kExpansaoIA = 3;
+
+/// Fração dos aviões que a IA deixa em casa ao atacar (pedido do dono, 18/12/2026: "para o país de
+/// origem não ficar vazio"). O jogador continua mandando tudo (como no State.io).
+const double kReservaIA = 0.25;
 
 const double kVelocidadeAviao =
     16.25; // unidades de mapa por segundo (a v0.10.0 cortou a metade: era 32.5)
@@ -63,7 +75,7 @@ enum Dificuldade {
     multiOrigem: false,
     defende: false,
     reforcoAliado: 0.5,
-    graca: 30,
+    graca: 20,
     pedidoDesde: 8,
     diploMin: 12,
     diploMax: 25,
@@ -79,7 +91,7 @@ enum Dificuldade {
     multiOrigem: true,
     defende: false,
     reforcoAliado: 0.4,
-    graca: 25,
+    graca: 15,
     pedidoDesde: 25,
     diploMin: 25,
     diploMax: 50,
@@ -95,7 +107,7 @@ enum Dificuldade {
     multiOrigem: true,
     defende: true,
     reforcoAliado: 0.3,
-    graca: 20,
+    graca: 8,
     pedidoDesde: 60,
     diploMin: 40,
     diploMax: 80,
@@ -146,9 +158,9 @@ enum Dificuldade {
   final double reforcoAliado;
 
   /// Segundos de jogo em que a IA ainda não joga (não ataca nem negocia): o jogador se organiza.
-  /// Era 30 s para todas (v0.18.3); desde a v0.21.3 (pedido do dono: "senão vira muita vantagem
-  /// para mim, que já posso conquistar em poucos segundos vários territórios") fácil 30, normal 25,
-  /// difícil 20.
+  /// Era 30 s para todas (v0.18.3); fácil 30, normal 25 e difícil 20 na v0.21.3 (pedido do dono:
+  /// "senão vira muita vantagem para mim"); fácil 20, normal 15 e difícil 8 desde a v0.29.0 (pedido do
+  /// dono, 18/12/2026), junto com a guarda e as IAs que começam pelos neutros.
   final double graca;
 
   /// Segundos de jogo antes de uma IA poder convidar o jogador para uma aliança.
@@ -333,6 +345,7 @@ class Partida {
     : producaoVivo = config.producao,
       _relogioIA = List.filled(config.adversarios + 1, 0.0),
       _relogioDiplo = List.filled(config.adversarios + 1, 0.0),
+      guarda = List.filled(config.adversarios + 1, kGuardaMax),
       _tipos = [
         for (final t in mundo.territorios)
           t.jogavel ? tipoPorId(t.id) : TipoTerritorio.comum,
@@ -360,6 +373,9 @@ class Partida {
   final List<double> _relogioIA;
   final List<double> _relogioDiplo;
   final List<TipoTerritorio> _tipos;
+
+  /// Aviões de guarda de cada facção ([kGuardaMax]): só valem no território de quem tem um só.
+  final List<double> guarda;
 
   /// Velocidade com que os aviões novos surgem, para todos (0,25× a 2,5×); o jogador muda no jogo.
   double producaoVivo;
@@ -404,21 +420,27 @@ class Partida {
   /// Tipo do território [i]: no modo clássico todos são planície (nada muda).
   TipoTerritorio tipo(int i) => _herdaTipos ? _tipos[i] : TipoTerritorio.comum;
 
-  /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza, vezes [kDefesaCapital] se é o
-  /// último da facção. É o que multiplica a tropa de quem é atacado (e o que o mapa mostra como
-  /// número do alvo).
+  /// Defesa do território [i]: a do tipo vezes 1,5 se tem Fortaleza. É o que multiplica a tropa (e a
+  /// guarda) de quem é atacado.
   double defesaDe(int i) =>
-      tipo(i).defesa *
-      (estado[i].tem(Melhoria.fortaleza) ? 1.5 : 1.0) *
-      (_ehCapital(i) ? kDefesaCapital * _capitalNoComeco : 1.0);
+      tipo(i).defesa * (estado[i].tem(Melhoria.fortaleza) ? 1.5 : 1.0);
 
-  /// Economia: a capital vale mais no começo (`ParametrosEconomia.capitalNoComeco`); 1 nos outros modos.
-  double get _capitalNoComeco {
+  /// Aviões de guarda no território [i]: os do dono, se é o último território dele; senão 0.
+  double guardaEm(int i) => _ehCapital(i) ? guarda[estado[i].dono] : 0;
+
+  /// O máximo da guarda agora: [kGuardaMax]; no Economia, vezes `ParametrosEconomia.capitalNoComeco`
+  /// até `comecoAte` (desligado: 1).
+  double get guardaMaxima {
     final e = eco;
-    return e == null || tempo >= e.p.comecoAte ? 1.0 : e.p.capitalNoComeco;
+    return kGuardaMax *
+        (e == null || tempo >= e.p.comecoAte ? 1.0 : e.p.capitalNoComeco);
   }
 
-  /// O último território de uma facção é a capital ([kDefesaCapital]).
+  /// Quantos aviões de ataque derrubam o território [i] agora: (tropa + guarda) × defesa. É o número
+  /// que o mapa mostra a quem atacaria.
+  double forcaDefesa(int i) => (estado[i].tropas + guardaEm(i)) * defesaDe(i);
+
+  /// O último território de uma facção, onde vale a guarda ([kGuardaMax]).
   bool ehCapital(int i) => _ehCapital(i);
 
   bool _ehCapital(int i) {
@@ -629,11 +651,13 @@ class Partida {
   /// Manda todas as tropas de cada origem de [dono] para [destino] (como no State.io).
   /// Devolve quantos esquadrões saíram. Na missão, só países da região recebem aviões (pedido do
   /// dono, 14/12/2026): fora dela nenhuma IA ataca, e ali o jogador produziria em paz.
+  /// [reserva]: fração que fica em cada origem (a IA guarda [kReservaIA]).
   int enviar(
     Iterable<int> origens,
     int destino,
     int dono, {
     double fracao = 1,
+    double reserva = 0,
   }) {
     if (!iniciada || acabou) return 0;
     if (!naRegiao(destino)) return 0;
@@ -642,9 +666,12 @@ class Partida {
       if (o == destino) continue;
       final e = estado[o];
       if (e.dono != dono || e.inteiras < 1) continue;
-      final q = fracao >= 1
+      final q = reserva > 0
+          ? _paraAtacar(o, reserva)
+          : fracao >= 1
           ? e.inteiras
           : math.max(1, (e.inteiras * fracao).floor());
+      if (q < 1) continue;
       _decolar(o, destino, q);
       n++;
     }
@@ -748,6 +775,15 @@ class Partida {
         e.tropas = math.min(teto, e.tropas + _producaoEm(i) * dt);
       }
     }
+    final gMax = guardaMaxima;
+    for (var f = 0; f < faccoes; f++) {
+      if (guarda[f] < gMax) {
+        guarda[f] = math.min(
+          gMax,
+          guarda[f] + kGuardaPorSeg * producaoVivo * dt,
+        );
+      }
+    }
     for (final s in esquadroes) {
       s.decorrido += dt;
     }
@@ -814,10 +850,13 @@ class Partida {
       e.tropas += s.quantidade;
       return;
     }
-    // cada atacante derruba 1/defesa defensor (defesa = 1 fora do modo realista)
+    // cada atacante derruba 1/defesa defensor (defesa = 1 fora do modo realista); no último território
+    // do dono, a guarda cai primeiro
     final m = defesaDe(s.destino);
-    final defesa = e.tropas * m;
+    final g = guardaEm(s.destino);
+    final defesa = (e.tropas + g) * m;
     if (s.quantidade > defesa) {
+      if (g > 0) guarda[e.dono] = 0;
       e
         ..dono = s.dono
         ..tropas = s.quantidade - defesa
@@ -825,7 +864,10 @@ class Partida {
         ..mudouEm = tempo;
       if (economia) eco!.revolta(s.destino);
     } else {
-      e.tropas = (defesa - s.quantidade) / m;
+      final mortos = s.quantidade / m;
+      final daGuarda = math.min(g, mortos);
+      if (g > 0) guarda[e.dono] = g - daGuarda;
+      e.tropas = math.max(0, e.tropas - (mortos - daGuarda));
     }
   }
 
@@ -1264,6 +1306,8 @@ class Partida {
   /// Alvo escolhido pela IA [f]: o território mais barato e mais perto da sua maior base, nunca de
   /// aliado; quem está em guerra com [f] (e, menos, os aliados dele) tem prioridade. O `ruido` do
   /// nível embaralha a nota; o nível que defende prefere também quem a está atacando.
+  /// Com menos de [kExpansaoIA] territórios, só neutros, quem a está atacando e quem está em guerra
+  /// com ela (v0.29.0); sem neutro no palco, qualquer um, como antes.
   @visibleForTesting
   int? alvoDaIA(int f) {
     final n = nivel(f);
@@ -1274,14 +1318,23 @@ class Partida {
     if (meus.isEmpty) return null;
     meus.sort((a, b) => estado[b].tropas.compareTo(estado[a].tropas));
     final base = mundo.territorios[meus.first].ancora;
+    final soNeutros =
+        meus.length < kExpansaoIA &&
+        _palco.any((j) => estado[j].dono == kNeutro);
     int? alvo;
     var melhor = double.infinity;
     for (final j in _palco) {
       final dono = estado[j].dono;
       if (aliados(f, dono)) continue;
+      if (soNeutros &&
+          dono != kNeutro &&
+          !emGuerra(f, dono) &&
+          !_agrideDe(dono, f)) {
+        continue;
+      }
       final dist = (mundo.territorios[j].ancora - base).distance;
       var pts =
-          estado[j].tropas * defesaDe(j) +
+          forcaDefesa(j) +
           dist / 50 +
           _rng.nextDouble() * n.ruido -
           (tipo(j).producao - 1) * 8;
@@ -1320,7 +1373,7 @@ class Partida {
     var fontes =
         [
           for (final i in meus)
-            if (estado[i].inteiras >= 3 &&
+            if (_paraAtacar(i, kReservaIA) >= 2 &&
                 !(n.defende && _hostilIndo(f, i) > 0))
               i,
         ]..sort(
@@ -1336,16 +1389,20 @@ class Partida {
     }
     if (fontes.isEmpty) return null;
 
-    final precisa = estado[alvo].tropas * defesaDe(alvo) + n.margem;
+    final precisa = forcaDefesa(alvo) + n.margem;
     final usar = <int>[];
     var soma = 0.0;
     for (final i in fontes) {
       usar.add(i);
-      soma += estado[i].inteiras;
+      soma += _paraAtacar(i, kReservaIA);
       if (soma > precisa) break;
     }
     return soma > precisa ? (alvo: alvo, fontes: usar) : null;
   }
+
+  /// Aviões que saem de [i] num ataque que deixa a fração [reserva] em casa.
+  int _paraAtacar(int i, double reserva) =>
+      (estado[i].inteiras * (1 - reserva)).floor();
 
   @visibleForTesting
   void jogadaIA(int f) => _jogadaIA(f);
@@ -1364,7 +1421,9 @@ class Partida {
       _mercadoIA(f);
     }
     final plano = planoDaIA(f);
-    if (plano != null) enviar(plano.fontes, plano.alvo, f);
+    if (plano != null) {
+      enviar(plano.fontes, plano.alvo, f, reserva: kReservaIA);
+    }
   }
 
   /// A IA [f] compra uma melhoria quando sobra bastante (guarda 30 aviões para atacar):
@@ -1413,6 +1472,7 @@ class Partida {
       if (q <= 0 || t == null) continue;
       final defesa =
           math.min(tetoDe(i), estado[i].tropas + _producaoEm(i) * t) +
+          guardaEm(i) +
           _jaIndo(f, i);
       if (defesa > q + 1) continue; // aguenta sozinho
       final falta = q + 2 - defesa;
@@ -1493,6 +1553,7 @@ class Partida {
     'guerras': _guerras.toList(),
     'pedido': pedido == null ? null : [pedido!.de, pedido!.expira],
     'relIA': _relogioIA,
+    'guarda': guarda,
     'relDiplo': _relogioDiplo,
     'hist': historico,
     'proxH': _proxAmostra,
@@ -1558,6 +1619,10 @@ class Partida {
       for (var f = 0; f < p._relogioIA.length; f++) {
         p._relogioIA[f] = (ria[f] as num).toDouble();
         p._relogioDiplo[f] = (rd[f] as num).toDouble();
+      }
+      final gs = j['guarda'] as List?;
+      for (var f = 0; gs != null && f < p.guarda.length; f++) {
+        p.guarda[f] = (gs[f] as num).toDouble();
       }
       for (final h in (j['hist'] as List?) ?? const []) {
         p.historico.add([for (final n in h as List) n as int]);
