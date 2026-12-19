@@ -2219,224 +2219,401 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
     }
   });
 
+  static const _cores = {
+    Evolucao.fabrica: Color(0xFFFF8A3D),
+    Evolucao.infra: Color(0xFF3DD6E0),
+    Evolucao.educacao: Color(0xFFFF6FB5),
+  };
+  static const _icones = {
+    Evolucao.fabrica: Icons.factory,
+    Evolucao.infra: Icons.add_road,
+    Evolucao.educacao: Icons.school,
+  };
+
+  /// Quanto o nível [n] (1 a 3) já soma em tudo, para o rótulo da trilha (cada nível soma o mesmo).
+  String _ganho(Evolucao ev, int n) {
+    final q = widget.partida.eco!.p;
+    final por = switch (ev) {
+      Evolucao.fabrica => q.producaoPorFabrica,
+      Evolucao.infra => q.velocidadePorInfra,
+      Evolucao.educacao => q.rendaPorEducacao,
+    };
+    return '+${(por * n * 100).round()}%';
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.partida, i = widget.territorio, e = p.eco!;
     final nome = p.mundo.territorios[i].nome;
-    // os 3 cartões lado a lado: na tela deitada do celular (~360 de altura) uma lista em pé
-    // deixava só a Fábrica à vista
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      titlePadding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-      actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      title: Text(
-        'Evoluir $nome',
-        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-      ),
-      content: SizedBox(
-        width: 560,
-        child: SingleChildScrollView(
-          child: Column(
+    // trilha de níveis (layout B escolhido pelo dono em 19/12/2026): uma linha por evolução, com os
+    // 3 níveis, o ganho de cada um, o atual aceso e o preço do próximo
+    return JanelaJogo(
+      icone: Icons.trending_up,
+      cor: kAzul,
+      titulo: 'Evoluir $nome',
+      largura: 760,
+      extra: Align(
+        alignment: Alignment.centerRight,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Seu dinheiro: ${_dinheiro(e.dinheiro[kJogador])} · povo deste país: ${(e.povo[i] * 100).round()}%',
-                key: const Key('evolucao_topo'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
+              _pilula(
+                _dinheiro(e.dinheiro[kJogador]),
+                kLaranja,
+                const Key('evolucao_topo'),
               ),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final ev in Evolucao.values) ...[
-                    if (ev != Evolucao.values.first) const SizedBox(width: 8),
-                    Expanded(child: _cartao(ev)),
+              const SizedBox(width: 8),
+              _pilula(
+                'povo ${(e.povo[i] * 100).round()}%',
+                kVerdeClaro,
+                const Key('evolucao_povo'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      corpo: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final ev in Evolucao.values) _linha(ev),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+            child: Text(
+              'Cada nível soma o mesmo ganho. Conquistado, o país perde as evoluções e 60% do povo (a revolta).',
+              style: estiloJogo(11.5, cor: kB54, peso: FontWeight.w600),
+            ),
+          ),
+          if (_mensagem != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 4),
+              child: Text(
+                _mensagem!,
+                key: const Key('evolucao_msg'),
+                style: estiloJogo(13, cor: kLaranja, peso: FontWeight.w800),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pilula(String texto, Color cor, Key chave) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: kB08,
+      borderRadius: BorderRadius.circular(99),
+      border: Border.all(color: cor, width: 1.5),
+    ),
+    child: Text(
+      texto,
+      key: chave,
+      style: estiloJogo(14, cor: cor, peso: FontWeight.w800),
+    ),
+  );
+
+  /// Uma evolução: ícone, nome com o nível que já tem, efeito, a trilha dos 3 níveis e o preço do
+  /// próximo (o toque na linha compra). Sem dinheiro, o botão fica apagado, mas o toque explica
+  /// quanto falta (botão fixo, nunca some).
+  Widget _linha(Evolucao ev) {
+    final e = widget.partida.eco!, i = widget.territorio;
+    final custo = e.custo(ev, i);
+    final nivel = e.nivel(ev, i);
+    final cor = _cores[ev]!;
+    final semDinheiro =
+        custo != null && widget.partida.dinheiroLivre(kJogador) < custo;
+    final aviso = _aviso?.ev == ev ? _aviso : null;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: kB08,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: custo == null ? kLaranja : kB24,
+          width: custo == null ? 1.5 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('evolucao_${ev.name}'),
+          onTap: () => _comprar(ev),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: Color.lerp(kNoite, cor, 0.22),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(_icones[ev], color: cor, size: 34),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  ev.nome,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: estiloJogo(17),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                key: Key('nivel_${ev.name}'),
+                                width: 24,
+                                height: 24,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: nivel > 0 ? cor : Colors.transparent,
+                                  border: Border.all(color: cor, width: 2),
+                                ),
+                                child: Text(
+                                  '$nivel',
+                                  style: estiloJogo(
+                                    12,
+                                    cor: nivel > 0
+                                        ? const Color(0xFF08180F)
+                                        : cor,
+                                    peso: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            ev.efeito,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: estiloJogo(
+                              11.5,
+                              cor: kB70,
+                              peso: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(width: 190, child: _trilha(ev, nivel, cor)),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 128,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: custo == null
+                                        ? 'Máximo'
+                                        : _dinheiro(custo.toDouble()),
+                                    style: estiloJogo(
+                                      custo == null ? 16 : 22,
+                                      cor: custo == null
+                                          ? kLaranja
+                                          : semDinheiro
+                                          ? kB54
+                                          : kLaranja,
+                                      peso: FontWeight.w900,
+                                    ),
+                                  ),
+                                  if (custo != null)
+                                    TextSpan(
+                                      text: '  pelo ${nivel + 1}º nível',
+                                      style: estiloJogo(
+                                        11,
+                                        cor: kB54,
+                                        peso: FontWeight.w700,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              key: Key('preco_${ev.name}'),
+                              maxLines: 1,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          _botaoEvoluir(custo, semDinheiro),
+                        ],
+                      ),
+                    ),
                   ],
-                ],
+                ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Conquistado, o país perde as evoluções e 60% do povo (a revolta).',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              if (_mensagem != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    _mensagem!,
-                    key: const Key('evolucao_msg'),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+              if (aviso != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      key: Key('confirmado_${ev.name}'),
+                      alignment: Alignment.center,
+                      color: aviso.ok
+                          ? const Color(0xEE1F7A47)
+                          : const Color(0xEEC25A00),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            aviso.ok ? Icons.check_circle : Icons.info_outline,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            aviso.texto,
+                            style: estiloJogo(17, cor: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Fechar'),
-        ),
-      ],
     );
   }
 
-  /// Uma evolução: nome com o nível que o país já tem num círculo à direita, efeito e o preço do
-  /// próximo nível (toque compra). Pedido do dono (v0.21.2): "nível 1/3" confundia (parecia o nível
-  /// à venda); agora o círculo diz o que já tem e o preço diz de qual nível é. Sem dinheiro, o
-  /// cartão fica apagado, mas o toque explica quanto falta (botão fixo, nunca some).
-  Widget _cartao(Evolucao ev) {
-    final e = widget.partida.eco!, i = widget.territorio;
-    final custo = e.custo(ev, i);
-    final nivel = e.nivel(ev, i);
-    final semDinheiro =
-        custo != null && widget.partida.dinheiroLivre(kJogador) < custo;
-    final aviso = _aviso?.ev == ev ? _aviso : null;
-    return Material(
-      color: custo == null
-          ? const Color(0xFFE0E0E0)
-          : semDinheiro
-          ? const Color(0xFFF1EBD6)
-          : const Color(0xFFFFF3C4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Colors.black12),
+  Widget _botaoEvoluir(int? custo, bool semDinheiro) {
+    final falta = custo == null
+        ? 0
+        : (custo - widget.partida.dinheiroLivre(kJogador)).ceil();
+    final texto = custo == null
+        ? '★ MÁXIMO'
+        : semDinheiro
+        ? 'faltam \$$falta'
+        : 'EVOLUIR';
+    final ativo = custo != null && !semDinheiro;
+    return Container(
+      height: 30,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: ativo
+            ? kVerde
+            : custo == null
+            ? kLaranja.withValues(alpha: 0.18)
+            : kB08,
+        borderRadius: BorderRadius.circular(10),
+        border: ativo
+            ? null
+            : Border.all(color: custo == null ? kLaranja : kB24, width: 1.5),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: Key('evolucao_${ev.name}'),
-        onTap: () => _comprar(ev),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          ev.nome,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        key: Key('nivel_${ev.name}'),
-                        width: 26,
-                        height: 26,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: nivel > 0
-                              ? const Color(0xFFFFC94D)
-                              : Colors.white,
-                          border: Border.all(
-                            color: nivel > 0
-                                ? const Color(0xFF8A5A00)
-                                : Colors.black26,
-                            width: 2,
-                          ),
-                        ),
-                        child: Text(
-                          '$nivel',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13,
-                            color: nivel > 0 ? Colors.black : Colors.black38,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: 44,
-                    child: Text(
-                      ev.efeito,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: custo == null
-                              ? 'Máximo'
-                              : _dinheiro(custo.toDouble()),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                            color: semDinheiro ? Colors.black45 : null,
-                          ),
-                        ),
-                        if (custo != null)
-                          TextSpan(
-                            text: '  pelo ${nivel + 1}º nível',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.black54,
-                            ),
-                          ),
-                      ],
-                    ),
-                    key: Key('preco_${ev.name}'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            if (aviso != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Container(
-                    key: Key('confirmado_${ev.name}'),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.all(6),
-                    color: aviso.ok
-                        ? const Color(0xEE2E7D32)
-                        : const Color(0xEEE65100),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          aviso.ok ? Icons.check_circle : Icons.info_outline,
-                          color: Colors.white,
-                          size: 26,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          aviso.texto,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
+      child: Text(
+        texto,
+        style: estiloJogo(
+          13,
+          cor: ativo
+              ? const Color(0xFF08180F)
+              : custo == null
+              ? kLaranja
+              : kB54,
+          peso: FontWeight.w900,
         ),
       ),
+    );
+  }
+
+  /// Os 3 níveis ligados por uma trilha, com o ganho acumulado em cima de cada um: feito (cheio,
+  /// com ✓), o próximo (aceso, com o número) e os que faltam (vazios).
+  Widget _trilha(Evolucao ev, int nivel, Color cor) {
+    const w = 40.0;
+    Widget no(int k) {
+      final feito = k < nivel, prox = k == nivel;
+      return SizedBox(
+        width: w,
+        child: Center(
+          child: Container(
+            width: prox ? 30 : 26,
+            height: prox ? 30 : 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: feito ? cor : kNoite,
+              border: Border.all(
+                color: feito || prox ? cor : kB24,
+                width: prox ? 3 : 2,
+              ),
+              boxShadow: prox
+                  ? [
+                      BoxShadow(
+                        color: cor.withValues(alpha: 0.5),
+                        blurRadius: 8,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: feito
+                ? const Icon(Icons.check, size: 16, color: Color(0xFF08180F))
+                : Text(
+                    '${k + 1}',
+                    style: estiloJogo(
+                      12,
+                      cor: prox ? cor : kB54,
+                      peso: FontWeight.w900,
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
+
+    Widget liga(int k) => Expanded(
+      child: Container(
+        height: 5,
+        decoration: BoxDecoration(
+          color: k < nivel ? cor : kB12,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
+    );
+    Widget rotulo(int k) => SizedBox(
+      width: w,
+      child: Center(
+        child: Text(
+          _ganho(ev, k + 1),
+          maxLines: 1,
+          style: estiloJogo(
+            11.5,
+            cor: k <= nivel ? Colors.white : kB54,
+            peso: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            rotulo(0),
+            const Expanded(child: SizedBox()),
+            rotulo(1),
+            const Expanded(child: SizedBox()),
+            rotulo(2),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Row(children: [no(0), liga(0), no(1), liga(1), no(2)]),
+      ],
     );
   }
 }

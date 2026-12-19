@@ -2,6 +2,12 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-19 — v0.32.0 (tela Evoluir em trilha de níveis)
+- **Causa:** o dono achou a janela de evoluções sem graça e escolheu o layout B (trilha) entre 3 mockups em imagem (A cartões, B trilha, C painel do país).
+- **Mudou:** `_EvolucoesDialog` agora usa `JanelaJogo` (escura) com `_linha`, `_trilha` e `_botaoEvoluir`; o ganho de cada nível vem dos parâmetros (`producaoPorFabrica`, `velocidadePorInfra`, `rendaPorEducacao`, acumulado por nível). Chaves de teste mantidas (`evolucao_*`, `nivel_*`, `preco_*`, `confirmado_*`, `evolucao_topo`, `evolucao_msg`); nova `evolucao_povo`.
+- **Lição:** no mockup eu pus ganhos de exemplo errados (+8/+16/+25%); no jogo cada nível soma o mesmo (+25% na Fábrica e na Infra, +35% de dinheiro na Educação). Conferir o número no código antes de desenhar.
+- **Conferido por teste** (incluindo tela de 640×340), sem prévia em PNG nem aparelho.
+
 ## 2026-12-19 — v0.31.0 (aviso de fim do tempo no meio, com +1 min)
 - **Causa:** o dono pediu o "Terminou seu tempo" no meio da tela com um botão "+1min", que some na segunda vez.
 - **Mudou:** `TempoSessao.prorrogar()` e `podeProrrogar` (uma vez por tempo programado; `programar` libera de novo); o aviso saiu do `CantoSessao` e virou `AvisoTempoTerminou` (centro da tela, `Positioned.fill` no Stack do `jogo_screen`, chave `mais_1_min`); `_cartaoAviso` virou função do arquivo.

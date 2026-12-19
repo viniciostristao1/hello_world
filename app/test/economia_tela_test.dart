@@ -21,8 +21,11 @@ void main() {
   }
 
   /// Abre o Economia e começa no Brasil, como o jogador faz.
-  Future<JogoScreenState> comecar(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1600, 800);
+  Future<JogoScreenState> comecar(
+    WidgetTester tester, {
+    Size tela = const Size(1600, 800),
+  }) async {
+    tester.view.physicalSize = tela;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -127,6 +130,44 @@ void main() {
       await tester.pump(const Duration(milliseconds: 2100));
       expect(find.byKey(const Key('confirmado_fabrica')), findsNothing);
       expect(find.byKey(const Key('evolucao_fabrica')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Evoluir em trilha (v0.31.0): 3 níveis por evolução, o atual aceso, cabe numa tela '
+    'pequena e o botão explica quanto falta',
+    (tester) async {
+      final s = await comecar(tester, tela: const Size(1280, 680));
+      final eco = s.partida.eco!;
+      eco.niveis[Evolucao.infra]![bra] = 1;
+      eco.dinheiro[kJogador] = 150;
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const Key('melhorar')));
+      await bomba(tester);
+      expect(tester.takeException(), isNull, reason: 'sem estouro de layout');
+      // ganho acumulado de cada nível na trilha (25%, 50%, 75% na Fábrica)
+      expect(find.text('+25%'), findsWidgets);
+      expect(find.text('+75%'), findsWidgets);
+      expect(
+        find.text('+105%'),
+        findsOneWidget,
+        reason: 'Educação: 35% por nível',
+      );
+      expect(
+        find.textContaining('pelo 2º nível', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.text('faltam \$42'),
+        findsOneWidget,
+        reason: 'Infra 2º nível custa 192',
+      );
+      expect(
+        find.text('EVOLUIR'),
+        findsNWidgets(2),
+        reason: 'Fábrica (144) e Educação (120)',
+      );
     },
   );
 

@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.32.0 — 2026-12-19
+- **Tela Evoluir em trilha de níveis:** a janela ficou escura, como o resto do jogo, com uma linha para cada evolução (Fábrica, Infraestrutura, Educação). Cada linha tem o ícone, o nível que você já tem, os 3 níveis ligados por uma trilha (com o ganho de cada um: +25%, +50%, +75%), o nível atual aceso e o preço do próximo com o botão EVOLUIR. Sem dinheiro, o botão mostra quanto falta; no nível máximo, o selo dourado. Seu dinheiro e o povo do país ficam no alto.
+
 ## v0.31.0 — 2026-12-19
 - **"Terminou seu tempo" no meio da tela, com +1 min:** o aviso de fim do tempo programado agora aparece no centro, com um botão **+1 min** logo abaixo. Tocando, você ganha mais um minuto (com a contagem de "Falta 1 minuto"). Na segunda vez que o tempo acaba, o aviso não oferece mais o +1 min; só o ✕. Programar um tempo novo libera o +1 min de novo.
 
