@@ -337,6 +337,53 @@ class Esquadrao {
   double decorrido = 0;
 
   double get progresso => (decorrido / duracao).clamp(0.0, 1.0);
+
+  // Chegada ao vivo (v0.30.0): os aviões não pousam todos juntos; no trecho final (a "janela") eles
+  // vão chegando em fila e cada um já derruba a defesa, então o número do país desce aos poucos.
+  double? _janelaFixa;
+  int _aPousar = 0;
+
+  /// Quantos já pousaram.
+  int pousados = 0;
+
+  /// Duração (s) da chegada em fila. Compras do Mercado (com [entrega]) chegam todas de uma vez.
+  double get janela {
+    if (entrega != null) return 0;
+    return _janelaFixa ?? math.min(_calcJanela(quantidade), duracao * 0.4);
+  }
+
+  static double _calcJanela(int q) => 0.3 + 0.07 * math.min(q, 18);
+
+  /// A chegada em fila já começou (a partir daí o esquadrão não cruza mais com outro).
+  bool get pousando => _janelaFixa != null;
+
+  /// Quantos aviões aparecem no desenho (no máximo 18; fixo depois que a chegada começa).
+  int get visiveis => math.min(pousando ? _aPousar : quantidade, 18);
+
+  /// Instante (s de voo) em que a fila [r] de 3 aviões chega ao destino, de [linhas] filas.
+  double chegadaDaLinha(int r, int linhas) {
+    final j = entrega != null
+        ? 0.0
+        : _janelaFixa ?? math.min(_calcJanela(quantidade), duracao * 0.4);
+    return (duracao - j) + (linhas > 1 ? j * r / (linhas - 1) : 0);
+  }
+
+  /// Quantos aviões pousam agora (além dos que já pousaram). Chamar depois de somar o tempo.
+  int pousoPendente() {
+    if (entrega != null) return decorrido >= duracao ? quantidade : 0;
+    if (_janelaFixa == null) {
+      final j = math.min(_calcJanela(quantidade), duracao * 0.4);
+      if (decorrido < duracao - j) return 0;
+      _janelaFixa = j;
+      _aPousar = quantidade;
+    }
+    final j = _janelaFixa!;
+    final alvo = decorrido >= duracao
+        ? _aPousar
+        : (_aPousar * ((decorrido - (duracao - j)) / j).clamp(0.0, 1.0))
+              .floor();
+    return math.max(0, alvo - pousados);
+  }
 }
 
 /// Regras do jogo, sem nada de tela: dá para testar e rodar sem Flutter.
@@ -749,6 +796,7 @@ class Partida {
         if (a.origem != b.destino || a.destino != b.origem) continue;
         if (aliados(a.dono, b.dono)) continue;
         if (a.progresso + b.progresso < 1) continue;
+        if (a.pousando || b.pousando) continue;
         final m = math.min(a.quantidade, b.quantidade);
         a.quantidade -= m;
         b.quantidade -= m;
@@ -789,10 +837,13 @@ class Partida {
     }
     _cruzamentos();
     for (final s in List.of(esquadroes)) {
-      if (s.decorrido >= s.duracao) {
-        esquadroes.remove(s);
-        _chegada(s);
+      final n = math.min(s.pousoPendente(), s.quantidade);
+      if (n > 0) {
+        s.pousados += n;
+        _chegada(s, n);
+        s.quantidade -= n;
       }
+      if (s.decorrido >= s.duracao) esquadroes.remove(s);
     }
     if (economia) _economiaAvancar(dt);
     for (var f = 1; iaAtiva && f < faccoes; f++) {
@@ -823,7 +874,7 @@ class Partida {
     _recontar();
   }
 
-  void _chegada(Esquadrao s) {
+  void _chegada(Esquadrao s, int n) {
     final e = estado[s.destino];
     final r = s.entrega;
     if (r != null && e.dono != r && aliados(r, s.dono)) {
@@ -836,7 +887,7 @@ class Partida {
             origem: s.destino,
             destino: novo,
             dono: s.dono,
-            quantidade: s.quantidade,
+            quantidade: n,
             de: mundo.territorios[s.destino].ancora,
             para: mundo.territorios[novo].ancora,
             velocidade: s.velocidade,
@@ -847,7 +898,7 @@ class Partida {
       }
     }
     if (e.dono != kNeutro && aliados(e.dono, s.dono)) {
-      e.tropas += s.quantidade;
+      e.tropas += n;
       return;
     }
     // cada atacante derruba 1/defesa defensor (defesa = 1 fora do modo realista); no último território
@@ -855,16 +906,16 @@ class Partida {
     final m = defesaDe(s.destino);
     final g = guardaEm(s.destino);
     final defesa = (e.tropas + g) * m;
-    if (s.quantidade > defesa) {
+    if (n > defesa) {
       if (g > 0) guarda[e.dono] = 0;
       e
         ..dono = s.dono
-        ..tropas = s.quantidade - defesa
+        ..tropas = n - defesa
         ..melhorias = 0
         ..mudouEm = tempo;
       if (economia) eco!.revolta(s.destino);
     } else {
-      final mortos = s.quantidade / m;
+      final mortos = n / m;
       final daGuarda = math.min(g, mortos);
       if (g > 0) guarda[e.dono] = g - daGuarda;
       e.tropas = math.max(0, e.tropas - (mortos - daGuarda));

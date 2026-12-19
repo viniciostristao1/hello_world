@@ -131,9 +131,11 @@ void main() {
       expect(p.evoluir(arg, Evolucao.educacao, 1), isTrue);
       p.estado[bra].tropas = 60;
       expect(p.enviar([bra], arg, kJogador), 1);
-      // chega no 2º passo, curto, para o povo quase não voltar no mesmo quadro
-      p.avancar(p.esquadroes.first.duracao - 0.05);
-      p.avancar(0.06);
+      // os aviões chegam em fila (v0.30.0): avança em passos curtos até o país cair, para o povo
+      // quase não voltar antes da conferência
+      for (var i = 0; i < 2000 && p.estado[arg].dono != kJogador; i++) {
+        p.avancar(0.01);
+      }
       expect(p.estado[arg].dono, kJogador);
       for (final e in Evolucao.values) {
         expect(p.eco!.nivel(e, arg), 0, reason: e.nome);

@@ -107,6 +107,9 @@ class JogadoresPanel extends StatefulWidget {
 class _JogadoresPanelState extends State<JogadoresPanel> {
   String? _mensagem;
 
+  /// 0: jogadores; 1: alianças (soma de territórios, aviões e dinheiro de cada uma).
+  int _aba = 0;
+
   Partida get p => widget.partida;
 
   String _nomes(List<int> fs) => fs.map(nomeDe).join(' e ');
@@ -225,31 +228,12 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
       cor: kAzul,
       titulo: 'Jogadores',
       largura: 880,
-      extra: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Row(
-          children: [
-            _traco(kVerde),
-            Text('seus aliados', style: _legenda),
-            const SizedBox(width: 10),
-            _traco(_coresAliancas.first),
-            Text('aliança deles', style: _legenda),
-            const SizedBox(width: 14),
-            const Icon(Icons.handshake, color: kAzulAlianca, size: 15),
-            Text(' aliar', style: _legenda),
-            const SizedBox(width: 8),
-            const Icon(
-              Icons.local_fire_department,
-              color: Color(0xFFFF6B6B),
-              size: 15,
-            ),
-            Text(' guerra', style: _legenda),
-            const SizedBox(width: 8),
-            const Icon(Icons.volunteer_activism, color: kVerdeClaro, size: 15),
-            Text(' reforços', style: _legenda),
-          ],
-        ),
+      extra: Row(
+        children: [
+          _botaoAba('jogadores', 'Jogadores', 0),
+          const SizedBox(width: 8),
+          _botaoAba('aliancas', 'Alianças', 1),
+        ],
       ),
       corpo: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -263,10 +247,18 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                 style: estiloJogo(13, cor: kLaranja, peso: FontWeight.w800),
               ),
             ),
-          _cabecalho(),
-          for (var i = 0; i < vivos.length; i++)
-            _linha(i + 1, vivos[i], grupoDe[vivos[i]], borda[vivos[i]], maior),
-          if (mortos.isNotEmpty)
+          if (_aba == 1) ..._aliancas(),
+          if (_aba == 0) _cabecalho(),
+          if (_aba == 0)
+            for (var i = 0; i < vivos.length; i++)
+              _linha(
+                i + 1,
+                vivos[i],
+                grupoDe[vivos[i]],
+                borda[vivos[i]],
+                maior,
+              ),
+          if (_aba == 0 && mortos.isNotEmpty)
             Padding(
               key: const Key('eliminados'),
               padding: const EdgeInsets.only(top: 8),
@@ -281,20 +273,158 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                 ],
               ),
             ),
-          if (p.realista || p.economia) _legendaTipos(),
+          if (_aba == 0 && (p.realista || p.economia)) _legendaTipos(),
         ],
       ),
     );
   }
 
-  static final _legenda = estiloJogo(11.5, cor: kB70, peso: FontWeight.w700);
+  Widget _botaoAba(String chave, String texto, int i) {
+    final ativa = _aba == i;
+    return GestureDetector(
+      key: Key('aba_$chave'),
+      onTap: () => setState(() => _aba = i),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: ativa ? kAzul.withValues(alpha: 0.28) : kB08,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: ativa ? kAzul : kB24, width: 1.5),
+        ),
+        child: Text(
+          texto,
+          style: estiloJogo(13, cor: ativa ? Colors.white : kB70),
+        ),
+      ),
+    );
+  }
 
-  Widget _traco(Color c) => Container(
-    width: 12,
-    height: 4,
-    margin: const EdgeInsets.only(right: 4),
-    color: c,
-  );
+  /// Aba Alianças: cada aliança (2 ou 3 jogadores vivos) com o total dos membros, da maior para a
+  /// menor em territórios, para ver qual é a mais forte.
+  List<Widget> _aliancas() {
+    final vistos = <int>{};
+    final lista = <List<int>>[];
+    for (var f = 0; f < p.faccoes; f++) {
+      if (vistos.contains(f) || !(f == kJogador || p.viva(f))) continue;
+      final m = [
+        for (final x in p.membrosAlianca(f))
+          if (x == kJogador || p.viva(x)) x,
+      ];
+      vistos.addAll(m);
+      if (m.length > 1) lista.add(m);
+    }
+    int terr(List<int> m) => m.fold(0, (a, x) => a + p.contagem[x]);
+    lista.sort((a, b) => terr(b).compareTo(terr(a)));
+    if (lista.isEmpty) {
+      return [
+        Padding(
+          key: const Key('sem_aliancas'),
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
+          child: Text(
+            'Nenhuma aliança formada ainda.',
+            style: estiloJogo(14, cor: kB70, peso: FontWeight.w700),
+          ),
+        ),
+      ];
+    }
+    final maior = terr(lista.first);
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 2, 8, 4),
+        child: Row(
+          children: [
+            const SizedBox(width: 20 + 8),
+            SizedBox(width: 220, child: rotuloJogo('ALIANÇA')),
+            Expanded(child: rotuloJogo('TERRITÓRIOS')),
+            const SizedBox(width: 10),
+            SizedBox(width: 62, child: rotuloJogo('AVIÕES')),
+            if (_dinheiroVisivel)
+              SizedBox(width: 96, child: rotuloJogo('DINHEIRO')),
+          ],
+        ),
+      ),
+      for (var i = 0; i < lista.length; i++)
+        _linhaAlianca(i + 1, lista[i], maior),
+    ];
+  }
+
+  Widget _linhaAlianca(int pos, List<int> m, int maior) {
+    final minha = m.contains(kJogador);
+    // com neblina, só se vê o total de uma aliança que tem você ou seus aliados
+    final visivel =
+        !p.neblina || m.any((x) => x == kJogador || p.aliados(kJogador, x));
+    final terr = m.fold(0, (a, x) => a + p.contagem[x]);
+    final avioes = m.fold(0.0, (a, x) => a + p.forca(x));
+    final grana = p.economia
+        ? m.fold(0.0, (a, x) => a + p.eco!.dinheiro[x])
+        : 0.0;
+    final renda = p.economia ? m.fold(0.0, (a, x) => a + p.rendaDe(x)) : 0.0;
+    return Container(
+      key: Key('alianca_${m.first}'),
+      height: 46,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(left: 8, right: 8),
+      decoration: BoxDecoration(
+        color: minha ? const Color(0x33FFB020) : kB08,
+        borderRadius: BorderRadius.circular(10),
+        border: Border(
+          left: BorderSide(
+            color: minha ? kVerde : _coresAliancas.first,
+            width: 4,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: Text('$pos', style: estiloJogo(13, cor: kB54)),
+          ),
+          SizedBox(
+            width: 220,
+            child: Row(
+              children: [
+                for (final x in m)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: EmblemaIcone(x, tamanho: 24),
+                  ),
+                Expanded(
+                  child: Text(
+                    minha ? 'Sua aliança' : m.map(nomeDe).join(' e '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: estiloJogo(
+                      12,
+                      cor: minha ? kLaranja : kB70,
+                      peso: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _barra(terr, maior, kAzul)),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 62,
+            child: _dado(Icons.flight, visivel ? '${avioes.round()}' : '?'),
+          ),
+          if (_dinheiroVisivel)
+            SizedBox(
+              width: 96,
+              child: _dado(
+                Icons.attach_money,
+                visivel
+                    ? '${grana.floor()} +${renda.toStringAsFixed(1).replaceAll('.', ',')}/s'
+                    : '?',
+                cor: const Color(0xFFFFD54F),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   bool get _dinheiroVisivel => p.economia;
 

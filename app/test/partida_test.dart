@@ -125,7 +125,8 @@ void main() {
       p.enviar([bra], arg, kJogador);
       ateChegar(p);
       expect(p.estado[arg].dono, kJogador);
-      expect(p.estado[arg].tropas, closeTo(20, 0.01));
+      // os aviões chegam em fila e o país já produz para o novo dono até o último pousar
+      expect(p.estado[arg].tropas, closeTo(20, 1.6));
     },
   );
 
@@ -481,7 +482,7 @@ void main() {
             .duracao; // o território do aliado também produz durante o voo
         ateChegar(p);
         expect(p.estado[dele].dono, 1);
-        expect(p.estado[dele].tropas, closeTo(100 + voo * Dificuldade.normal.producao, 0.3));
+        expect(p.estado[dele].tropas, closeTo(100 + voo * Dificuldade.normal.producao, 1));
       },
     );
 

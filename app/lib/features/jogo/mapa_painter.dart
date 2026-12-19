@@ -428,14 +428,17 @@ class MapaPainter extends CustomPainter {
       final u = v / len;
       final n = Offset(-u.dy, u.dx);
       final ang = math.atan2(v.dy, v.dx);
-      final qtd = math.min(s.quantidade, 18);
-      final linhas = (qtd - 1) ~/ 3;
-      final passo = 9 / len;
-      final lider = s.progresso * (1 + linhas * passo);
+      final qtd = s.visiveis;
+      final linhas = (qtd - 1) ~/ 3 + 1;
       final p = Paint()..color = Cores.emblema(s.dono);
       for (var k = 0; k < qtd; k++) {
-        final tk = lider - (k ~/ 3) * passo;
-        if (tk < 0 || tk > 1) continue;
+        // cada fila sai um pouco depois da anterior e chega ao destino em seguida: os aviões entram
+        // um a um (e é quando o número do país desce)
+        final r = k ~/ 3;
+        final sai = math.min(r * 0.06, 0.3);
+        final chega = s.chegadaDaLinha(r, linhas);
+        final tk = ((s.decorrido - sai) / (chega - sai)).clamp(-1.0, 1.0);
+        if (tk < 0 || tk >= 1) continue;
         final lateral = ((k % 3) - 1) * 7.0;
         desenharAviao(canvas, de + v * tk + n * lateral, ang, 5.5, p);
       }
