@@ -2,6 +2,9 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.31.0 — 2026-12-19
+- **"Terminou seu tempo" no meio da tela, com +1 min:** o aviso de fim do tempo programado agora aparece no centro, com um botão **+1 min** logo abaixo. Tocando, você ganha mais um minuto (com a contagem de "Falta 1 minuto"). Na segunda vez que o tempo acaba, o aviso não oferece mais o +1 min; só o ✕. Programar um tempo novo libera o +1 min de novo.
+
 ## v0.30.0 — 2026-12-19
 - **Aviões chegam ao vivo:** quando um grupo de aviões chega a um país, eles entram em fila, um a um, e cada um já derruba a defesa. O número do país desce aos poucos, junto com os aviões que vão pousando, em vez de ficar parado e despencar no fim. O resultado da batalha é o mesmo de antes.
 - **Painel Jogadores com abas:** a legenda saiu. No alto há duas abas, **Jogadores** e **Alianças**. Em Alianças, cada aliança aparece com a soma dos territórios, dos aviões (e do dinheiro, no Economia) de todos os membros, da maior para a menor, para ver qual é a mais forte. A sua tem destaque.

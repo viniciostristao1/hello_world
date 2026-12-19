@@ -2,6 +2,11 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-19 — v0.31.0 (aviso de fim do tempo no meio, com +1 min)
+- **Causa:** o dono pediu o "Terminou seu tempo" no meio da tela com um botão "+1min", que some na segunda vez.
+- **Mudou:** `TempoSessao.prorrogar()` e `podeProrrogar` (uma vez por tempo programado; `programar` libera de novo); o aviso saiu do `CantoSessao` e virou `AvisoTempoTerminou` (centro da tela, `Positioned.fill` no Stack do `jogo_screen`, chave `mais_1_min`); `_cartaoAviso` virou função do arquivo.
+- **Lição:** o canto (`CantoSessao`) tem o próprio relógio de 1 s; depois do toque no +1 min o "Falta 1 minuto" aparece até 1 s depois (no teste, `pump` de 1 s).
+
 ## 2026-12-19 — v0.30.0 (chegada ao vivo dos aviões, aba Alianças)
 - **Causa:** o dono viu vários aviões "entrarem" no país com o número parado e, no fim, a subtração de uma vez (o esquadrão resolvia a batalha inteira num instante, em `_chegada`). Pediu a descida 1 a 1, ao vivo, e uma aba Alianças com a soma de cada aliança no painel Jogadores (sem a legenda).
 - **Mudou:** `Esquadrao` ganhou a "janela" de chegada em fila (`janela`, `pousoPendente`, `pousados`, `pousando`, `visiveis`, `chegadaDaLinha`): de `duracao - janela` até `duracao` os aviões pousam em proporção ao tempo (janela = 0,3 s + 0,07 s por avião visível, até 18, no máximo 40% do voo); `avancar` chama `_chegada(s, n)` com o lote que pousou no quadro (a conta é a mesma, por lote: quem passa da defesa conquista e o resto vira guarnição; lotes seguintes somam). Esquadrão pousando não cruza com outro (`_cruzamentos`). Compra do Mercado (`entrega`) continua chegando de uma vez. `mapa_painter._avioes`: cada fila de 3 aviões sai um pouco depois da anterior e chega no instante da sua vez (sem pixels), some ao chegar. Painel: abas `aba_jogadores`/`aba_aliancas`, `_aliancas()` e `_linhaAlianca` (só alianças com 2+ vivos; com neblina o total de rival aparece como `?`).

@@ -878,6 +878,21 @@ void main() {
       final t0 = s.partida.tempo;
       await tester.pump(const Duration(milliseconds: 500));
       expect(s.partida.tempo, greaterThan(t0));
+      // "+1 min" (v0.30.0): dá mais um minuto, uma vez só
+      expect(find.byKey(const Key('mais_1_min')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('mais_1_min')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('tempo_terminou')), findsNothing);
+      expect(find.byKey(const Key('falta_1_min')), findsOneWidget);
+      expect(TempoSessao.falta, const Duration(minutes: 1));
+      agora = agora.add(const Duration(minutes: 1, seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('tempo_terminou')), findsOneWidget);
+      expect(
+        find.byKey(const Key('mais_1_min')),
+        findsNothing,
+        reason: 'na segunda vez não oferece mais',
+      );
       await tester.tap(find.byKey(const Key('fechar_aviso_tempo')));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byKey(const Key('tempo_terminou')), findsNothing);

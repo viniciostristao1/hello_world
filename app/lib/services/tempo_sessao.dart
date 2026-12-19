@@ -57,10 +57,27 @@ abstract final class TempoSessao {
     return d.isNegative ? Duration.zero : d;
   }
 
-  /// Programa o tempo de jogo a partir de agora; nulo desliga.
+  static bool _prorrogou = false;
+
+  /// Programa o tempo de jogo a partir de agora; nulo desliga. Um tempo novo libera de novo o
+  /// "+1 min" do aviso do fim.
   static void programar(Duration? d) {
     _meta = d;
     _fimMeta = d == null ? null : agora().add(d);
+    _prorrogou = false;
+  }
+
+  /// O "+1 min" do aviso "Terminou seu tempo" (pedido do dono, 19/12/2026): vale uma vez só por
+  /// tempo programado; na segunda vez que o tempo acaba, o aviso não oferece mais.
+  static bool get podeProrrogar => !_prorrogou;
+
+  /// Dá mais 1 minuto a partir de agora. Falso se já foi usado.
+  static bool prorrogar() {
+    if (_prorrogou) return false;
+    _meta = const Duration(minutes: 1);
+    _fimMeta = agora().add(const Duration(minutes: 1));
+    _prorrogou = true;
+    return true;
   }
 
   /// O tempo programado (nulo: nenhum).

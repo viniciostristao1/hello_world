@@ -1162,6 +1162,8 @@ class JogoScreenState extends State<JogoScreen>
                   meio: _AlertaAtaque(partida: partida, repaint: _quadro),
                 ),
               ),
+              // o tempo programado acabou: aviso no meio da tela, com "+1 min" (uma vez)
+              const Positioned.fill(child: AvisoTempoTerminou()),
               if (partida.acabou)
                 _FimDeJogo(
                   venceu: partida.resultado == Resultado.vitoria,

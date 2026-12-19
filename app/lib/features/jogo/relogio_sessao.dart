@@ -101,9 +101,9 @@ class _CantoSessaoState extends State<CantoSessao> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        if (falta == Duration.zero)
-          _avisoTerminou()
-        else if (falta != null && falta <= const Duration(minutes: 1))
+        if (falta != null &&
+            falta > Duration.zero &&
+            falta <= const Duration(minutes: 1))
           _avisoFalta(falta),
         if (widget.meio != null) widget.meio!,
         const SizedBox(height: 4),
@@ -160,32 +160,9 @@ class _CantoSessaoState extends State<CantoSessao> {
     );
   }
 
-  Widget _cartao({
-    required Key key,
-    required Color cor,
-    required Widget child,
-  }) => Container(
-    key: key,
-    margin: const EdgeInsets.only(bottom: 6),
-    padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-    decoration: BoxDecoration(
-      color: kNoiteJanela,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: cor, width: 2),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x66000000),
-          blurRadius: 14,
-          offset: Offset(0, 5),
-        ),
-      ],
-    ),
-    child: child,
-  );
-
   /// O último minuto: "Falta 1 minuto" e a contagem grande. Só informa: o toque passa para o mapa.
   Widget _avisoFalta(Duration falta) => IgnorePointer(
-    child: _cartao(
+    child: _cartaoAviso(
       key: const Key('falta_1_min'),
       cor: kLaranja,
       child: Row(
@@ -218,37 +195,113 @@ class _CantoSessaoState extends State<CantoSessao> {
       ),
     ),
   );
+}
 
-  /// O tempo acabou: só o aviso (o jogo continua); o ✕ desliga o tempo programado.
-  Widget _avisoTerminou() => _cartao(
-    key: const Key('tempo_terminou'),
-    cor: kVerde,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const CoracaoEcg(tamanho: 30, cor: kVerdeClaro),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Terminou seu tempo', style: estiloJogo(16)),
-            Text(
-              'Bom descanso!',
-              style: estiloJogo(13, cor: kVerdeClaro, peso: FontWeight.w800),
-            ),
-          ],
+Widget _cartaoAviso({
+  required Key key,
+  required Color cor,
+  required Widget child,
+}) => Container(
+  key: key,
+  margin: const EdgeInsets.only(bottom: 6),
+  padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+  decoration: BoxDecoration(
+    color: kNoiteJanela,
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(color: cor, width: 2),
+    boxShadow: const [
+      BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 5)),
+    ],
+  ),
+  child: child,
+);
+
+/// O tempo acabou (v0.24.0; no meio da tela e com "+1 min" desde a v0.30.0): só o aviso, o jogo
+/// continua. O "+1 min" dá mais um minuto, uma vez só; o ✕ desliga o tempo programado.
+class AvisoTempoTerminou extends StatefulWidget {
+  const AvisoTempoTerminou({super.key});
+
+  @override
+  State<AvisoTempoTerminou> createState() => _AvisoTempoTerminouState();
+}
+
+class _AvisoTempoTerminouState extends State<AvisoTempoTerminou> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (TempoSessao.falta != Duration.zero) return const SizedBox.shrink();
+    return Center(
+      child: Material(
+        type: MaterialType.transparency,
+        child: _cartaoAviso(
+          key: const Key('tempo_terminou'),
+          cor: kVerde,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CoracaoEcg(tamanho: 30, cor: kVerdeClaro),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Terminou seu tempo', style: estiloJogo(16)),
+                      Text(
+                        'Bom descanso!',
+                        style: estiloJogo(
+                          13,
+                          cor: kVerdeClaro,
+                          peso: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    key: const Key('fechar_aviso_tempo'),
+                    onPressed: () =>
+                        setState(() => TempoSessao.programar(null)),
+                    icon: const Icon(Icons.close, color: kB70),
+                    tooltip: 'Fechar o aviso',
+                  ),
+                ],
+              ),
+              if (TempoSessao.podeProrrogar)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, right: 4),
+                  child: BotaoJogo(
+                    key: const Key('mais_1_min'),
+                    texto: '+1 min',
+                    icone: Icons.add_alarm,
+                    cor: kVerde,
+                    altura: 40,
+                    aoTocar: () => setState(TempoSessao.prorrogar),
+                  ),
+                ),
+            ],
+          ),
         ),
-        const SizedBox(width: 6),
-        IconButton(
-          key: const Key('fechar_aviso_tempo'),
-          onPressed: () => setState(() => TempoSessao.programar(null)),
-          icon: const Icon(Icons.close, color: kB70),
-          tooltip: 'Fechar o aviso',
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 /// Janela do coração: quanto tempo você está jogando e quanto quer jogar, com a hora de Brasília em
