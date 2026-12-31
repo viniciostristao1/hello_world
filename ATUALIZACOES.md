@@ -2,6 +2,13 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.37.0 — 2026-12-31
+- **O mundo tem pouco à venda (modo Economia):** cada recurso tem uma quantidade limitada, a mesma para você e para os rivais. Quem compra faz o preço subir, quem vende faz cair, e o mundo repõe aos poucos. Encher o armazém de um recurso, que levava menos de 1 minuto de renda, agora leva quase 3 e sai bem mais caro para quem insiste.
+- **Os rivais à vista:** eles compram o que lhes falta e vendem o que sobra no mesmo mercado que você. O cartão mostra quanto há à venda no mundo e os últimos negócios deles, e o gráfico anda na hora em que você compra ou vende.
+- **Ações de empresas no lugar dos títulos:** Petroleira, Agrícola e Mineradora valem mais quando o recurso encarece; a Aviação, quando a guerra derruba mais aviões; a Construtora, quando os países evoluem mais. Não há limite de 5: dá para comprar até a empresa inteira, cada vez mais cara, e os rivais também compram (a barra mostra de quem ela é). Num jogo salvo, o dinheiro dos títulos volta para você.
+- **Menos texto, uma linha para cada coisa:** nas três abas, ícone no lugar de frase. Quer saber mais? Toque, e a explicação aparece embaixo. O guia também ficou mais curto.
+- **Polegar nas Trocas:** para cima, a troca é melhor que o preço de mercado; para baixo, é pior; ao lado, quantos por cento.
+
 ## v0.36.0 — 2026-12-31
 - **Os preços foram para a linha de cima (modo Economia):** o botão do Mercado agora mostra, numa peça só, os três preços e quanto vale o seu armazém, ao lado do dinheiro. O que você usou mostra ali mesmo quanto tempo falta. O voltar encosta no canto da tela, sem desviar da câmera quando ela fica no meio da lateral.
 - **As mensagens saíram de cima do mapa:** aparecem uma por vez, embaixo, ao lado do disquete. A que não cabe na linha corre sozinha, do começo ao fim. O que é urgente para você (guerra, dívida, acordo desfeito) passa na frente, e as notícias pequenas ficam só na lista da Bolsa.
@@ -80,7 +87,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Menu novo (o layout B que você escolheu):** no início, uma lista à esquerda, como menu de videogame, e o título grande sobre o mapa. Cada item já diz o que importa: o Retomar com os minutos e quanto do mundo é seu, quantos jogos salvos há, as estrelas da campanha (9/21), as regras do desafio de hoje e o seu melhor recorde. O som virou um botão redondo no canto.
 - **NOVO JOGO em 4 passos com figuras:** (1) o modo em três cartazes, (2) quantos jogadores e o nível, com quando os rivais começam, (3) a sua cor e os aviões bônus, (4) neblina, duração e velocidade, e JOGAR. A coluna da esquerda mostra o que você já escolheu; tocar num passo volta até ele. O voltar do celular volta um passo em vez de fechar o jogo. O que não vale no modo escolhido fica apagado, com o motivo: a neblina no Simples, 10 min e Relâmpago no Economia.
 - **Janelas do menu no mesmo estilo:** Campanha, Recordes, Jogos salvos e as perguntas agora são azul-escuras, com o ícone colorido no título.
-
-## v0.22.0 — 2026-12-15
-- **Salvar o jogo:** no mapa, ao lado do ? (canto de baixo, à esquerda), o botão de disquete guarda o jogo daquele momento. Cada toque é uma cópia nova; cabem 20, e passou disso o mais antigo sai. O desafio do dia não se salva (vale uma tentativa).
-- **JOGOS SALVOS no menu:** abaixo de Campanha, Desafio do dia e Recordes, com o número de jogos guardados. A lista mostra o tipo de jogo, quando foi salvo, os minutos jogados e quanto do mundo era seu. Tocar abre o jogo pausado; a lixeira apaga (pede um 2º toque). O RETOMAR continua igual, com o jogo em andamento.

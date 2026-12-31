@@ -810,6 +810,7 @@ class Partida {
                 1) {
           a.fora++;
           b.fora++;
+          eco?.bolsa.guerra.soma(2);
         }
       }
     }
@@ -920,6 +921,8 @@ class Partida {
     final m = defesaDe(s.destino);
     final g = guardaEm(s.destino);
     final defesa = (e.tropas + g) * m;
+    // dos dois lados: quem ataca perde o que gasta contra a defesa, e quem defende, o que cai
+    eco?.bolsa.guerra.soma(math.min(n.toDouble(), defesa) * (1 + 1 / m));
     if (n > defesa) {
       if (g > 0) guarda[e.dono] = 0;
       e

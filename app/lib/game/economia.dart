@@ -291,7 +291,7 @@ class EstadoEconomia {
 
   final List<double> dinheiro;
 
-  /// Recursos, títulos, acordos e notícias (`bolsa.dart`).
+  /// Recursos, ações, acordos e notícias (`bolsa.dart`).
   final EstadoBolsa bolsa;
 
   /// O 1º empréstimo aberto de cada facção.
@@ -458,7 +458,7 @@ class EstadoEconomia {
     }
     // Bolsa (v0.34.0): salvo antigo não tem; abre com o armazém vazio e os preços normais
     final bo = j['bolsa'] as Map<String, dynamic>?;
-    if (bo != null) bolsa.carregar(bo);
+    if (bo != null) dinheiro[kJogador] += bolsa.carregar(bo);
     proximaProposta = (j['pid'] as int?) ?? proximaProposta;
     mercadoAte.clear();
     for (final e in ((j['merc'] as Map?) ?? const {}).entries) {
@@ -549,6 +549,7 @@ extension RegrasEconomia on Partida {
     _eco.nivelEm[e]![i] = tempo;
     _eco.bolsa.desconto[f] = false;
     _eco.gasto[f] += c;
+    _obra(c);
     _eco.compras[f][e] = _eco.compras[f][e]! + 1;
     return true;
   }

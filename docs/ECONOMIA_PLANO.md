@@ -430,6 +430,11 @@ pessoa ir pegando empréstimo e ir melhorando as coisas e enriquecendo facilment
     alto, e o voltar encosta no canto; mensagem nenhuma em cima do mapa: uma linha só, ao lado do disquete, e a que não
     cabe corre (`_BotaoMercado`, `recados.dart`; seção 17.8).
 
+26. **O Mercado o mais realista possível e com menos texto** (31/12/2026): "Quero que seja o mais realista"; os produtos
+    eram "rapidamente adquiridos"; no lugar de títulos (no máximo 5), "poderiam ser títulos de empresas apenas"; "há
+    muita informação escrita [...] Muitas coisas que ocupam duas linhas poderiam ocupar apenas uma". Investimento não
+    traz recurso para casa. Capítulo 18.
+
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
   dinheiro, renova sozinho; pode pagar antes;
@@ -818,20 +823,20 @@ antes das fronteiras novas.
 - **Não medido:** contra humano. Parado na Groenlândia, o jogador não é atacado; no jogo de verdade a guarda dele também
   pesa, e as IAs que começam pelos neutros demoram mais a chegar até ele.
 
-## 16. Bolsa de recursos, notícias e investimentos (v0.34.0, 31/12/2026; números de hoje, v0.35.0)
+## 16. Bolsa de recursos, notícias e investimentos (v0.34.0, 31/12/2026; regras de hoje, v0.37.0)
 **Decisão 21 do dono (31/12/2026):** aprovou o plano em três etapas com "Pode executar tudo": bolsa movida pela guerra com notícias; Economia em destaque e primeira compra guiada; títulos e acordos comerciais. **Decisão 22 (mesmo dia):** "cuidar para a pessoa não apenas ganhar dinheiro investindo, mas também correr o risco de comprar e depois o preço cair"; daí a procura na conta do preço. Os números abaixo são do Claude, livres para acertar por simulação. Código: `game/bolsa.dart` (`NumerosBolsa`) e `features/jogo/bolsa_tela.dart`.
 
-### 16.1 Regras (como estão na v0.35.0; por que mudaram: capítulo 17)
+### 16.1 Regras (como estão na v0.37.0; por que mudaram: capítulos 17 e 18)
 - **Recurso de cada país:** listas `kProduzPetroleo` e `kProduzMinerios`; os demais dão alimentos. Inspirado no mundo real. **Nove grandes produtores** (`kGrandesProdutores`, símbolo maior com anel dourado) pesam 3 vezes mais no preço e no armazém do dono: Arábia Saudita, Sibéria e EUA Oeste (petróleo); EUA Leste, Brasil Sul e Índia (alimentos); China Leste, Austrália Ocidental e África do Sul (minérios).
 - **Preço:** base ($6 petróleo, $4 alimentos, $8 minérios) × (procura ÷ oferta)³, entre 0,4 e 3 vezes. Procura = a força do mundo inteiro (a mesma conta, com todos os países): a guerra num produtor sobe o recurso dele e **derruba os outros dois**. Oferta = soma dos produtores (peso do tipo × 3 se grande × povo × (1 + 10% por Fábrica + 5% por Educação); atingido por aviões inimigos, 60% por 10 s) ÷ a soma com tudo normal. O preço segue a oferta em ~1,5 s; na conquista, na hora.
-- **Nada é sorteado:** toda notícia é um fato (conquista que mexeu 10% ou mais, volta ao normal, procura menor, calote, acordo que acabou e por quê). No máximo uma por recurso a cada 25 s; No mapa só passam as de 15% ou mais e as que são com você (seção 17.8); a aba Bolsa lista as últimas.
-- **Comprar e vender:** lotes de 10 (10, 50 ou o máximo por toque), imediatos, taxa de 3% em cada ponta; cada lote empurra o preço 0,5% (some com meia-vida de 60 s). Armazém: 40 + 10 por país, de cada recurso; o botão do Mercado mostra quanto ele vale agora.
-- **Produção:** 0,05 unidade por segundo num Comum (grande produtor, 3 vezes); armazém cheio, a sobra é vendida sozinha.
+- **Nada é sorteado:** toda notícia é um fato (conquista que mexeu 10% ou mais, volta ao normal, procura menor, acordo que acabou e por quê). No máximo uma por recurso a cada 25 s; No mapa só passam as de 15% ou mais e as que são com você (seção 17.8); a aba Bolsa mostra a última.
+- **Comprar e vender (v0.37.0):** lotes de 10 (10, 50 ou o máximo por toque), imediatos, taxa de 3% em cada ponta. **O mundo tem 80 unidades de cada recurso à venda** (menos na falta, mais na sobra: vezes oferta elevada a −1/3), as mesmas para você e para os rivais: comprar tira dali, vender põe ali, e o preço é multiplicado por (normal ÷ à venda)^0,5. O 1º lote mexe 7%; os últimos 10 ninguém leva; metade do que saiu (ou sobrou) volta ao normal em 90 s. Comprar e vender em seguida perde só as duas taxas, em qualquer quantidade. Armazém: 40 + 10 por país, de cada recurso; o botão do Mercado mostra quanto ele renderia vendido agora.
+- **Produção:** 0,04 unidade por segundo num Comum (grande produtor, 3 vezes); armazém cheio, a sobra é vendida sozinha e entra no que o mundo tem à venda.
 - **Usar:** petróleo 15 (aviões que saem voam +30% por 45 s) e alimentos 20 (+25% do povo na hora e +30% de dinheiro por 60 s), **outro tanto a cada 5 países**, e de novo só **90 s depois de acabar**; minérios 3 (próxima evolução −30%, também pelo painel de evoluir): no preço normal custam menos do que poupam até na evolução mais barata.
-- **Encomendas das IAs:** quem precisa de um recurso agora e não tem (povo abaixo de 70%, sob ataque, ou $240 livres para evoluir) paga 25% acima da Bolsa a quem entregar em 45 s (ao menos um lote de 10); no máximo 2 na mesa, uma por IA a cada 60 s, nunca de quem está em guerra com você. O dinheiro sai da conta dela e volta se ninguém entrega; entregue, ela usa na hora.
-- **Títulos (só o jogador):** valor $30 × √países; renda de 0,25% do valor por segundo (15% por minuto); até 5 por potência; 5% na venda; em guerra, congelam; potência eliminada, perdem-se.
+- **Encomendas das IAs:** quem precisa de um recurso agora e não tem (povo abaixo de 70%, sob ataque, ou $240 livres para evoluir) paga 25% acima da Bolsa a quem entregar em 45 s (ao menos um lote de 10); no máximo 2 na mesa, uma por IA a cada 60 s, nunca de quem está em guerra com você. O dinheiro sai da conta dela e volta se ninguém entrega; entregue, ela usa na hora. Paga pela falta no mundo (no máximo 10% acima dela), não pelo preço que alguém encareceu comprando.
+- **Ações de empresas (v0.37.0, no lugar dos títulos):** Petroleira, Agrícola, Mineradora, Aviação e Construtora. 1% custa $12 em tempo normal; negocia-se de 5 em 5%, com a taxa de 3%. **O lucro sai de fatos:** nas três primeiras, o preço do recurso (oferta elevada a 2/3); na Aviação, os aviões derrubados nos últimos 30 s contra os últimos 3 min; na Construtora, o dinheiro posto em evoluções no último minuto contra os últimos 4 (em segundos da renda do mundo); entre 0,5 e 2 vezes. Preço = $12 × lucro^0,75 × (1 + 0,6 × parte que já tem dono). Dividendo: 6% dos $12 por minuto, vezes o lucro. Sem limite por pessoa: dá para ter a empresa inteira, cada vez mais cara. Potência eliminada larga as dela.
 - **Acordos (só entre jogador e IA):** recursos principais diferentes e paz; abrir custa 45 s do que ele rende; cada um ganha 10% da renda do menor dos dois (de $0,2 a $2 por segundo); até 2; a IA evita atacar o parceiro (ele parece 10 aviões mais difícil). Só um ataque que **decola** contra o parceiro, a guerra ou a saída dele do jogo acabam com o acordo; refazer, só depois de 60 s.
-- **IAs:** vendem acima de 1,2, compram abaixo de 0,85 com dinheiro sobrando e usam os recursos; sem sorteio. Apertada (dívida, ou atacada com menos de $100), vende nível até 20% abaixo do mercado.
+- **IAs:** compram na Bolsa o que lhes falta se o preço está até o normal (senão encomendam), vendem o que sobra de 0,98 para cima, compram até 0,92 com $130 sobrando e usam os recursos; com $100 sobrando e nada faltando, compram ações com o lucro até 1,05 (até 15% de cada empresa) e vendem acima de 1,4 ou no aperto. Sem sorteio. Apertada (dívida, ou atacada com menos de $100), vende nível até 20% abaixo do mercado.
 - **Neblina:** as notícias e os preços revelam conquistas distantes, de propósito (é o noticiário).
 
 ### 16.2 Medido na v0.34.0 (números de então; grupos `B` e `BP` do `economia_sim.dart`; 6 jogadores, normal, só IAs)
@@ -845,7 +850,7 @@ Em 8 sementes de 15 min: 42 a 59 notícias; preço de 0,61 a 2,37; de 33 a 103 n
 
 **Risco (grupo `BR`, comprar um lote e vender 60 s depois):** às cegas, 66% das compras dão prejuízo (984 compras; média −4%, pior −42%, melhor +82%); só abaixo de 0,90, 45% dão prejuízo (243 compras; média +4%, pior −26%). Portão: às cegas a média tem de ser negativa, e comprar na baixa, positiva com risco.
 
-O resultado mostrado na janela e no fim (`resultadoNoMercado`) conta também o estoque e os títulos ainda não vendidos. Como vencer elimina as outras potências, título não vendido antes do fim vale zero. **Não medido:** contra humano, títulos e acordos no longo prazo, outros números de jogadores e níveis.
+O resultado mostrado na janela e no fim (`resultadoNoMercado`) conta também o estoque e as ações ainda não vendidos, pelo que dariam agora. (Até a v0.36.0 eram títulos de potências, que valiam zero no fim.) **Não medido:** contra humano, títulos e acordos no longo prazo, outros números de jogadores e níveis.
 
 ## 17. O Mercado vale a pena? Revisão completa (v0.35.0, 31/12/2026)
 **Pedido do dono:** simular "a quantidade de informações e o ganho ou perda do mercado", dizer com honestidade "se está motivador participar do mercado e fazer as trocas" e "se há pelo menos uma pequena vantagem" em quem investe; "esse deve ser o diferencial do jogo, mas não o determinante"; e, depois, "revise toda a dinâmica do mercado novamente. Bolsas, investimentos, trocas, preços".
@@ -908,8 +913,54 @@ No `mercado_valor_sim`, 160 partidas por jeito: completo de +5 a +15 pontos, cas
 
 ### 17.8 Mensagens numa linha só (v0.36.0)
 Pedido do dono (decisão 25): mensagem grande não pode atrapalhar o mapa. Tudo passa por uma linha ao lado do disquete, uma mensagem por vez, e o que não cabe corre. Medido com o robô casual (3 h de jogo, 6 jogadores, normal): pondo todos os fatos na linha, ela ficava ocupada 73% do tempo (93% a 2×), e a 2× um em cada quatro avisos de dívida se perdia. Por isso:
-- no mapa só passa a notícia que mexeu 15% ou mais no preço, ou a que é com você (acordo desfeito, título perdido); as outras ficam na lista da aba Bolsa, e "voltou ao normal" já se vê na cor do preço;
+- no mapa só passa a notícia que mexeu 15% ou mais no preço, ou a que é com você (acordo desfeito); das outras, a última aparece no rodapé da aba Bolsa, e "voltou ao normal" já se vê na cor do preço;
 - a encomenda é anunciada por 6 s e só continua na linha se você já pode entregar;
 - a ordem é pela importância: guerra ou aliança com você, dívida e acordo desfeito primeiro (não vencem e interrompem as outras); depois o que é com você; por fim o que é entre as outras potências. Quem espera mais de 12 s sai.
 
 Com isso: ocupada 53% do tempo (78% a 2×) e todos os avisos urgentes aparecem, em média 0,2 s depois do fato (no máximo 4 s).
+
+## 18. Quantidade à venda, rivais à vista e ações de empresas (v0.37.0, 31/12/2026)
+**Pedido do dono (decisão 26)**, com duas telas da v0.36.0: o mais realista possível; os produtos enchiam o armazém depressa demais; "os outros países também interagem aqui?"; títulos com limite de 5 não são realistas; e texto demais. As regras de hoje estão no capítulo 16.1.
+
+### 18.1 O que as telas não mostravam (medido na v0.36.0)
+- **Os rivais já negociavam:** 6,1 compras e vendas por minuto, os 5 juntos. Mas cada lote mexia só 0,5% no preço e nada disso aparecia.
+- **Encher o armazém era quase de graça:** com $15 de renda por segundo (a média da partida), 49 s; um toque em "Máx." com 1 minuto de renda comprava 140 unidades, a 0,94 do preço normal.
+- **Só a produção dos próprios países** enchia um recurso em 15 de 24 partidas, entre os minutos 6 e 13.
+
+### 18.2 O que foi testado e o que ficou
+| À venda no mundo | Volta (metade em) | Encher o armazém | Paga, contra o normal | "Máx." com 1 min de renda |
+|---|---|---|---|---|
+| v0.36.0: sem limite | — | 49 s | 0,94 | 140 |
+| 120 | 60 s | 68 s | 1,38 | 90 |
+| 100 | 75 s | 77 s | 1,52 | 70 |
+| **80 (ficou)** | **90 s** | **158 s** | **1,66** | **60** |
+| 60 | 90 s | 270 s | 1,70 | 40 |
+
+- **O preço não guarda o caminho:** depende só de quanto há à venda. Por isso comprar e vender em seguida perde exatamente as duas taxas, e segurar o mercado inteiro não dá lucro.
+- **Construtora em dinheiro subia a partida toda,** só porque as potências enriquecem; contada em segundos da renda do mundo, fica perto do normal.
+- **IA com pressa não compra ação:** na 1ª versão ela gastava em ações o dinheiro da encomenda (um teste pegou).
+
+### 18.3 Medido
+**Quem vence** (180 partidas por jeito, 6 jogadores no normal, `mercado_valor_sim.dart`; pontos contra quem só evolui):
+
+| Jeito de jogar | Vence | Pontos | Dinheiro do Mercado por partida |
+|---|---|---|---|
+| Investidor completo (~29 toques por minuto) | 46% | +9,2 ± 3,5 | +$1.264 |
+| Investidor casual (~4 toques por minuto) | 40% | +7,2 ± 3,7 | +$469 |
+| Só evolui | 33% | 0 | — |
+| Compra sem olhar o preço | 34% | −3,4 ± 3,0 | −$122 (perde em 97% das partidas) |
+| Só ações | 32% | −2,8 ± 2,8 | +$900 |
+| Só aviões | 24% | −11,7 ± 3,5 | — |
+
+Dentro do portão (completo de +5 a +15, casual positivo, cego até zero, só aviões negativo). **As ações rendem dinheiro, mas não ajudam a vencer:** servem para o que está parado; tirado da Fábrica, custa países.
+
+**O mercado em movimento** (16 partidas):
+- **Rivais:** 6,5 negócios por minuto, os 5 juntos (3,9 compras e 2,6 vendas), cada lote mexendo uns 7% no preço; em 61% do tempo o cartão mostra um de menos de 90 s. Ficam com 5% a 20% de cada empresa.
+- **À venda no mundo:** em média 76 a 80 unidades de cada recurso; no aperto, chegou a 18.
+- **Preço em 80% do tempo:** petróleo de 0,83 a 1,60 do normal, alimentos de 0,81 a 1,52, minérios de 0,72 a 1,23.
+- **Só com a própria produção,** um recurso enche o armazém em 9 de 16 partidas, entre os minutos 7 e 14.
+- **Lucro das empresas em 90% do tempo:** Petroleira de 0,79 a 1,49; Agrícola de 0,78 a 1,48; Mineradora de 0,74 a 1,26; Aviação de 0,81 a 1,31; Construtora de 0,86 a 1,36.
+- **Risco (decisão 22):** ação comprada sem olhar e vendida 2 min depois dá prejuízo em 28% das vezes (média +8%, pior −45%, melhor +87%); comprada abaixo do normal, em 8% (média +18%).
+
+### 18.4 Tela
+Cada coisa numa linha só, com ícone no lugar de palavra; **o toque explica** no rodapé. Bolsa: preço, gráfico (o último ponto é o preço de agora: comprar ou vender mexe na linha na hora), o seu armazém (barra e ganho), o mundo (barra do que há à venda e os 2 últimos negócios dos rivais: carrinho = comprou, etiqueta = vendeu), Vender e Comprar, Usar (esvazia enquanto vale, ampulheta na espera). Investir: uma linha por empresa, com a barra na cor de cada dono, e os acordos num botão por potência. Trocas: uma linha por proposta; o selo virou polegar e porcentagem (em dinheiro, o dono lia como o que ia receber); "31/40" é o que você tem do que pedem; os preços de mercado foram para o rodapé. O guia e o ? encolheram junto.

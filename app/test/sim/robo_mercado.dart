@@ -21,8 +21,9 @@ class Jeito {
     this.usa = const {},
     this.semParar = const {},
     this.usaAte = 9,
-    this.titulos = 0,
-    this.cedo = false,
+    this.acoes = 0,
+    this.acoesAte = 1.0,
+    this.acoesDe = 1.3,
     this.acordos = false,
     this.trocas = false,
     this.encomendas = false,
@@ -61,9 +62,11 @@ class Jeito {
   final Set<Recurso> semParar;
   final double usaAte;
 
-  /// Quantos títulos de cada potência que cresce; [cedo]: os primeiros antes das evoluções.
-  final int titulos;
-  final bool cedo;
+  /// Até quantos lotes de ações de cada empresa: compra com o lucro dela até [acoesAte] e vende de
+  /// [acoesDe] para cima.
+  final int acoes;
+  final double acoesAte;
+  final double acoesDe;
   final bool acordos;
   final bool trocas;
   final bool encomendas;
@@ -98,6 +101,7 @@ class Medida {
   double ganhoEntregas = 0;
   final tipos = List.filled(TipoNoticia.values.length, 0);
   int niveisVendidos = 0, avioesComprados = 0;
+  int comprasDeAcoes = 0, vendasDeAcoes = 0;
   double ganhoNiveis = 0, pagoAvioes = 0;
 
   /// Média da parte do mundo do jogador, segundo a segundo, até o fim da conta (vencer = 1, sair = 0).
@@ -351,20 +355,25 @@ Medida jogar(
         }
       }
     }
-    if (j.titulos > 0) {
-      for (var f = 1; f < p.faccoes && !chega(); f++) {
-        // compra quem cresce, vende quem encolheu
-        if (t < 480 &&
-            (j.cedo ? t > 20 : t > 60 && p.contagem[f] >= 3) &&
-            b.titulos[f] < j.titulos &&
-            p.dinheiroLivre(eu) > p.valorDoTitulo(f) * (j.cedo ? 1 : 1.5) &&
-            p.comprarTitulo(f) == RespostaBolsa.feito) {
-          m.toques++;
-        }
-        if (b.titulos[f] > 0 &&
-            (p.contagem[f] <= 1 && t > 120 || t > 900) &&
-            p.venderTitulo(f) == RespostaBolsa.feito) {
-          m.toques++;
+    if (j.acoes > 0) {
+      for (final x in Empresa.values) {
+        if (chega()) break;
+        final tem = b.acoes[x.index][eu], v = p.lucroDa(x);
+        if (tem > 0 && (v >= j.acoesDe || j.acoesAte < 9 && t > 1380)) {
+          while (!chega() && p.venderAcoes(eu, x) == RespostaBolsa.feito) {
+            m
+              ..toques += 1
+              ..vendasDeAcoes += 1;
+          }
+        } else if (t > 60 &&
+            v <= j.acoesAte &&
+            tem < j.acoes * NumerosBolsa.loteAcoes &&
+            p.dinheiroLivre(eu) >
+                1.5 * p.precoDaAcao(x) * NumerosBolsa.loteAcoes &&
+            p.comprarAcoes(eu, x) == RespostaBolsa.feito) {
+          m
+            ..toques += 1
+            ..comprasDeAcoes += 1;
         }
       }
     }
@@ -577,6 +586,7 @@ class Rodada {
         ' acordos ${d((m) => m.acordos)} de ${media((m) => m.acordos) == 0 ? '-' : (media((m) => m.comAcordo) / media((m) => m.acordos)).round()} s'
         ' niveis ${d((m) => m.niveisVendidos)} (+\$${media((m) => m.ganhoNiveis).round()})'
         ' avioes ${d((m) => m.avioesComprados)} (\$${media((m) => m.pagoAvioes).round()})'
+        ' ações +${d((m) => m.comprasDeAcoes)} −${d((m) => m.vendasDeAcoes)}'
         ' entregas ${d((m) => m.entregas)} de ${d((m) => m.pedidas)} (+\$${n((m) => m.ganhoEntregas)})'
         '|tipos ${[for (final k in TipoNoticia.values) '${k.name} ${media((m) => m.tipos[k.index]).toStringAsFixed(1)}'].join(' ')}'
         '|tela: barato ${pc(parte((m) => m.barato))} caro ${pc(parte((m) => m.caro))} no limite ${pc(parte((m) => m.limite))}'

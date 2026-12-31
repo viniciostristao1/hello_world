@@ -53,8 +53,6 @@ class ComoJogarEconomia extends StatelessWidget {
       p.margemMercado.dificil,
     ].map((m) => d(p.valorAviao * (1 + m))).toList();
     final fab = p.custoFabrica, inf = p.custoInfra, edu = p.custoEducacao;
-    // Mercado vivo (v0.28.0): o 2º nível de Fábrica no preço de mercado de base
-    final segundoNoMercado = (fab[1] * p.baseNivel).round();
     final multFabrica = [
       for (var n = 1; n <= fab.length; n++)
         '×${_br(1 + p.producaoPorFabrica * n)}',
@@ -226,72 +224,53 @@ class ComoJogarEconomia extends StatelessWidget {
                   icone: Icons.show_chart,
                   filhos: [
                     const _P(
-                      'Cada país produz petróleo, alimentos ou minérios: é o símbolo pequeno ao lado '
-                      'do emblema, no mapa. Quando um produtor é atacado ou conquistado, o mundo '
-                      'recebe menos dele e o preço sobe na hora; os outros dois recursos caem, porque o '
-                      'mundo consome menos. Quando o povo volta, tudo volta. '
-                      'Nada é sorteado: toda notícia aconteceu na partida.',
-                    ),
-                    _P(
-                      'Nove grandes produtores (o símbolo maior, com anel dourado) valem por '
-                      '${NumerosBolsa.pesoGrande.round()}: petróleo na Arábia Saudita, na Sibéria e no '
-                      'Oeste dos EUA; alimentos no Leste dos EUA, no Sul do Brasil e na Índia; minérios '
-                      'no Leste da China, na Austrália Ocidental e na África do Sul. Viu um ataque '
-                      'chegando num deles? O preço vai subir. Quem é dono de um também enche o armazém '
-                      'mais depressa.',
-                    ),
-                    _P(
-                      'Os preços ficam no botão da loja, ao lado do dinheiro, e as notícias embaixo, ao '
-                      'lado do disquete. Compre na baixa e venda na alta, em lotes de ${NumerosBolsa.lote} (ou vários de uma vez, em "Por '
-                      'toque"); a bolsa cobra ${pct(NumerosBolsa.taxa)}. Os seus países também enchem o '
-                      'seu armazém (a caixinha no botão diz quanto ele vale agora); parado, ele não '
-                      'rende: venda na alta ou use. O que não couber é vendido sozinho. Comprar é aposta: '
-                      'se a guerra for para o outro lado, o que você comprou cai e você perde. Evolua '
-                      'primeiro e aplique só o que sobrar.',
+                      'Cada país produz petróleo, alimentos ou minérios (o símbolo no mapa). Atacaram ou '
+                      'tomaram um produtor? O preço dele sobe na hora, e os outros dois caem. Quando o povo '
+                      'volta, tudo volta. Nada é sorteado.',
                     ),
                     _Item(
-                      'Usar em vez de vender',
-                      'Petróleo: os aviões que saírem em '
-                          '${NumerosBolsa.segundosCombustivel.round()} s voam '
-                          '${pct(NumerosBolsa.fatorCombustivel - 1)} mais rápido; use logo antes de um '
-                          'ataque. Alimentos: +${pct(NumerosBolsa.povoPorUso)} do povo em todos os seus '
-                          'países, e eles rendem ${pct(NumerosBolsa.rendaAlimento)} mais dinheiro por '
-                          '${NumerosBolsa.segundosAlimento.round()} s. Os dois gastam '
-                          '${NumerosBolsa.gastoPetroleo} e ${NumerosBolsa.gastoAlimentos} a cada '
-                          '${NumerosBolsa.paisesPorUso} países seus e, quando acabam, só dá para usar '
-                          'de novo ${NumerosBolsa.esperaUso.round()} s depois. Minérios '
-                          '(${NumerosBolsa.gastoMinerios}): a próxima evolução sai '
-                          '${pct(NumerosBolsa.descontoMinerios)} mais barata; dá para usar no próprio '
-                          'painel de evoluir.',
+                      'Grandes produtores (anel dourado)',
+                      'valem por ${NumerosBolsa.pesoGrande.round()}. Petróleo: Arábia Saudita, Sibéria, '
+                          'Oeste dos EUA. Alimentos: Leste dos EUA, Sul do Brasil, Índia. Minérios: Leste '
+                          'da China, Austrália Ocidental, África do Sul.',
+                    ),
+                    _Item(
+                      'Comprar e vender',
+                      'compre barato, venda caro. O mundo tem pouco à venda, e os rivais compram e vendem '
+                          'do mesmo monte: quem compra faz o preço subir, quem vende faz cair. A bolsa '
+                          'cobra ${pct(NumerosBolsa.taxa)}. É aposta: se a guerra acabar, o preço cai.',
+                    ),
+                    _Item(
+                      'Usar o que tem',
+                      'petróleo: aviões ${pct(NumerosBolsa.fatorCombustivel - 1)} mais rápidos por '
+                          '${NumerosBolsa.segundosCombustivel.round()} s. Alimentos: '
+                          '+${pct(NumerosBolsa.povoPorUso)} de povo e +${pct(NumerosBolsa.rendaAlimento)} '
+                          'de dinheiro por ${NumerosBolsa.segundosAlimento.round()} s. Minérios: a próxima '
+                          'evolução ${pct(NumerosBolsa.descontoMinerios)} mais barata.',
                     ),
                     _Item(
                       'Encomendas (aba Trocas)',
-                      'uma potência com pressa (povo baixo, sob ataque ou juntando para evoluir) paga '
-                          '${pct(NumerosBolsa.premioEncomenda)} acima da Bolsa a quem entregar o recurso '
-                          'em ${NumerosBolsa.prazoEncomenda.round()} s. Guardar um pouco de cada coisa no '
-                          'armazém vale por isso. Mas ela usa o que recebe: você ganha dinheiro e ela '
-                          'ganha força.',
+                      'uma potência com pressa paga ${pct(NumerosBolsa.premioEncomenda)} acima da Bolsa a '
+                          'quem entregar em ${NumerosBolsa.prazoEncomenda.round()} s. Vale ter um pouco de '
+                          'cada coisa.',
                     ),
                     _Item(
-                      'Títulos (aba Investir)',
-                      'você compra um pedaço de outra potência. Rende só dinheiro: '
-                          '${pct(NumerosBolsa.rendaTitulo * 60)} do valor por minuto e vale mais quanto '
-                          'mais países ela tiver; se ela encolher, vale menos. Em guerra com ela, para '
-                          'tudo; se ela for eliminada, você perde o que pôs. Venda antes do fim.',
+                      'Ações (aba Investir)',
+                      'compre parte de uma empresa. Petroleira, Agrícola e Mineradora valem mais com o '
+                          'recurso caro; a Aviação, com a guerra; a Construtora, com as evoluções. Pagam uns '
+                          '${pct(NumerosBolsa.dividendo * 60)} por minuto. Os rivais também compram, e quanto '
+                          'mais da empresa já tem dono, mais cara ela fica.',
                     ),
                     _Item(
                       'Acordo comercial (aba Investir)',
-                      'você paga para abrir (o que ele rende em '
-                          '${NumerosBolsa.segundosAcordo.round()} s), e você e uma potência que produz '
-                          'outra coisa ganham dinheiro por segundo enquanto houver paz; ela também evita '
-                          'atacar você. Um ataque ou uma guerra entre vocês rompe o acordo. Para vencer '
-                          'é preciso eliminar os rivais: com só 2 ou 3 deles, acordo demais atrasa.',
+                      'você paga para abrir, e os dois ganham dinheiro enquanto houver paz. Um ataque entre '
+                          'vocês acaba com ele.',
                     ),
                     const _Item(
                       'Vale a pena?',
                       'sim, mas não ganha a partida sozinho. Nas simulações, de cada 10 partidas, quem '
-                          'cuida do Mercado vence perto de 4; quem só evolui, 3; quem só joga aviões, '
-                          'entre 2 e 3. Quem compra sem olhar o preço perde dinheiro.',
+                          'cuida do Mercado vence perto de 5; quem só evolui, 3 ou 4; quem só joga aviões, '
+                          '2. Quem compra sem olhar o preço perde dinheiro.',
                     ),
                   ],
                 ),
@@ -301,80 +280,31 @@ class ComoJogarEconomia extends StatelessWidget {
                   filhos: [
                     const _P(
                       'Aliado troca tudo: aviões, dinheiro e níveis de Fábrica e Infraestrutura. '
-                      'Neutro só troca nível por dinheiro. Em guerra, nada. Educação não se negocia.',
+                      'Neutro, só nível por dinheiro. Em guerra, nada. Educação não se negocia.',
                     ),
-                    _P(
-                      'Cada item tem um preço de mercado, na linha do alto da janela: avião '
-                      '${d(p.valorAviao * p.baseAviao)}; um nível, ${pct(p.baseNivel)} do custo de '
-                      'construir o nível que ele vira no país de quem recebe (Fábrica ${d(fab[0])}, '
-                      '${d(fab[1])}, ${d(fab[2])}; Infraestrutura ${d(inf[0])}, ${d(inf[1])}, '
-                      '${d(inf[2])}). Ex.: com 1 Fábrica no seu país que mais produz, a comprada vira '
-                      'o 2º: ${d(fab[1])} × ${_br(p.baseNivel)} = ${d(segundoNoMercado)}. Comprar sai '
-                      'mais barato que construir (a linha da proposta mostra quanto custaria), mas '
-                      'empilhar não tem desconto.',
+                    _Item(
+                      'Preço de mercado',
+                      'um avião custa ${d(p.valorAviao * p.baseAviao)}; um nível, ${pct(p.baseNivel)} do que '
+                          'custa construir. O que se procura sobe, o que se oferece desce, e depois tudo '
+                          'volta ao normal. O polegar diz se a troca é melhor ou pior que isso para você.',
                     ),
-                    _P(
-                      'O preço anda: cada troca mexe até ${pct(p.passoIndice)} (o que se procura '
-                      'sobe, o que se oferece desce); proposta que vence sem negócio mexe a metade; e '
-                      'o preço volta ao normal (metade do caminho em ${p.meiaVidaIndice.round()} s). '
-                      'Limites: avião de ${d(p.valorAviao * p.limitesAviao.$1)} a '
-                      '${d(p.valorAviao * p.limitesAviao.$2)}; nível de ${pct(p.limitesNivel.$1)} a '
-                      '${pct(p.limitesNivel.$2)} do custo de construir.',
+                    _Item(
+                      'Quando a potência aceita',
+                      'quando ganha com a troca: a fácil quer ${pct(p.margemMercado.facil)} de lucro, a '
+                          'normal ${pct(p.margemMercado.normal)}, a difícil ${pct(p.margemMercado.dificil)}. '
+                          'Sob ataque, ela paga mais por aviões; com dívida, vende nível mais barato.',
                     ),
-                    _P(
-                      'A IA aceita se ganhar, pelo valor dela: a fácil quer '
-                      '${pct(p.margemMercado.facil)} de lucro, a normal ${pct(p.margemMercado.normal)} '
-                      'e a difícil ${pct(p.margemMercado.dificil)}. Avião vale para ela o preço de '
-                      'mercado, e ${pct(p.urgenciaAviao)} a mais se ela está sob ataque. Nível, ela só '
-                      'compra até o preço de mercado (e se sai mais barato que construir) e só vende '
-                      'acima do custo do nível que perde. As IAs também negociam entre si e põem até '
-                      '${p.propostasPorIA} propostas cada uma, para quem aceitar: a atacada compra '
-                      'aviões, a que tem aviões sobrando vende, a que tem dinheiro compra nível, e a '
-                      'apertada (pela dívida, ou atacada e sem caixa) vende nível até '
-                      '${pct(p.descontoPressa)} abaixo do preço de mercado de quem aceitar.',
+                    _Item(
+                      'A sua proposta',
+                      'o preço se põe sozinho; toque no símbolo de uma potência para pôr o que ela aceita. '
+                          'Fica ${p.prazoProposta.round()} s na mesa, com o dinheiro reservado, e dá para ter '
+                          '${p.propostasDoJogador} ao mesmo tempo.',
                     ),
-                    const _P(
-                      'O nível comprado cai no país que o jogo escolhe: a Fábrica no seu país que '
-                      'mais produz e não está cheio; a Infraestrutura na sua maior base.',
-                    ),
-                    const _P(
-                      'Aviões trocados voam de verdade, do aliado até o seu país que mais precisa. Se '
-                      'esse país cair no caminho, eles seguem para outro país seu. Se a aliança '
-                      'acabar no caminho, eles atacam você.',
-                    ),
-                    const _P(
-                      'Os aviões que você dá saem dos seus 2 países com mais aviões, no máximo a '
-                      'metade de cada (nenhum fica vazio), nunca de país sob ataque, e só quando a '
-                      'troca acontece; a proposta mostra de onde ("Brasil 20 · Argentina 10"). Ao '
-                      'montar a sua, o preço se põe sozinho no de mercado (o dinheiro; ou os aviões '
-                      'contra um nível); no nível que você vende, no da IA que mais paga. O − e o + '
-                      'mudam o preço, até o máximo que uma IA chegaria a pagar. Cada IA aparece pelo '
-                      'símbolo: acesa se aceita agora (e o botão vira Trocar agora), apagada com o '
-                      'quanto pagaria ou pediria; toque no símbolo para pôr esse preço. O selo diz '
-                      'quanto a proposta está melhor ou pior que o mercado, para você.',
-                    ),
-                    const _P(
-                      'A sua proposta tem o preço travado. Se o mercado andar, o botão de ajustar '
-                      'põe o preço de agora, com o mesmo prazo. O dinheiro dela fica reservado: não '
-                      'se gasta em evolução nem em outra proposta. Os aviões não ficam presos (a '
-                      'defesa vem primeiro), mas você não promete mais do que pode dar.',
-                    ),
-                    _P(
-                      'Quando abre: as IAs aceitam propostas desde que começam a jogar (fácil aos '
-                      '${Dificuldade.facil.graca.round()} s, normal aos ${Dificuldade.normal.graca.round()} s, '
-                      'difícil aos ${Dificuldade.dificil.graca.round()} s) e '
-                      'põem as delas a partir dos ${p.inicioPropostasIA.round()} s, quando têm uma '
-                      'troca que faça sentido: no começo, a IA atacada comprando aviões (a 1ª costuma '
-                      'sair perto dos 40 s; no relógio, o dobro a 0,5×). Troca de aviões só um aliado '
-                      'aceita: faça a aliança para pegar.',
-                    ),
-                    _P(
-                      'Depois de uma troca, a mesma IA espera ${p.esperaMercado.round()} s para '
-                      'trocar de novo com você. A sua proposta fica ${p.prazoProposta.round()} s na '
-                      'mesa, e dá para ter ${p.propostasDoJogador} ao mesmo tempo. Ela sai sozinha, '
-                      'com aviso, se você passar a estar sob ataque (a que dá aviões: a defesa vem '
-                      'primeiro), se o mercado andar ${pct(p.retiradaMercado)} ou mais contra você ou '
-                      'se a dívida levar o dinheiro reservado.',
+                    const _Item(
+                      'Aviões e níveis',
+                      'os aviões voam de verdade até o seu país que mais precisa; os que você dá saem dos '
+                          'seus 2 países com mais aviões, até a metade de cada. O nível comprado vai para o '
+                          'seu país onde rende mais.',
                     ),
                   ],
                 ),

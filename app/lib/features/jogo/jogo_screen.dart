@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show DisplayFeatureType, lerpDouble;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -1428,7 +1429,7 @@ class _FimDeJogo extends StatelessWidget {
     this.lucroMercado,
   });
 
-  /// Economia: o que o jogador ganhou (ou perdeu) com recursos, títulos e acordos.
+  /// Economia: o que o jogador ganhou (ou perdeu) com recursos, ações e acordos.
   final double? lucroMercado;
 
   final bool venceu;
@@ -3340,7 +3341,7 @@ String _motivoMercado(Partida p, Proposta x, RespostaMercado r) => switch (r) {
   RespostaMercado.naoPode =>
     p.emGuerra(x.de, kJogador)
         ? 'Em guerra com você'
-        : 'Só um aliado pode aceitar',
+        : 'Só um aliado pode aceitar (painel Jogadores)',
   RespostaMercado.aguarde =>
     'Trocaram há pouco: ${_mmss(p.esperaMercado(x.de, kJogador))}',
   RespostaMercado.semRecurso => 'Você não tem ${x.quer}',
@@ -3352,13 +3353,11 @@ String _motivoMercado(Partida p, Proposta x, RespostaMercado r) => switch (r) {
 
 /// Resposta ao publicar uma proposta.
 String _textoPublicar(RespostaMercado r) => switch (r) {
-  RespostaMercado.publicada =>
-    'Proposta na mesa. A IA que achar justo aceita na vez dela (com o jogo correndo).',
-  RespostaMercado.semRecurso =>
-    'Você não tem o que está oferecendo (fora o já reservado ou prometido na mesa).',
+  RespostaMercado.publicada => 'Na mesa. Quem achar justo aceita.',
+  RespostaMercado.semRecurso => 'Você não tem o que está oferecendo.',
   RespostaMercado.semLugar => 'Você não tem país com lugar para esse nível.',
   RespostaMercado.cheia => 'Você já tem 3 propostas na mesa: retire uma.',
-  RespostaMercado.mesmoItem => 'Escolha itens diferentes nos dois lados.',
+  RespostaMercado.mesmoItem => 'Escolha itens diferentes.',
   RespostaMercado.quantidade => 'Quantidade inválida.',
   _ => 'O jogo acabou.',
 };
@@ -3410,20 +3409,22 @@ class _Ficha extends StatelessWidget {
       _ficha(_iconeItem[item]!, _corItem[item]!, texto, tamanho, fonte);
 }
 
-/// O mesmo para um recurso da Bolsa (as encomendas).
+/// O mesmo para um recurso da Bolsa (as encomendas): quanto falta aparece como "7/20", em laranja.
 class _FichaRecurso extends StatelessWidget {
-  const _FichaRecurso(this.recurso, this.texto);
+  const _FichaRecurso(this.recurso, this.tem, this.precisa);
 
   final Recurso recurso;
-  final String texto;
+  final int tem;
+  final int precisa;
 
   @override
   Widget build(BuildContext context) => _ficha(
     iconeRecurso[recurso]!,
     Color.lerp(corRecurso[recurso], kNoite, 0.35)!,
-    texto,
+    tem < precisa ? '$tem/$precisa' : '$precisa',
     24,
     15,
+    corTexto: tem < precisa ? kLaranja : null,
   );
 }
 
@@ -3432,8 +3433,9 @@ Widget _ficha(
   Color cor,
   String texto,
   double tamanho,
-  double fonte,
-) => Row(
+  double fonte, {
+  Color? corTexto,
+}) => Row(
   mainAxisSize: MainAxisSize.min,
   children: [
     Container(
@@ -3449,7 +3451,11 @@ Widget _ficha(
       SizedBox(width: tamanho * 0.22),
       Text(
         texto,
-        style: TextStyle(fontWeight: FontWeight.w900, fontSize: fonte),
+        style: TextStyle(
+          fontWeight: FontWeight.w900,
+          fontSize: fonte,
+          color: corTexto,
+        ),
       ),
     ],
   ],
@@ -3507,58 +3513,70 @@ class _EmblemaMercado extends StatelessWidget {
   );
 }
 
-/// Selo vivo (v0.28.0, decisão 4 do dono): a troca contra o preço de mercado, para você. Verde "$30
-/// melhor que o mercado", laranja "$11 pior que o mercado", cinza "preço de mercado". Com palavras
-/// desde a v0.25.0: o dono leu "+$60" como o dinheiro que recebia ("dou 20 aviões, ganho $60").
-Widget _seloGanho(double g, {double fonte = 13, Key? key}) {
-  // menos de $1 de diferença é o preço de mercado (o preço sugerido arredonda a favor do outro lado)
-  final v = g.abs() < 1 ? 0 : g.round();
-  return _selo(
-    v > 0
-        ? '\$$v melhor que o mercado'
-        : v < 0
-        ? '\$${v.abs()} pior que o mercado'
-        : 'preço de mercado',
-    v > 0
+/// Quanto a troca está melhor (ou pior) que o preço de mercado para você: [g] em dinheiro contra o lado que
+/// vale mais ([recebe] ou o que você dá). Menos de $1 é o preço de mercado: o sugerido arredonda a favor do
+/// outro lado.
+int _porCento(double g, double recebe) => g.abs() < 1
+    ? 0
+    : (100 * g / math.max(1, math.max(recebe, recebe - g))).round();
+
+/// O selo da troca: polegar para cima (verde) e quantos % ela é melhor que o mercado, para baixo (laranja)
+/// e quantos % é pior, ou "justo". Nunca em dinheiro: o dono leu "+$60" como o que ia receber (v0.25.0).
+Widget _seloGanho(int v, {double fonte = 13, Key? key}) => Container(
+  key: key,
+  padding: EdgeInsets.symmetric(horizontal: fonte * 0.55, vertical: 2),
+  decoration: BoxDecoration(
+    color: v > 0
         ? const Color(0xFF2E7D32)
         : v < 0
         ? const Color(0xFFE65100)
         : kB24,
-    fonte: fonte,
-    key: key,
-  );
-}
-
-Widget _selo(String texto, Color cor, {double fonte = 13, Key? key}) =>
-    Container(
-      key: key,
-      padding: EdgeInsets.symmetric(horizontal: fonte * 0.55, vertical: 2),
-      decoration: BoxDecoration(
-        color: cor,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        texto,
+    borderRadius: BorderRadius.circular(20),
+  ),
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (v != 0) ...[
+        Icon(
+          v > 0 ? Icons.thumb_up : Icons.thumb_down,
+          size: fonte,
+          color: Colors.white,
+        ),
+        SizedBox(width: fonte * 0.3),
+      ],
+      Text(
+        v == 0 ? 'justo' : '${v.abs()}%',
         style: TextStyle(
           color: Colors.white,
           fontWeight: FontWeight.w900,
           fontSize: fonte,
         ),
       ),
-    );
+    ],
+  ),
+);
+
+/// O selo por extenso, para o toque na linha.
+String _seloPorExtenso(int v) => v == 0
+    ? 'Preço de mercado'
+    : '${v.abs()}% ${v > 0 ? 'melhor' : 'pior'} que o mercado';
 
 /// "Brasil 20 · Argentina 10": de onde saem os seus aviões.
 String _textoOrigens(Partida p, List<(int, int)> o) =>
     o.map((x) => '${p.mundo.territorios[x.$1].nome} ${x.$2}').join(' · ');
 
-/// Economia: a aba Trocas do Mercado (layout A do dono, v0.21.4; aba desde a v0.34.0). À esquerda, a mesa: uma linha por
-/// proposta (símbolo de quem propõe, o que dá ⇄ o que quer, o seu ganho, o tempo que falta e
-/// Aceitar); à direita, montar a sua: Dou e Quero pelos ícones, o seu ganho e quais IAs aceitariam.
+/// Economia: a aba Trocas do Mercado (layout A do dono, v0.21.4; aba desde a v0.34.0). À esquerda, a mesa:
+/// cada proposta numa linha só (v0.37.0): quem propõe, o que dá ⇄ o que quer, o seu ganho, o tempo que
+/// falta e Aceitar; o toque na linha conta o resto. À direita, montar a sua: Dou e Quero pelos ícones, o
+/// seu ganho e quais IAs aceitariam.
 /// Regras do dono: aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada; Educação nunca.
 class _Trocas extends StatefulWidget {
-  const _Trocas({required this.partida});
+  const _Trocas({required this.partida, required this.aoMudar});
 
   final Partida partida;
+
+  /// O dinheiro mudou: a janela mostra o novo, no alto.
+  final VoidCallback aoMudar;
 
   @override
   State<_Trocas> createState() => _TrocasState();
@@ -3566,6 +3584,13 @@ class _Trocas extends StatefulWidget {
 
 class _TrocasState extends State<_Trocas> {
   String? _mensagem;
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    widget.aoMudar();
+  }
+
   // padrão: dinheiro por 1 nível de Fábrica, com o preço posto sozinho (`_ajustarPreco`)
   ItemMercado _da = ItemMercado.dinheiro, _quer = ItemMercado.fabrica;
   int _qtdDa = 100, _qtdQuer = 1;
@@ -3663,52 +3688,6 @@ class _TrocasState extends State<_Trocas> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  _chip(
-                    'mercado_dinheiro',
-                    'Seu dinheiro livre (o reservado nas suas propostas não conta)',
-                    ItemMercado.dinheiro,
-                    '${p.dinheiroParaTroca(kJogador).floor()}',
-                  ),
-                  if (p.reservadoDinheiro(kJogador) > 0)
-                    Tooltip(
-                      message: 'Reservado nas suas propostas da mesa',
-                      child: Padding(
-                        key: const Key('mercado_reserva'),
-                        padding: const EdgeInsets.only(right: 6),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.lock, size: 15, color: kB70),
-                            Text(
-                              '\$${p.reservadoDinheiro(kJogador)}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  _chip(
-                    'mercado_avioes',
-                    'Aviões que você pode dar: metade dos seus 2 países com mais aviões, '
-                        'fora os que estão sob ataque e os já prometidos na mesa',
-                    ItemMercado.avioes,
-                    '${p.avioesParaTroca(kJogador) - p.avioesPrometidos(kJogador)}',
-                  ),
-                  Expanded(child: _precos(p)),
-                  IconButton(
-                    key: const Key('regras_mercado'),
-                    tooltip: 'Como funciona',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _regras(context, p),
-                    color: kB70,
-                    icon: const Icon(Icons.help_outline),
-                  ),
-                ],
-              ),
               Flexible(
                 child: LayoutBuilder(
                   builder: (context, c) {
@@ -3744,22 +3723,32 @@ class _TrocasState extends State<_Trocas> {
                   },
                 ),
               ),
-              // rodapé fixo: na tela deitada (~360 de altura) o corpo rola, e o botão de pôr na mesa
-              // não pode sumir embaixo
+              // rodapé fixo: o último resultado (ou os preços de mercado), as regras e o botão de pôr na
+              // mesa, que não pode sumir embaixo quando o corpo rola
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        _mensagem ?? '',
-                        key: const Key('mercado_msg'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                      child: _mensagem == null
+                          ? _precos(p)
+                          : Text(
+                              _mensagem!,
+                              key: const Key('mercado_msg'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: estiloJogo(13, peso: FontWeight.w700),
+                            ),
                     ),
-                    const SizedBox(width: 8),
+                    IconButton(
+                      key: const Key('regras_mercado'),
+                      tooltip: 'Como funciona',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _regras(context, p),
+                      color: kB70,
+                      icon: const Icon(Icons.help_outline),
+                    ),
+                    const SizedBox(width: 4),
                     FilledButton(
                       key: const Key('publicar_proposta'),
                       style: _estiloBotao(agora ? kVerde : kAzul),
@@ -3787,127 +3776,92 @@ class _TrocasState extends State<_Trocas> {
     );
   }
 
-  /// Os preços de mercado de agora (v0.28.0): o avião em dólar e os níveis em % do custo de construir,
-  /// com a seta de para onde andaram desde a base.
+  /// Os preços de mercado de agora (v0.28.0): o avião em dinheiro e os níveis em % do custo de construir,
+  /// com a seta de para onde andaram desde o normal.
   Widget _precos(Partida p) {
     final e = p.eco!;
-    // seta em ícone (a fonte pode não ter ↑ e ↓): para onde o preço andou desde a base
-    InlineSpan seta(double v, double base) =>
-        v > base + 0.005 || v < base - 0.005
-        ? WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: Icon(
-              v > base ? Icons.arrow_upward : Icons.arrow_downward,
-              size: 13,
-              color: v > base ? kLaranja : kVerdeClaro,
-            ),
-          )
-        : const TextSpan();
-    final a = p.indiceDe(ItemMercado.avioes),
-        f = p.indiceDe(ItemMercado.fabrica),
-        i = p.indiceDe(ItemMercado.infra);
-    String pct(double v) => '${(v * 100).round()}%';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: 'Preço de mercado: avião ${_centavos(p.precoAviao)}',
-            ),
-            seta(a, e.p.baseAviao),
-            TextSpan(text: ' · Fábrica ${pct(f)}'),
-            seta(f, e.p.baseNivel),
-            TextSpan(text: ' e Infraestrutura ${pct(i)}'),
-            seta(i, e.p.baseNivel),
-            const TextSpan(text: ' do custo de construir'),
-          ],
+    List<Widget> um(IconData icone, String valor, double v, double normal) => [
+      const SizedBox(width: 12),
+      Icon(icone, size: 16, color: kB70),
+      const SizedBox(width: 4),
+      Text(valor, style: estiloJogo(13, cor: kB70)),
+      if ((v - normal).abs() > 0.005)
+        Icon(
+          v > normal ? Icons.arrow_upward : Icons.arrow_downward,
+          size: 14,
+          color: v > normal ? kLaranja : kVerdeClaro,
         ),
-        key: const Key('precos_mercado'),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: kB70,
+    ];
+    final f = p.indiceDe(ItemMercado.fabrica),
+        i = p.indiceDe(ItemMercado.infra);
+    return Tooltip(
+      message:
+          'Preços de mercado: um avião, e um nível de Fábrica ou de '
+          'Infraestrutura em % do que custa construir',
+      triggerMode: TooltipTriggerMode.tap,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          key: const Key('precos_mercado'),
+          children: [
+            const Icon(Icons.sell, size: 16, color: kOuro),
+            ...um(
+              Icons.flight,
+              _centavos(p.precoAviao),
+              p.indiceDe(ItemMercado.avioes),
+              e.p.baseAviao,
+            ),
+            ...um(Icons.factory, _pct(f), f, e.p.baseNivel),
+            ...um(Icons.add_road, _pct(i), i, e.p.baseNivel),
+          ],
         ),
       ),
     );
   }
 
-  /// Valor no topo da janela (dinheiro, aviões que você pode dar), com o ícone do item.
-  Widget _chip(String chave, String dica, ItemMercado item, String valor) =>
-      Tooltip(
-        message: dica,
-        child: Container(
-          key: Key(chave),
-          margin: const EdgeInsets.only(right: 6),
-          padding: const EdgeInsets.fromLTRB(3, 3, 9, 3),
-          decoration: BoxDecoration(
-            color: kB12,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: _Ficha(item, valor, tamanho: 20, fonte: 14),
-        ),
-      );
-
-  /// O texto das regras, que saiu da janela (pedido do dono: menos escrito), no botão ?.
+  /// As regras em poucas linhas, no botão ?.
   void _regras(BuildContext context, Partida p) {
     final e = p.eco!;
-    String pct(double m) => '${(m * 100).round()}%';
-    String precos(List<int> c) =>
-        c.map((v) => _dinheiro(v.toDouble())).join(', ');
+    final linhas = [
+      (Icons.handshake, 'Aliado troca tudo. Neutro, só nível por dinheiro. Em guerra, nada.'),
+      (Icons.sell, 'Embaixo, o preço de mercado de um avião e de um nível (em % do que custa construir). O que se procura sobe; o que se oferece desce.'),
+      (Icons.thumb_up, 'Quanto a troca é melhor (ou pior) que o mercado para você. O anel é o tempo que falta. Toque na linha para saber mais.'),
+      (Icons.inventory_2, 'Encomenda: uma potência com pressa paga ${_pct(NumerosBolsa.premioEncomenda)} acima da Bolsa pelo recurso.'),
+      (Icons.touch_app, 'Ao montar a sua, o preço se põe sozinho. Toque no símbolo de uma potência para pôr o preço que ela aceita.'),
+      (Icons.lock, 'O dinheiro da sua proposta fica reservado. Ela sai da mesa se o mercado andar ${_pct(e.p.retiradaMercado)} contra você.'),
+      (Icons.flight_takeoff, 'Os aviões que você dá saem dos seus 2 países com mais aviões, até a metade de cada, e voam de verdade.'),
+    ];
     showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Como funciona o Mercado'),
-        content: SingleChildScrollView(
-          child: Text(
-            'Cada item tem um preço de mercado (a linha no alto): avião '
-            '${_centavos(e.p.valorAviao * e.p.baseAviao)} e cada nível '
-            '${pct(e.p.baseNivel)} do custo de construir o nível em que ele vira no país de quem '
-            'recebe (Fábrica ${precos(e.p.custoFabrica)}; Infraestrutura '
-            '${precos(e.p.custoInfra)}). Cada troca mexe o preço um pouco (até '
-            '${pct(e.p.passoIndice)}): o que se procura sobe e o que se oferece desce; proposta que '
-            'vence sem negócio mexe a metade. Com o tempo, o preço volta ao normal.\n\n'
-            'No alto ficam as encomendas: uma potência com pressa paga '
-            '${pct(NumerosBolsa.premioEncomenda)} acima da Bolsa pelo recurso. Se falta no seu '
-            'armazém, compre na aba Bolsa e volte para entregar.\n\n'
-            'Cada proposta mostra quem propõe (o símbolo; o visto azul é aliado), o que dá ⇄ o '
-            'que quer e, no selo, quanto ela está melhor ou pior que o mercado para você; embaixo, '
-            'quanto custaria construir o nível. O anel é o tempo que falta para ela sair da mesa; o '
-            'cadeado diz que só um aliado pode aceitar.\n\n'
-            'Ao montar a sua, o preço se põe sozinho no de mercado (o dinheiro; ou os aviões contra '
-            'um nível); no nível que você vende, o da IA que mais paga. Dá para mudar no − e +, até '
-            'o máximo que uma IA chegaria a pagar. Se alguma IA aceita agora, o botão vira Trocar '
-            'agora; senão a proposta espera na mesa. O preço fica travado: se o mercado andar, o '
-            'botão de ajustar põe o de agora, com o mesmo prazo. O dinheiro da sua proposta fica '
-            'reservado (não se gasta em evolução nem em outra proposta); os aviões, não, mas você '
-            'não promete mais do que pode dar. A sua sai sozinha, com aviso, se você passar a '
-            'estar sob ataque (a que dá aviões), se o mercado andar '
-            '${pct(e.p.retiradaMercado)} ou mais contra você, ou se a dívida levar o dinheiro '
-            'reservado.\n\n'
-            'A IA aceita se ganhar de ${pct(e.p.margemMercado.facil)} a '
-            '${pct(e.p.margemMercado.dificil)} (pelo nível dela), pelo valor dela: sob ataque, um '
-            'avião vale ${pct(e.p.urgenciaAviao)} a mais; nível, ela só compra até o preço de '
-            'mercado e só vende acima do custo do nível que perde. As IAs também negociam entre si '
-            'e põem até ${e.p.propostasPorIA} propostas cada uma, para quem aceitar.\n\n'
-            'Aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada. Educação não se '
-            'negocia.\n\n'
-            'Os aviões que você dá saem dos seus 2 países com mais aviões, no máximo a metade de '
-            'cada (nunca de país sob ataque), e só quando a troca acontece. Eles voam de verdade: se '
-            'o país de destino cair no caminho, vão para outro país de quem comprou; se a aliança '
-            'acabar, atacam.',
-            key: const Key('regras_mercado_texto'),
-            style: const TextStyle(fontSize: 13),
-          ),
+      builder: (_) => JanelaJogo(
+        icone: Icons.help_outline,
+        cor: kAzul,
+        titulo: 'Como funcionam as trocas',
+        largura: 680,
+        corpo: Column(
+          key: const Key('regras_mercado_texto'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (icone, texto) in linhas)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(icone, size: 18, color: kOuro),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        texto,
+                        style: estiloJogo(13, peso: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fechar'),
-          ),
-        ],
       ),
     );
   }
@@ -3940,7 +3894,7 @@ class _TrocasState extends State<_Trocas> {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Nenhuma proposta agora. As IAs põem as delas aos poucos; monte a sua ao lado.',
+              'Nenhuma proposta agora. Monte a sua ao lado.',
               style: TextStyle(fontSize: 13, color: kB70),
             ),
           ),
@@ -3949,8 +3903,8 @@ class _TrocasState extends State<_Trocas> {
     );
   }
 
-  /// Uma proposta na mesa, numa linha: quem ⇄ o quê, o seu ganho, o tempo e o botão; embaixo, de
-  /// onde saem os seus aviões e por que não dá para aceitar (se for o caso).
+  /// Uma proposta na mesa: quem, o quê, o seu ganho, o tempo e o botão. O toque na linha conta onde o nível
+  /// cai ou de onde saem os seus aviões; o botão apagado diz por que não dá.
   Widget _linha(Partida p, Proposta x) {
     final e = p.eco!;
     final minha = x.de == kJogador;
@@ -3962,7 +3916,10 @@ class _TrocasState extends State<_Trocas> {
         !p.emGuerra(x.de, kJogador) &&
         p.viva(x.de);
     // o seu ganho contra o mercado; na venda de nível "a preço de mercado" da IA, o preço é o seu
-    final g = p.ganhoMercadoDa(x);
+    final g = _porCento(
+      p.ganhoMercadoDa(x),
+      p.valorDeMercado(minha ? x.quer : x.da, recebe: kJogador),
+    );
     final quer = minha ? x.quer : p.querPara(x, kJogador);
     final seus = minha ? x.da : quer;
     // a sua no preço de mercado de agora? senão, o botão "ajustar" (decisão 5 do dono)
@@ -3975,16 +3932,10 @@ class _TrocasState extends State<_Trocas> {
     final origens = seus.item == ItemMercado.avioes
         ? p.origensDosAvioes(kJogador, seus.qtd)
         : const <(int, int)>[];
-    final motivo = !minha && !pode && !soAlianca
-        ? _motivoMercado(p, x, r)
-        : minha && x.da.item == ItemMercado.dinheiro
-        ? 'reserva \$${x.da.qtd}'
-        : '';
     final nivel = _nivelNaTroca(
       p,
       da: minha ? x.da : quer,
       recebe: minha ? x.quer : x.da,
-      curto: true,
     );
     return _cartaoDaMesa(
       chave: Key('proposta_${x.id}'),
@@ -4005,10 +3956,15 @@ class _TrocasState extends State<_Trocas> {
           : _EmblemaMercado(x.de, aliado: p.aliados(kJogador, x.de)),
       da: _Ficha(x.da.item, _qtdDaOferta(x.da)),
       quer: _Ficha(quer.item, _qtdDaOferta(quer)),
-      selo: _seloGanho(g, fonte: 12, key: Key('ganho_${x.id}')),
+      selo: _seloGanho(g, fonte: 12.5, key: Key('ganho_${x.id}')),
       anel: Key('prazo_${x.id}'),
       falta: x.expira - p.tempo,
       prazo: e.p.prazoProposta,
+      detalhe: [
+        _seloPorExtenso(g),
+        if (nivel.isNotEmpty) nivel,
+        if (origens.isNotEmpty) 'saem de ${_textoOrigens(p, origens)}',
+      ].join(' · '),
       botoes: [
         if (minha) ...[
           IconButton(
@@ -4021,7 +3977,7 @@ class _TrocasState extends State<_Trocas> {
                 ? () => setState(() {
                     _mensagem = p.ajustarProposta(x.id)
                         ? 'Proposta no preço de mercado.'
-                        : 'Não deu para ajustar (falta dinheiro livre).';
+                        : 'Não deu para ajustar: falta dinheiro livre.';
                   })
                 : null,
             icon: const Icon(Icons.sync),
@@ -4038,79 +3994,89 @@ class _TrocasState extends State<_Trocas> {
             icon: const Icon(Icons.delete_outline),
           ),
         ] else
-          FilledButton(
-            key: Key('aceitar_${x.id}'),
-            style: _estiloBotao(kVerde),
-            onPressed: pode
-                ? () => setState(() {
-                    final ok =
-                        p.aceitarProposta(x.id, kJogador) ==
-                        RespostaMercado.trocou;
-                    _mensagem = ok
-                        ? 'Troca feita: você deu $quer e recebeu ${x.da}.'
-                        : 'Não deu para trocar.';
-                  })
-                : null,
-            child: soAlianca
-                ? const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lock, size: 15),
-                      SizedBox(width: 4),
-                      Text('Aliança'),
-                    ],
-                  )
-                : const Text('Aceitar'),
+          _botaoDaMesa(
+            Key('aceitar_${x.id}'),
+            soAlianca ? Icons.lock : Icons.check,
+            soAlianca ? null : 'Aceitar',
+            pode,
+            () => setState(() {
+              _mensagem = !pode
+                  ? '${_motivoMercado(p, x, r)}.'
+                  : p.aceitarProposta(x.id, kJogador) == RespostaMercado.trocou
+                  ? 'Troca feita: você deu $quer e recebeu ${x.da}.'
+                  : 'Não deu para trocar.';
+            }),
           ),
       ],
-      chaveEmbaixo: Key('linha2_${x.id}'),
-      avioes: origens.isNotEmpty,
-      embaixo: [
-        if (origens.isNotEmpty) _textoOrigens(p, origens),
-        if (motivo.isNotEmpty) motivo,
-        if (nivel.isNotEmpty) nivel,
-      ].join(' · '),
     );
   }
 
-  /// Uma encomenda (v0.35.0): quem precisa, quanto paga ⇄ o recurso, o ganho contra vender na Bolsa, o
-  /// tempo e Entregar. Sem estoque, o botão fica apagado e o toque diz quanto falta.
+  /// Uma encomenda (v0.35.0): quem precisa, quanto paga ⇄ o recurso (com o que você já tem), o ganho contra
+  /// vender na Bolsa, o tempo e Entregar.
   Widget _encomenda(Partida p, Encomenda x) {
     final pode = p.podeEntregar(x) == RespostaBolsa.feito;
     final nome = x.recurso.nome.toLowerCase();
-    final falta = x.qtd - p.estoqueDe(kJogador, x.recurso);
-    final ganho = p.ganhoDaEncomenda(x).round();
+    final tem = p.estoqueDe(kJogador, x.recurso), falta = x.qtd - tem;
+    final ganho = _porCento(p.ganhoDaEncomenda(x), x.paga.toDouble());
+    final semEstoque = 'Faltam $falta de $nome no seu armazém: compre na aba Bolsa.';
     return _cartaoDaMesa(
       chave: Key('encomenda_${x.de}'),
       cor: pode ? kVerde : kOuro,
       quem: _EmblemaMercado(x.de, aliado: p.aliados(kJogador, x.de)),
       da: _Ficha(ItemMercado.dinheiro, '\$${x.paga}'),
-      quer: _FichaRecurso(x.recurso, '${x.qtd}'),
-      selo: _selo(
-        ganho > 0
-            ? '\$$ganho melhor que a Bolsa'
-            : '\$${-ganho} pior que a Bolsa',
-        ganho > 0 ? const Color(0xFF2E7D32) : const Color(0xFFE65100),
-        fonte: 12,
+      quer: _FichaRecurso(x.recurso, tem, x.qtd),
+      selo: _seloGanho(
+        ganho,
+        fonte: 12.5,
         key: Key('ganho_encomenda_${x.de}'),
       ),
       anel: Key('prazo_encomenda_${x.de}'),
       falta: x.expira - p.tempo,
       prazo: NumerosBolsa.prazoEncomenda,
+      detalhe: pode
+          ? ganho == 0
+                ? 'Pagam o mesmo que a Bolsa.'
+                : 'Pagam ${ganho.abs()}% ${ganho < 0 ? 'menos' : 'mais'} que a Bolsa.'
+          : semEstoque,
       botoes: [
-        FilledButton(
-          key: Key('entregar_${x.de}'),
-          style: _estiloBotao(kVerde, apagado: !pode),
-          onPressed: () => setState(() {
+        _botaoDaMesa(
+          Key('entregar_${x.de}'),
+          Icons.local_shipping,
+          'Entregar',
+          pode,
+          () => setState(() {
             _mensagem = p.entregar(x) == RespostaBolsa.feito
                 ? 'Entrega feita: ${nomeDe(x.de)} pagaram \$${x.paga}.'
-                : 'Faltam $falta de $nome no seu armazém: compre na aba Bolsa.';
+                : semEstoque;
           }),
-          child: const Text('Entregar'),
         ),
       ],
-      chaveEmbaixo: Key('linha2_encomenda_${x.de}'),
-      embaixo: pode ? '' : 'faltam $falta de $nome no seu armazém',
+    );
+  }
+
+  /// O botão de uma linha, do mesmo tamanho em todas (na tela pequena, só o ícone). Apagado quando não dá:
+  /// o toque diz por quê.
+  Widget _botaoDaMesa(
+    Key chave,
+    IconData icone,
+    String? texto,
+    bool pode,
+    VoidCallback aoTocar,
+  ) {
+    final pequena = MediaQuery.sizeOf(context).width < 760;
+    return SizedBox(
+      width: pequena ? 46 : 84,
+      height: 36,
+      child: FilledButton(
+        key: chave,
+        style: _estiloBotao(kVerde, apagado: !pode).copyWith(
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        ),
+        onPressed: aoTocar,
+        child: pequena || texto == null
+            ? Icon(icone, size: 20)
+            : FittedBox(fit: BoxFit.scaleDown, child: Text(texto)),
+      ),
     );
   }
 
@@ -4124,8 +4090,8 @@ class _TrocasState extends State<_Trocas> {
         padding: const EdgeInsets.symmetric(horizontal: 12),
       );
 
-  /// O cartão de uma linha da mesa: quem, o que dá ⇄ o que quer, o tempo que falta e os botões;
-  /// embaixo, o selo e uma frase curta. [cor]: a borda de quem dá para fechar agora.
+  /// Uma linha da mesa: quem, o que dá ⇄ o que quer, o seu ganho, o tempo que falta e os botões. O toque
+  /// mostra o [detalhe] embaixo. [cor]: a borda de quem dá para fechar agora.
   Widget _cartaoDaMesa({
     required Key chave,
     required Color? cor,
@@ -4137,92 +4103,68 @@ class _TrocasState extends State<_Trocas> {
     required double falta,
     required double prazo,
     required List<Widget> botoes,
-    required Key chaveEmbaixo,
-    required String embaixo,
-    bool avioes = false,
-  }) => Container(
-    key: chave,
-    margin: const EdgeInsets.only(top: 6),
-    padding: const EdgeInsets.fromLTRB(8, 5, 6, 6),
-    decoration: BoxDecoration(
+    required String detalhe,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 5),
+    child: Material(
+      key: chave,
       color: cor?.withValues(alpha: 0.16) ?? kB08,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: cor?.withValues(alpha: 0.7) ?? kB12),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    quem,
-                    const SizedBox(width: 8),
-                    da,
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 5),
-                      child: Icon(Icons.swap_horiz, size: 18, color: kB54),
-                    ),
-                    quer,
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Tooltip(
-              message: 'Sai da mesa em ${_mmss(math.max(0, falta))}',
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  key: anel,
-                  value: (falta / prazo).clamp(0.0, 1.0),
-                  strokeWidth: 2.5,
-                  backgroundColor: kB12,
-                  color: kB70,
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            ...botoes,
-          ],
-        ),
-        Wrap(
-          key: chaveEmbaixo,
-          spacing: 7,
-          runSpacing: 2,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            selo,
-            if (embaixo.isNotEmpty)
-              Text.rich(
-                TextSpan(
-                  children: [
-                    if (avioes)
-                      const WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: EdgeInsets.only(right: 3),
-                          child: Icon(
-                            Icons.flight_takeoff,
-                            size: 13,
-                            color: kB70,
-                          ),
-                        ),
+      textStyle: DefaultTextStyle.of(
+        context,
+      ).style.copyWith(color: Colors.white),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: cor?.withValues(alpha: 0.7) ?? kB12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setState(() => _mensagem = detalhe),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 6, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      quem,
+                      const SizedBox(width: 8),
+                      da,
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 5),
+                        child: Icon(Icons.swap_horiz, size: 18, color: kB54),
                       ),
-                    TextSpan(text: embaixo),
-                  ],
+                      quer,
+                    ],
+                  ),
                 ),
-                style: const TextStyle(fontSize: 11.5, color: kB70),
               ),
-          ],
+              const SizedBox(width: 6),
+              selo,
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Sai da mesa em ${_mmss(math.max(0, falta))}',
+                triggerMode: TooltipTriggerMode.tap,
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    key: anel,
+                    value: (falta / prazo).clamp(0.0, 1.0),
+                    strokeWidth: 2.5,
+                    backgroundColor: kB12,
+                    color: kB70,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ...botoes,
+            ],
+          ),
         ),
-      ],
+      ),
     ),
   );
 
@@ -4232,7 +4174,6 @@ class _TrocasState extends State<_Trocas> {
     Partida p, {
     required Oferta da,
     required Oferta recebe,
-    bool curto = false,
   }) {
     final e = p.eco!;
     String contra(int diferenca, String o) => diferenca == 0
@@ -4246,7 +4187,7 @@ class _TrocasState extends State<_Trocas> {
       if (i != null) {
         final custo = e.custo(ev, i)!;
         partes.add(
-          'vira o ${e.nivel(ev, i) + 1}º nível ${curto ? '' : 'de ${ev.nome} '}em '
+          'vira o ${e.nivel(ev, i) + 1}º nível em '
           '${p.mundo.territorios[i].nome}: '
           '${da.item == ItemMercado.dinheiro ? contra(da.qtd - custo, 'construir') : 'construir custa \$$custo'}',
         );
@@ -4257,7 +4198,7 @@ class _TrocasState extends State<_Trocas> {
       if (i != null) {
         final n = e.nivel(ev, i), custo = e.p.custos(ev)[n - 1];
         partes.add(
-          'sai o $nº nível ${curto ? '' : 'de ${ev.nome} '}de '
+          'sai o $nº nível de '
           '${p.mundo.territorios[i].nome}: '
           '${recebe.item == ItemMercado.dinheiro ? contra(recebe.qtd - custo, 'refazer') : 'refazer custa \$$custo'}',
         );
@@ -4330,22 +4271,15 @@ class _TrocasState extends State<_Trocas> {
 
   /// Por que a proposta nem dá para pôr na mesa (itens iguais, você não tem, sem lugar); null = dá.
   String? _bloqueio(Partida p) {
-    final e = p.eco!;
-    if (_da == _quer) return 'Escolha itens diferentes nos dois lados.';
+    if (_da == _quer) return 'Escolha itens diferentes.';
     if (!p.temParaTrocar(kJogador, Oferta(_da, _qtdDa))) {
       return switch (_da) {
         ItemMercado.avioes =>
-          'Você pode dar só ${p.avioesParaTroca(kJogador) - p.avioesPrometidos(kJogador)} '
-              'aviões agora (metade dos seus 2 países com mais aviões, fora os sob ataque e os '
-              'já prometidos na mesa).',
+          'Você pode dar só ${p.avioesParaTroca(kJogador) - p.avioesPrometidos(kJogador)} aviões agora.',
         ItemMercado.dinheiro =>
-          p.reservadoDinheiro(kJogador) > 0
-              ? 'Você tem só ${_dinheiro(p.dinheiroParaTroca(kJogador))} livre (o resto está '
-                    'reservado nas suas propostas).'
-              : 'Você tem só ${_dinheiro(e.dinheiro[kJogador])}.',
+          'Você tem só ${_dinheiro(p.dinheiroParaTroca(kJogador))} livre.',
         _ when p.esperaParaVender(kJogador, _da.evolucao!) > 0 =>
-          'Nível construído ou comprado há menos de '
-              '${p.eco!.p.esperaRevenda.round()} s não se vende: espere '
+          'Nível novo: dá para vender em '
               '${p.esperaParaVender(kJogador, _da.evolucao!).ceil()} s.',
         _ => 'Você não tem ${_da.nome} para dar.',
       };
@@ -4356,35 +4290,20 @@ class _TrocasState extends State<_Trocas> {
     return null;
   }
 
-  /// O que acontece com você, em poucas palavras: "vira o 2º nível de Fábrica em Brasil",
-  /// "saem de Brasil 20 · Argentina 10".
+  /// O que acontece com você, em poucas palavras: "vira o 2º nível em Brasil", "saem de Brasil 20".
   String _detalhe(Partida p) {
-    final partes = <String>[];
-    final noQuero = precoNoQuero(_da, _quer);
-    final preco = p.precoDaProposta(
-      Oferta(_da, _qtdDa),
-      Oferta(_quer, _qtdQuer),
-    );
-    // no preço de mercado, o selo já diz
-    if (noQuero != null &&
-        preco != null &&
-        preco.justo != (noQuero ? _qtdQuer : _qtdDa)) {
-      final item = noQuero ? _quer : _da;
-      partes.add(
-        'preço de mercado ${item == ItemMercado.dinheiro ? '\$${preco.justo}' : '${preco.justo} aviões'}',
-      );
-    }
     final nivel = _nivelNaTroca(
       p,
       da: Oferta(_da, _qtdDa),
       recebe: Oferta(_quer, _qtdQuer),
     );
-    if (nivel.isNotEmpty) partes.add(nivel);
-    if (_da == ItemMercado.avioes) {
-      final o = p.origensDosAvioes(kJogador, _qtdDa);
-      if (o.isNotEmpty) partes.add('saem de ${_textoOrigens(p, o)}');
-    }
-    return partes.join(' · ');
+    final origens = _da == ItemMercado.avioes
+        ? p.origensDosAvioes(kJogador, _qtdDa)
+        : const <(int, int)>[];
+    return [
+      if (nivel.isNotEmpty) nivel,
+      if (origens.isNotEmpty) 'saem de ${_textoOrigens(p, origens)}',
+    ].join(' · ');
   }
 
   /// O seu ganho com a proposta e, embaixo, cada IA que pode fazer a troca: acesa com o anel verde
@@ -4424,20 +4343,27 @@ class _TrocasState extends State<_Trocas> {
             color: aceitam && g > -1 ? kCaixaVerde : _caixaLaranja,
             borderRadius: BorderRadius.circular(12),
           ),
-          // o selo do mercado é comprido ("$133 melhor que o mercado"): quebra a linha se não cabe
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          child: Row(
             children: [
-              _seloGanho(g, fonte: 16, key: const Key('ganho_proposta')),
+              _seloGanho(
+                _porCento(g, p.valorDeMercado(quer, recebe: kJogador)),
+                fonte: 16,
+                key: const Key('ganho_proposta'),
+              ),
+              const SizedBox(width: 8),
               if (detalhe.isNotEmpty)
-                Text(
-                  detalhe,
-                  key: const Key('detalhe_proposta'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      detalhe,
+                      key: const Key('detalhe_proposta'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -4504,7 +4430,7 @@ class _TrocasState extends State<_Trocas> {
         ];
         if (dar.isEmpty) break;
         final menor = dar.reduce(math.min);
-        return 'Ninguém aceita esse preço agora: a IA mais barata pede ${valor(_da, menor)}.';
+        return 'Ninguém aceita: a mais barata pede ${valor(_da, menor)}.';
       case true:
         final ate = [
           for (final x in r.porIA)
@@ -4512,11 +4438,11 @@ class _TrocasState extends State<_Trocas> {
         ];
         if (ate.isEmpty) break;
         final maior = ate.reduce(math.max);
-        return 'Ninguém paga isso agora: quem paga mais dá até ${valor(_quer, maior)}.';
+        return 'Ninguém paga isso: o máximo é ${valor(_quer, maior)}.';
       case null:
         break;
     }
-    return 'Nenhuma IA aceita essa troca agora.';
+    return 'Ninguém aceita essa troca agora.';
   }
 
   /// Uma IA na conferência: o símbolo e "aceita" ou o quanto ela pediria.
@@ -4607,7 +4533,7 @@ class _TrocasState extends State<_Trocas> {
   /// Nenhuma IA pode fazer a troca: por quê.
   String _ninguemPode(Partida p, int maxAvioes) {
     if (_quer == ItemMercado.avioes && maxAvioes > 0) {
-      return 'Nenhum aliado tem $_qtdQuer aviões sobrando agora: no máximo $maxAvioes.';
+      return 'Nenhum aliado tem $_qtdQuer aviões sobrando: no máximo $maxAvioes.';
     }
     final soAliado =
         !((_da == ItemMercado.dinheiro && _quer.nivel) ||
@@ -4617,9 +4543,9 @@ class _TrocasState extends State<_Trocas> {
         if (p.viva(f) && p.aliados(kJogador, f)) f,
     ].isNotEmpty;
     if (soAliado && !temAliado) {
-      return 'Só um aliado faz essa troca, e você não tem aliado agora (painel Jogadores).';
+      return 'Só um aliado faz essa troca, e você não tem nenhum (painel Jogadores).';
     }
-    return 'Nenhuma IA tem ${Oferta(_quer, _qtdQuer)} para dar agora.';
+    return 'Ninguém tem ${Oferta(_quer, _qtdQuer)} para dar agora.';
   }
 
   /// Uma linha de Dou ou Quero: os 4 itens em botões de ícone e a quantidade (− e +).
@@ -4680,7 +4606,7 @@ class _TrocasState extends State<_Trocas> {
               else
                 _Ficha(
                   item,
-                  '$qtd',
+                  maximo == null ? '$qtd' : '$qtd/${math.max(0, maximo)}',
                   key: Key('${chave}_qtd'),
                   tamanho: 20,
                   fonte: 16,

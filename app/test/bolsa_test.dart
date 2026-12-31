@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'ajuda.dart';
 
-/// Bolsa de recursos, notícias, encomendas, títulos e acordos do modo Economia (v0.34.0; revista na
-/// v0.35.0; plano §16 e §17).
+/// Bolsa de recursos, notícias, encomendas, ações e acordos do modo Economia (v0.34.0; revista na v0.35.0
+/// e na v0.37.0; plano §16 a §18).
 void main() {
   final mundo = carregarMundoEconomiaDeTeste();
   final bra = idx(mundo, 'BRA'), sau = idx(mundo, 'SAU');
@@ -110,22 +110,107 @@ void main() {
     expect(p.bolsa.indice(pet), closeTo(1, 0.02));
   });
 
-  test('comprar e vender em seguida sempre perde, uma vez ou enchendo o '
+  test('comprar e vender em seguida perde as duas taxas, nem mais nem menos, uma vez ou enchendo o '
       'armazém', () {
     for (final lotes in [1, 5]) {
       final p = nova();
       final e = p.eco!;
       e.dinheiro[kJogador] = 1000;
+      final c = p.contaDaCompra(kJogador, mine, lotes);
+      expect(c.lotes, lotes);
       for (var k = 0; k < lotes; k++) {
         expect(p.comprarRecurso(kJogador, mine), ok);
       }
       for (var k = 0; k < lotes; k++) {
         expect(p.venderRecurso(kJogador, mine), ok);
       }
-      expect(e.dinheiro[kJogador], lessThan(1000));
-      expect(p.bolsa.lucro, lessThan(0));
+      final semTaxa = c.valor / (1 + NumerosBolsa.taxa);
+      expect(p.bolsa.lucro, closeTo(-2 * NumerosBolsa.taxa * semTaxa, 1e-6));
       expect(p.bolsa.lucro, closeTo(e.dinheiro[kJogador] - 1000, 1e-6));
+      expect(p.bolsa.indice(mine), closeTo(1, 1e-9), reason: 'tudo como antes');
     }
+  });
+
+  group('quantidade à venda no mundo (v0.37.0)', () {
+    /// O jogador com dinheiro e armazém de sobra.
+    Partida rico() {
+      final p = nova();
+      p.eco!.dinheiro[kJogador] = 1e5;
+      final livres = mundo.jogaveis
+          .where((i) => p.estado[i].dono == kNeutro)
+          .take(12)
+          .toList();
+      for (final i in livres) {
+        p.estado[i].dono = kJogador;
+      }
+      p.recontarParaTeste();
+      return p;
+    }
+
+    test('cada lote sai mais caro, uma hora acaba, e o mundo repõe aos '
+        'poucos', () {
+      final p = rico(), b = p.bolsa;
+      expect(b.aVenda(pet), closeTo(NumerosBolsa.aVenda, 0.5));
+      expect(p.armazemDe(kJogador), greaterThan(NumerosBolsa.aVenda));
+      var antes = 0.0, comprou = 0;
+      while (p.podeComprar(kJogador, pet) == ok) {
+        final custo = p.custoDoLote(pet);
+        expect(custo, greaterThan(antes));
+        antes = custo;
+        p.comprarRecurso(kJogador, pet);
+        comprou += NumerosBolsa.lote;
+      }
+      expect(comprou, NumerosBolsa.aVenda - NumerosBolsa.ultimasAVenda);
+      expect(p.comprarRecurso(kJogador, pet), RespostaBolsa.esgotado);
+      expect(p.contaDaCompra(kJogador, pet, 999).lotes, 0);
+      expect(b.indice(pet), greaterThan(1.8), reason: 'quem insiste paga caro');
+      expect(p.podeComprar(kJogador, mine), ok, reason: 'os outros, não');
+      final falta = 1 - b.folga[pet.index];
+      passar(p, NumerosBolsa.meiaVidaAVenda);
+      expect(1 - b.folga[pet.index], closeTo(falta / 2, 0.02));
+      expect(p.podeComprar(kJogador, pet), ok);
+    });
+
+    test('é o mesmo monte para todos: a compra de um rival encarece para você, '
+        'e a venda barateia', () {
+      final p = nova(), b = p.bolsa;
+      p.eco!.dinheiro[1] = 500;
+      final antes = p.custoDoLote(pet);
+      expect(p.comprarRecurso(1, pet), ok);
+      expect(p.custoDoLote(pet), greaterThan(antes * 1.05));
+      expect(p.comprarRecurso(1, pet), ok);
+      final n = b.negocios.single;
+      expect([n.de, n.recurso, n.qtd], [1, pet, 20], reason: 'juntas');
+      expect(p.venderRecurso(1, pet), ok);
+      expect(p.venderRecurso(1, pet), ok);
+      expect(p.custoDoLote(pet), closeTo(antes, 1e-9));
+      expect(b.negocios.last.qtd, -20);
+    });
+
+    test('na falta há menos à venda; na sobra, mais', () {
+      final p = nova();
+      tomar(p, sau);
+      expect(p.bolsa.aVenda(pet), lessThan(NumerosBolsa.aVenda * 0.97));
+      expect(p.bolsa.aVenda(mine), greaterThan(NumerosBolsa.aVenda));
+    });
+
+    test('a IA compra o que lhe falta se o preço está bom, e vende o que '
+        'sobra', () {
+      final p = nova(), b = p.bolsa;
+      p.avancar(p.eco!.p.inicioPropostasIA);
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 1) p.eco!.povo[i] = 0.4;
+      }
+      b.estoque[1].setAll(0, [0, 0, 40]);
+      p.eco!.dinheiro[1] = 400;
+      p.bolsaIAParaTeste(1);
+      expect(b.alimentoAte[1], greaterThan(p.tempo), reason: 'comprou e usou');
+      expect(b.encomendas.where((x) => x.recurso == ali), isEmpty);
+      expect(
+        [for (final n in b.negocios) (n.de, n.recurso, n.qtd)],
+        [(1, ali, 20), (1, mine, -10)],
+      );
+    });
   });
 
   test('comprar antes e vender na alta da guerra dá lucro', () {
@@ -276,15 +361,15 @@ void main() {
 
   test('o armazém vale o que renderia vendido agora', () {
     final p = nova();
-    p.bolsa.estoque[kJogador].setAll(0, [10, 25.9, 0]);
-    expect(
-      p.valorDoArmazem(kJogador),
-      closeTo(
-        (10 * p.bolsa.preco(pet) + 25 * p.bolsa.preco(ali)) *
-            (1 - NumerosBolsa.taxa),
-        1e-9,
-      ),
-    );
+    p.bolsa.estoque[kJogador].setAll(0, [10, 20, 0]);
+    final antes = p.eco!.dinheiro[kJogador], vale = p.valorDoArmazem(kJogador);
+    expect(p.venderRecurso(kJogador, pet), ok);
+    expect(p.venderRecurso(kJogador, ali), ok);
+    expect(p.venderRecurso(kJogador, ali), ok);
+    expect(p.eco!.dinheiro[kJogador] - antes, closeTo(vale, 1e-9));
+    // menos de um lote também conta
+    p.bolsa.estoque[kJogador].setAll(0, [0, 0, 5.9]);
+    expect(p.valorDoArmazem(kJogador), greaterThan(5 * mine.base * 0.9));
   });
 
   test('petróleo e alimentos esperam um pouco antes de valer de novo', () {
@@ -360,6 +445,7 @@ void main() {
       p.avancar(p.eco!.p.inicioPropostasIA);
       p.eco!.dinheiro[1] = NumerosBolsa.caixaParaMinerios + 200;
       p.bolsa.estoque[1].fillRange(0, 3, 0);
+      p.bolsa.folga[mine.index] = 0.6; // caro na Bolsa: ela encomenda
       p.bolsaIAParaTeste(1);
       final x = p.bolsa.encomendas.single;
       expect([x.recurso, x.qtd], [mine, NumerosBolsa.lote]);
@@ -410,43 +496,115 @@ void main() {
     });
   });
 
-  test(
-    'títulos: rendem em paz, param na guerra, somem se a potência acaba',
-    () {
+  group('ações de empresas (v0.37.0)', () {
+    const petroleira = Empresa.petroleira;
+
+    test('o lucro e o preço seguem os fatos da partida', () {
       final p = nova();
-      final e = p.eco!;
-      e.dinheiro[kJogador] = 500;
-      expect(p.comprarTitulo(1), ok);
-      expect(p.rendaDosTitulos(1), greaterThan(0));
-      expect(p.rendaDoMercado(), p.rendaDosTitulos(1));
-      // comprar e vender perde a taxa
-      expect(p.comprarTitulo(2), ok);
-      expect(p.venderTitulo(2), ok);
-      expect(e.dinheiro[kJogador], lessThan(500 - p.valorDoTitulo(1)));
-      p.declararGuerra(kJogador, 1);
-      expect(p.rendaDosTitulos(1), 0);
-      expect(p.venderTitulo(1), RespostaBolsa.emGuerra);
-      expect(p.comprarTitulo(1), RespostaBolsa.emGuerra);
+      p.avancar(0.1);
+      for (final e in Empresa.values) {
+        expect(p.lucroDa(e), closeTo(1, 0.01), reason: e.nome);
+        expect(p.precoDaAcao(e), closeTo(NumerosBolsa.precoAcao, 0.1));
+      }
+      tomar(p, sau);
+      expect(p.indiceDaAcao(petroleira), greaterThan(1.05));
+      expect(p.indiceDaAcao(Empresa.agricola), lessThan(1));
+      expect(p.lucroDa(Empresa.construtora), closeTo(1, 0.01));
+      // uma batalha grande: alguém vai ter de repor os aviões
+      final alvo = paisDa(p, 1);
+      p.estado[bra].tropas = 90;
+      p.estado[alvo].tropas = 60;
+      p.enviar([bra], alvo, kJogador);
+      passar(p, p.esquadroes.first.fim + 0.2);
+      expect(p.lucroDa(Empresa.aviacao), greaterThan(1.1));
+      p.eco!.dinheiro[kJogador] = 1000;
+      p.producaoVivo = 1;
+      expect(p.evoluir(bra, Evolucao.fabrica, kJogador), isTrue);
+      expect(p.lucroDa(Empresa.construtora), greaterThan(1.05));
+    });
+
+    test('compram-se de 5 em 5%, cada vez mais caras e sem limite por pessoa; '
+        'vender de volta perde só as taxas', () {
+      final p = nova();
+      final e = p.eco!, b = p.bolsa;
+      e.dinheiro[kJogador] = 50;
+      expect(p.comprarAcoes(kJogador, petroleira), RespostaBolsa.semDinheiro);
+      expect(p.venderAcoes(kJogador, petroleira), RespostaBolsa.semEstoque);
+      e.dinheiro[kJogador] = 5000;
+      final c = p.contaDasAcoes(kJogador, petroleira, 999);
+      expect(c.lotes, 100 ~/ NumerosBolsa.loteAcoes);
+      final primeiro = p.contaDasAcoes(kJogador, petroleira, 1).valor;
+      for (var k = 0; k < c.lotes; k++) {
+        expect(p.comprarAcoes(kJogador, petroleira), ok);
+      }
+      expect(b.acoes[petroleira.index][kJogador], 100);
+      expect(e.dinheiro[kJogador], closeTo(5000 - c.valor, 1e-6));
+      expect(c.valor, greaterThan(primeiro * c.lotes * 1.2));
+      expect(p.comprarAcoes(kJogador, petroleira), RespostaBolsa.esgotado);
+      expect(p.comprarAcoes(1, petroleira), RespostaBolsa.esgotado);
+      final v = p.contaVendendoAcoes(kJogador, petroleira, 999);
+      for (var k = 0; k < v.lotes; k++) {
+        expect(p.venderAcoes(kJogador, petroleira), ok);
+      }
+      expect(b.acoes[petroleira.index][kJogador], 0);
+      expect(b.custoAcoes[petroleira.index], closeTo(0, 1e-6));
+      expect(
+        b.lucro,
+        closeTo(-2 * NumerosBolsa.taxa * c.valor / (1 + NumerosBolsa.taxa), 1e-6),
+      );
+      expect(b.lucro, closeTo(e.dinheiro[kJogador] - 5000, 1e-6));
+    });
+
+    test('pagam por segundo a cada dono; quem sai do jogo larga as ações', () {
+      final p = nova();
+      final e = p.eco!, b = p.bolsa;
+      e.dinheiro[kJogador] = 1000;
+      e.dinheiro[1] = 1000;
+      expect(p.comprarAcoes(kJogador, petroleira), ok);
+      expect(p.comprarAcoes(kJogador, petroleira), ok);
+      expect(p.comprarAcoes(1, petroleira), ok);
+      expect([b.comDono(petroleira), b.acoesAVenda(petroleira)], [15, 85]);
+      expect(p.rendaDoMercado(), closeTo(10 * p.dividendoDa(petroleira), 1e-9));
+      final j = e.dinheiro[kJogador], d = e.dinheiro[1], lucro = b.lucro;
+      p.avancar(1);
+      final pago =
+          10 * NumerosBolsa.precoAcao * NumerosBolsa.dividendo;
+      expect(e.dinheiro[kJogador] - j, closeTo(pago, pago * 0.02));
+      expect(e.dinheiro[1] - d, closeTo(pago / 2, pago * 0.02));
+      expect(b.lucro - lucro, closeTo(pago, pago * 0.02));
       for (final i in mundo.jogaveis) {
         if (p.estado[i].dono == 1) p.estado[i].dono = kNeutro;
       }
       p.recontarParaTeste();
-      passar(p, 0.2);
-      expect(p.bolsa.titulos[1], 0);
-      expect(p.bolsa.noticias.last.tipo, TipoNoticia.calote);
-      expect(p.bolsa.lucro, lessThan(0));
-    },
-  );
+      p.avancar(0.1);
+      expect(b.acoes[petroleira.index][1], 0);
+      expect(b.acoes[petroleira.index][kJogador], 10);
+    });
 
-  test('título de quem cresce vale mais', () {
-    final p = nova();
-    final antes = p.valorDoTitulo(1);
-    for (final i in mundo.jogaveis.where((i) => p.estado[i].dono == kNeutro)) {
-      p.estado[i].dono = 1;
-      break;
-    }
-    p.recontarParaTeste();
-    expect(p.valorDoTitulo(1), greaterThan(antes));
+    test('risco: quem comprou a petroleira na alta perde quando o petróleo '
+        'volta ao normal', () {
+      final p = nova();
+      p.eco!.dinheiro[kJogador] = 1000;
+      tomar(p, sau);
+      expect(p.comprarAcoes(kJogador, petroleira), ok);
+      final pago = p.bolsa.custoAcoes[petroleira.index];
+      passar(p, 60);
+      expect(p.ganhoNasAcoes(petroleira), lessThan(-pago * 0.1));
+    });
+
+    test('as IAs também investem: compram com dinheiro sobrando e vendem no '
+        'aperto', () {
+      final p = nova(), b = p.bolsa;
+      p.eco!.dinheiro[1] = 230;
+      p.bolsaIAParaTeste(1);
+      int dela() => Empresa.values.fold(0, (s, e) => s + b.acoes[e.index][1]);
+      expect(dela(), NumerosBolsa.loteAcoes);
+      p.eco!.divida[1] = Divida(900, p.tempo + 5);
+      p.eco!.dinheiro[1] = 0;
+      p.bolsaIAParaTeste(1);
+      expect(dela(), 0);
+      expect(p.eco!.dinheiro[1], greaterThan(50));
+    });
   });
 
   test('acordo: só em paz e com recursos diferentes; rende aos dois e a guerra '
@@ -527,29 +685,43 @@ void main() {
     expect(p.podeAcordo(1), RespostaBolsa.mesmoRecurso);
   });
 
-  test('salvar e abrir guarda tudo; jogo salvo antigo abre com o armazém '
-      'vazio', () {
+  test('salvar e abrir guarda tudo; jogo salvo antigo abre, e os títulos de '
+      'antes viram dinheiro', () {
     final p = nova();
     p.eco!.dinheiro[kJogador] = 900;
     p.comprarRecurso(kJogador, pet);
-    p.comprarTitulo(1);
+    p.comprarAcoes(kJogador, Empresa.aviacao);
     p.bolsa.estoque[kJogador][ali.index] = 40;
     expect(p.usarRecurso(kJogador, ali), ok);
-    passar(p, 5);
+    tomar(p, sau);
     p.bolsa.encomendas.add(Encomenda(2, mine, 5, 60, p.tempo + 30));
     final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
     final q = Partida.deJson(mundo, j)!;
     expect(jsonEncode(q.bolsa.toJson()), jsonEncode(p.bolsa.toJson()));
     expect(q.bolsa.encomendas.single.recurso, mine);
-    // salvo pela v0.34.0: sem o comprado, os alimentos usados e as encomendas
+    expect(q.bolsa.acoes[Empresa.aviacao.index][kJogador], 5);
+    expect(q.lucroDa(Empresa.aviacao), p.lucroDa(Empresa.aviacao));
+    // salvo pela v0.34.0: sem o comprado, os alimentos usados, as encomendas e as ações, e com títulos
     final eco = j['eco'] as Map<String, dynamic>;
     final velha = eco['bolsa'] as Map<String, dynamic>;
-    for (final k in ['cp', 'ali', 'enc', 'espE']) {
+    for (final k in [
+      'cp', 'ali', 'enc', 'espE', 'fol', 'ac', 'cac', 'hac', 'rit', //
+    ]) {
       expect(velha.remove(k), isNotNull, reason: k);
     }
+    velha.addAll({
+      'emp': [0, 0, 0],
+      'tit': [0, 2, 1],
+      'ctit': [0, 120.5, 60],
+    });
     final m = Partida.deJson(mundo, j)!;
+    expect(
+      m.eco!.dinheiro[kJogador],
+      closeTo(p.eco!.dinheiro[kJogador] + 180.5, 1e-9),
+    );
     expect(m.estoqueDe(kJogador, pet), 10);
     expect(m.bolsa.encomendas, isEmpty);
+    expect(m.bolsa.comDono(Empresa.aviacao), 0);
     expect(m.podeUsar(kJogador, ali), ok);
     passar(m, 1);
     // de antes da Bolsa

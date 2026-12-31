@@ -2,6 +2,16 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-31 — v0.37.0 (quantidade à venda, ações de empresas, uma linha por coisa)
+- **Causa:** o dono quer o Mercado "o mais realista" possível: enchia o armazém depressa demais, não via os rivais negociando, achou irreais os títulos de países com limite de 5 e o texto demais ("muitas coisas que ocupam duas linhas poderiam ocupar apenas uma").
+- **Mudou:** `bolsa.dart`: `folga` (quanto há à venda contra o normal) no lugar do empurrão de 0,5%, `Negocio` (últimos negócios de todos), `Empresa` com `lucroDa`, `precoDaAcao` e `dividendoDa`, `Ritmo` (guerra e obras), IAs comprando o que falta e investindo; títulos fora, com o dinheiro devolvido ao abrir um jogo salvo. `bolsa_tela.dart` e a aba Trocas refeitas em linhas únicas; `_seloGanho` com polegar e porcentagem; guia e ? mais curtos. Regras: plano, capítulo 16.1; medidas: capítulo 18.
+- **Lição (a que mais custou):** responder "os rivais também negociam?" pediu medir. Eles faziam 6 negócios por minuto, e nem o jogador nem eu sabíamos: o que não aparece na tela não existe para quem joga.
+- **Lição:** preço que depende só de quanto há à venda (e não do caminho) fecha sozinho a porta de comprar e revender: perde as duas taxas, em qualquer quantidade. Some a conta de "a taxa tem de passar do empurrão".
+- **Lição:** média que segue dinheiro sobe a partida toda, porque todos enriquecem; dividir pela renda do mundo (`_obra`).
+- **Lição:** antes de encurtar um texto, ler por que ele é comprido: o selo dizia "$60 melhor que o mercado" porque o dono tinha lido "+$60" como o que ia receber. Virou polegar e porcentagem, não dinheiro.
+- **Lição:** `Material` novo no meio da tela troca a cor do texto de dentro (escuro sobre escuro na prévia): passar `textStyle`.
+- **Conferido** por 374 testes, simulação (180 partidas por jeito) e prévia em PNG (857×385 com a câmera e 640×360), não em aparelho.
+
 ## 2026-12-31 — v0.36.0 (preços na linha do alto, mensagens numa linha embaixo, 4 aviões lado a lado)
 - **Causa:** jogando a v0.35.0, o dono mandou 4 telas e um vídeo: a faixa de preços ficava numa linha abaixo do Mercado com espaço sobrando à esquerda do voltar, as mensagens grandes cobriam o mapa, e 5 aviões lado a lado ainda era muito. Perguntou também para que servem os títulos e o petróleo: a tela não dizia.
 - **Mudou:** `recados.dart` (`Recado`, `Vez`, `FilaDeRecados`, `LinhaDeRecados` com letreiro) no lugar de cinco avisos soltos (`_PedidoEAvisos`, `_MissaoAvisos`, `_FaixaBolsa` e duas `_Faixa`); `_BotaoMercado` com preços e armazém; `margemDaCamera`; `Camera.ajustar` com a faixa livre; `CantoSessao.aoLado`; `noticiaNaLinha`; painel de começar na altura das mensagens; `kPassoAviao` 0,15, `kPassoAviaoMin` 0,125, `colunasDaFileira` até 4.
@@ -110,8 +120,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
   - Para encolher em tela pequena sem faixas vazias, a área desenhada tem o formato da tela (largura/escala × altura/escala), não um mínimo fixo nas duas direções.
   - Na fonte de teste, cada letra ocupa 1 em: uma lista numa janela de 360 de altura rola, e o teste tem de `ensureVisible` antes de tocar.
   - A arte do menu na prévia entrou com `precacheImage` dentro de `runAsync` sobre a própria tela.
-
-## 2026-12-15 — v0.22.0 (salvar jogo e JOGOS SALVOS; 3 layouts do menu em PNG)
-- **Causa:** o dono pediu um disquete ao lado do ? para salvar o jogo e, no início, um lugar para buscar um jogo salvo numa lista; e 3 layouts novos para os botões do menu e as perguntas do NOVO JOGO.
-- **Mudou:** `services/jogos_salvos.dart` (`JogosSalvos`, `JogoGuardado`, até 20, `tipo` e `quando` para a lista); `JogoScreenState._paraSalvar` (o mesmo mapa do Retomar) e `salvarJogo`; o disquete no canto de baixo com o ? numa `Row`; faixas e convite afastados do canto; progresso da missão à direita do disquete; no menu, `_Pequeno` JOGOS SALVOS, `_jogosSalvos` e `_JogosSalvosDialog`. Os 3 layouts estão só na galeria (§7), sem código.
-- **Lição:** antes de pôr um botão num canto, procurar tudo que já mora nele (`bottomLeft`, `left:`): o progresso da missão ficaria embaixo do disquete, e um teste de `overlaps` agora trava isso. Nas prévias, a arte do menu entra decodificada com `ui.instantiateImageCodec` dentro de `tester.runAsync` e desenhada com `RawImage` (o `Image.asset` não carrega no tempo falso do teste); e o `SharedPreferences` sem mock faz o salvar falhar, o que serviu para ver a mensagem de erro.
