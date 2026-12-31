@@ -479,7 +479,7 @@ class MapaPainter extends CustomPainter {
       if (len < 1) continue;
       final u = v / len;
       final n = Offset(-u.dy, u.dx);
-      // com o mapa longe os aviões andam poucos pixels entre um pouso e outro: 5 colunas em vez de 3 e
+      // com o mapa longe os aviões andam poucos pixels entre um pouso e outro: 4 colunas em vez de 3 e
       // aviões um pouco menores, para se ver cada um em vez de um borrão
       final porAviao = s.passo * len / s.duracao;
       final colunas = colunasDaFileira(porAviao);

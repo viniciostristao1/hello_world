@@ -2,6 +2,13 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.36.0 — 2026-12-31
+- **Os preços foram para a linha de cima (modo Economia):** o botão do Mercado agora mostra, numa peça só, os três preços e quanto vale o seu armazém, ao lado do dinheiro. O que você usou mostra ali mesmo quanto tempo falta. O voltar encosta no canto da tela, sem desviar da câmera quando ela fica no meio da lateral.
+- **As mensagens saíram de cima do mapa:** aparecem uma por vez, embaixo, ao lado do disquete. A que não cabe na linha corre sozinha, do começo ao fim. O que é urgente para você (guerra, dívida, acordo desfeito) passa na frente, e as notícias pequenas ficam só na lista da Bolsa.
+- **O mapa abre inteiro entre as duas linhas:** nenhum país fica atrás dos botões, e o painel de começar não cobre mais a Argentina.
+- **No máximo 4 aviões lado a lado** em cada fila (eram 5). 99 aviões continuam pousando em uns 12 segundos.
+- **Mais claro na aba Investir:** título rende só dinheiro.
+
 ## v0.35.0 — 2026-12-31
 - **O Mercado agora compensa, sem decidir a partida (modo Economia):** quem cuida dele vence um pouco mais do que quem só evolui, e quem compra sem olhar o preço perde dinheiro.
 - **Encomendas:** uma potência com pressa (povo baixo, sob ataque ou juntando para evoluir) paga 25% acima da Bolsa a quem entregar o recurso em 45 segundos. O aviso aparece no mapa, ao lado dos preços.
@@ -77,7 +84,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 ## v0.22.0 — 2026-12-15
 - **Salvar o jogo:** no mapa, ao lado do ? (canto de baixo, à esquerda), o botão de disquete guarda o jogo daquele momento. Cada toque é uma cópia nova; cabem 20, e passou disso o mais antigo sai. O desafio do dia não se salva (vale uma tentativa).
 - **JOGOS SALVOS no menu:** abaixo de Campanha, Desafio do dia e Recordes, com o número de jogos guardados. A lista mostra o tipo de jogo, quando foi salvo, os minutos jogados e quanto do mundo era seu. Tocar abre o jogo pausado; a lixeira apaga (pede um 2º toque). O RETOMAR continua igual, com o jogo em andamento.
-
-## v0.21.4 — 2026-12-15
-- **Mercado novo, com menos texto e mais figura** (o layout que você escolheu): as propostas ficam em linhas à esquerda, com o símbolo de quem propõe (visto azul = aliado), o que dá ⇄ o que quer em ícones, um selo com quanto você ganha ("+$30"), um anel com o tempo que falta e o botão Aceitar (ou o cadeado "Aliança", se só aliado pode aceitar). À direita você monta a sua: Dou e Quero tocando nos ícones, o selo do seu ganho com uma linha curta ("vira o 2º nível de Fábrica em Brasil") e cada IA pelo símbolo, acesa se aceita agora ou apagada com o quanto pediria. As regras foram para o botão ?.
-- **Aviões vendidos não esvaziam país:** saem dos seus 2 países com mais aviões, metade de cada, e nunca mais que a metade dos aviões de um país. A proposta mostra de onde saem ("Brasil 20 · Argentina 10"). Vale também para as IAs, e a IA atacada pede no máximo o que você pode dar.

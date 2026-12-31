@@ -67,10 +67,13 @@ class _CoracaoEcgPainter extends CustomPainter {
 /// ([TempoSessao]) e, em cima dele, os avisos do tempo programado ("Falta 1 minuto", com a contagem
 /// grande, e "Terminou seu tempo") e o [meio] (os segundos dos ataques que vêm para você).
 class CantoSessao extends StatefulWidget {
-  const CantoSessao({super.key, required this.aoTocar, this.meio});
+  const CantoSessao({super.key, required this.aoTocar, this.meio, this.aoLado});
 
   final VoidCallback aoTocar;
   final Widget? meio;
+
+  /// O que fica à esquerda do coração, na mesma linha: as mensagens da partida (v0.36.0).
+  final Widget? aoLado;
 
   @override
   State<CantoSessao> createState() => _CantoSessaoState();
@@ -106,54 +109,67 @@ class _CantoSessaoState extends State<CantoSessao> {
             falta <= const Duration(minutes: 1))
           _avisoFalta(falta),
         if (widget.meio != null) widget.meio!,
-        const SizedBox(height: 4),
-        Material(
-          color: ligado ? kHudAtivo : kHudFundo,
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: ligado ? kLaranja : kB24,
-              width: ligado ? 2 : 1.5,
-            ),
-          ),
-          child: InkWell(
-            key: const Key('coracao'),
-            customBorder: const StadiumBorder(),
-            onTap: widget.aoTocar,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(9, 5, 11, 5),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CoracaoEcg(
-                    tamanho: 17,
-                    cor: ligado ? kLaranja : Colors.white,
+        SizedBox(
+          height: 48,
+          child: Row(
+            children: [
+              Expanded(child: widget.aoLado ?? const SizedBox.shrink()),
+              const SizedBox(width: 8),
+              Material(
+                color: ligado ? kHudAtivo : kHudFundo,
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: ligado ? kLaranja : kB24,
+                    width: ligado ? 2 : 1.5,
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    TempoSessao.texto(TempoSessao.decorrido),
-                    key: const Key('relogio_sessao'),
-                    style: estiloJogo(12.5, peso: FontWeight.w800).copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  if (falta != null && falta > Duration.zero) ...[
-                    Text(' · ', style: estiloJogo(12.5, cor: kB54)),
-                    Text(
-                      'faltam ${TempoSessao.texto(falta)}',
-                      key: const Key('falta_meta'),
-                      style:
-                          estiloJogo(
-                            12.5,
-                            cor: kLaranja,
-                            peso: FontWeight.w800,
-                          ).copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                child: InkWell(
+                  key: const Key('coracao'),
+                  customBorder: const StadiumBorder(),
+                  onTap: widget.aoTocar,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(9, 5, 11, 5),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CoracaoEcg(
+                          tamanho: 17,
+                          cor: ligado ? kLaranja : Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          TempoSessao.texto(TempoSessao.decorrido),
+                          key: const Key('relogio_sessao'),
+                          style: estiloJogo(12.5, peso: FontWeight.w800)
+                              .copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
+                        if (falta != null && falta > Duration.zero) ...[
+                          Text(' · ', style: estiloJogo(12.5, cor: kB54)),
+                          Text(
+                            'faltam ${TempoSessao.texto(falta)}',
+                            key: const Key('falta_meta'),
+                            style:
+                                estiloJogo(
+                                  12.5,
+                                  cor: kLaranja,
+                                  peso: FontWeight.w800,
+                                ).copyWith(
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                           ),
+                        ],
+                      ],
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ],

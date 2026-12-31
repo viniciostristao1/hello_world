@@ -241,10 +241,10 @@ class ComoJogarEconomia extends StatelessWidget {
                       'mais depressa.',
                     ),
                     _P(
-                      'Toque na faixa de preços (embaixo do dinheiro) ou na loja. Compre na baixa e '
-                      'venda na alta, em lotes de ${NumerosBolsa.lote} (ou vários de uma vez, em "Por '
+                      'Os preços ficam no botão da loja, ao lado do dinheiro, e as notícias embaixo, ao '
+                      'lado do disquete. Compre na baixa e venda na alta, em lotes de ${NumerosBolsa.lote} (ou vários de uma vez, em "Por '
                       'toque"); a bolsa cobra ${pct(NumerosBolsa.taxa)}. Os seus países também enchem o '
-                      'seu armazém (a caixinha na faixa diz quanto ele vale agora); parado, ele não '
+                      'seu armazém (a caixinha no botão diz quanto ele vale agora); parado, ele não '
                       'rende: venda na alta ou use. O que não couber é vendido sozinho. Comprar é aposta: '
                       'se a guerra for para o outro lado, o que você comprou cai e você perde. Evolua '
                       'primeiro e aplique só o que sobrar.',
@@ -274,7 +274,7 @@ class ComoJogarEconomia extends StatelessWidget {
                     ),
                     _Item(
                       'Títulos (aba Investir)',
-                      'você compra um pedaço de outra potência. Rende '
+                      'você compra um pedaço de outra potência. Rende só dinheiro: '
                           '${pct(NumerosBolsa.rendaTitulo * 60)} do valor por minuto e vale mais quanto '
                           'mais países ela tiver; se ela encolher, vale menos. Em guerra com ela, para '
                           'tudo; se ela for eliminada, você perde o que pôs. Venda antes do fim.',

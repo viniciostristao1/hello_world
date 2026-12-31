@@ -789,7 +789,11 @@ void main() {
       expect(tester.widget<Text>(relogio).data, '0:00');
       final canto = tester.getRect(find.byKey(const Key('coracao')));
       expect(canto.right, closeTo(800 - 10, 1));
-      expect(canto.bottom, closeTo(400 - 6, 1));
+      // na linha do disquete e das mensagens (v0.36.0)
+      expect(
+        canto.center.dy,
+        closeTo(tester.getCenter(find.byKey(const Key('salvar_jogo'))).dy, 1),
+      );
       expect(
         find.descendant(
           of: find.byKey(const Key('coracao')),
@@ -1621,24 +1625,25 @@ void main() {
     },
   );
 
-  testWidgets('país marcado que é conquistado sai da seleção e a faixa some', (
-    tester,
-  ) async {
-    final s = await comPartida(tester);
-    s.partida
-      ..iaAtiva = false
-      ..diplomaciaAtiva = false;
-    s.partida.estado[arg].dono = kJogador; // o jogador continua vivo
-    await tester.tapAt(s.telaDe(bra));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(s.selecao, {bra});
-    expect(find.textContaining('Agora toque no destino'), findsOneWidget);
-    s.partida.estado[bra].dono = 1;
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(s.selecao, isEmpty);
-    expect(find.textContaining('Agora toque no destino'), findsNothing);
-  });
+  testWidgets(
+    'país marcado que é conquistado sai da seleção e a mensagem some',
+    (tester) async {
+      final s = await comPartida(tester);
+      s.partida
+        ..iaAtiva = false
+        ..diplomaciaAtiva = false;
+      s.partida.estado[arg].dono = kJogador; // o jogador continua vivo
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.selecao, {bra});
+      expect(find.textContaining('Agora toque no destino'), findsOneWidget);
+      s.partida.estado[bra].dono = 1;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(s.selecao, isEmpty);
+      expect(find.textContaining('Agora toque no destino'), findsNothing);
+    },
+  );
 
   testWidgets(
     'o topo cabe num celular pequeno deitado (640×360) com todos os botões, automático incluído',
@@ -1675,7 +1680,10 @@ void main() {
       await tester.tap(find.byKey(const Key('automatico')));
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.takeException(), isNull);
-      await tester.pump(const Duration(seconds: 5));
+      // some sozinha, depois de correr até o fim (a letra dos testes é mais larga)
+      for (var k = 0; k < 200; k++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.textContaining('Modo automático ligado'), findsNothing);
     },
   );

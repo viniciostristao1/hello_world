@@ -47,7 +47,7 @@ A inteligência de combate por nível está na skill `niveis-ia`. "IA exige mais
   - ação: `propor(de, para)` → `RespostaAlianca`, `declararGuerra(de, contra)`, `responderPedido(aceitar)`;
   - IA: `_diplomaciaIA(f)` (convida o jogador ou propõe a outra IA), `alvoDaIA(f)` (escolha de alvo, testável), `_proximaDiplomacia()`;
   - interruptores de teste: `iaAtiva` (combate), `diplomaciaAtiva`, `exigeAvioesForcado` (1 = sempre exige, 0 = nunca).
-- Telas: `app/lib/features/jogo/jogadores_panel.dart` (painel em linhas: uma por jogador ou por aliança, membros em colunas; botões Reforços e Guerra nos aliados, Aliar-se e Guerra nos demais; textos das respostas) e `jogo_screen.dart` (cartão do convite `_Convite` e `_textoDoConvite`; os avisos de aliança e guerra em `_PedidoEAvisos`).
+- Telas: `app/lib/features/jogo/jogadores_panel.dart` (painel em linhas: uma por jogador ou por aliança, membros em colunas; botões Reforços e Guerra nos aliados, Aliar-se e Guerra nos demais; textos das respostas) e `jogo_screen.dart` (cartão do convite `_Convite` e `_textoDoConvite`; os avisos de aliança e guerra na linha de mensagens, `recados.dart`).
 - Testes: `app/test/partida_test.dart` (grupos `diplomacia`, `diplomacia por nível`) e `app/test/jogo_screen_test.dart` (painel, convite, espera).
 
 ## 3. Receitas

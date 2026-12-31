@@ -13,7 +13,7 @@ app/lib/game/tipos.dart      Modo (Simples/Realista), TipoTerritorio (Potência/
 app/lib/game/campanha.dart   as 7 missões (kMissoes), configDaMissao e estrelas
 app/lib/game/pontuacao.dart  calcularPontos
 app/lib/services/            JogoSalvo, Recordes, ProgressoCampanha (shared_preferences) e Som (sons e vibração)
-app/lib/features/jogo/       JogoScreen (gestos + ticker), MapaPainter (desenho), JogadoresPanel, ContinentesBar, Camera, desenho.dart
+app/lib/features/jogo/       JogoScreen (gestos + ticker), MapaPainter (desenho), JogadoresPanel, ContinentesBar, Camera, desenho.dart, recados.dart (linha de mensagens)
 app/lib/features/menu/       MenuScreen (NOVO JOGO em 4 passos, RETOMAR, CAMPANHA, desafio do dia, recordes, som)
 app/lib/theme/cores.dart     todas as cores, emblemas e nomes das 15 identidades
 ```
@@ -22,11 +22,13 @@ app/lib/theme/cores.dart     todas as cores, emblemas e nomes das 15 identidades
 
 **Laço do jogo.** `JogoScreen` tem um `Ticker`; cada quadro chama `Partida.avancar(dt)` (dt limitado a 0,05 s) e repinta pelo `ValueNotifier` `_quadro`, sem `setState`. O `build` da tela só roda com `setState`: o que muda sozinho e aparece fora do mapa ouve `_quadro`.
 
+**Mensagens.** Tudo o que o jogo diz durante a partida passa pela `FilaDeRecados` (`recados.dart`) e sai numa linha só, embaixo, ao lado do disquete (pedido do dono): primeiro a resposta ao toque, depois os fatos (o urgente para o jogador na frente), depois o que continua valendo (pausado, missão, encomenda que dá para entregar). A que não cabe corre como letreiro. Nada de caixa nova em cima do mapa.
+
 **Regras** (mecânica do State.io no mundo inteiro, mais as nossas):
 - Território com dono produz 1 avião/s até o limite de 99 (150 com Depósito); neutro não produz. A IA produz a fração do nível dela; a velocidade dos aviões novos (botão no topo) multiplica a produção de todos.
 - Arrastar de um país seu para outro envia todas as tropas inteiras, em aviões; vários países seus no mesmo arrasto atacam juntos. Tocar no seu país o marca e tocar no destino manda; tocar de novo no seu país antes do destino manda só 50% (o 3º toque desmarca; segurar 0,9 s só marca). Com o **modo automático** ligado (botão do topo), tocar no seu país divide os aviões dele entre os 2 seus com menos (`Partida.distribuir`).
 - Chegada: no país próprio ou de aliado soma; no alheio subtrai, e só conquista quem passa da defesa (empate mantém o dono); o que sobra vira a guarnição. No Realista a defesa multiplica a tropa de quem é atacado.
-- Os aviões voam em linha reta a 16,25 unidades/s (×1,5 com Aeroporto), por cima de tudo. Cada avião vale 1 e tem a própria posição (`Esquadrao.progressoDe`): saem em fila, um a cada 0,10 a 0,12 s (`passo`; 99 aviões em ~12 s), no máximo 5 lado a lado (`colunasDaFileira`, pedido do dono), e cada um muda o número do destino em 1 ao chegar.
+- Os aviões voam em linha reta a 16,25 unidades/s (×1,5 com Aeroporto), por cima de tudo. Cada avião vale 1 e tem a própria posição (`Esquadrao.progressoDe`): saem em fila, um a cada 0,125 a 0,15 s (`passo`; 99 aviões em ~12 s), no máximo 4 lado a lado (`colunasDaFileira`, pedido do dono), e cada um muda o número do destino em 1 ao chegar.
 - A velocidade do jogo (0,25× a 3×) multiplica o `dt` da partida: produção, voo e IA andam juntos.
 - **Territórios = países juntados.** País menor que a Bolívia (a régua do dono; 100 territórios, 37 jogáveis) vira parte do vizinho com quem mais divide fronteira (ilha: vizinho mais perto do mesmo continente, até 450 unidades). O grupo leva o id e o nome do maior membro; `Territorio.membros` lista todos, e `Mundo.indiceDe('LSO')` devolve o território da África do Sul.
 - **Fim do jogo livre:** vitória quando não resta inimigo vivo (só você e seus aliados têm território ou aviões em voo; neutros podem sobrar); derrota quando você fica sem território. Com limite de tempo, vence o grupo com mais mundo. **Missão:** só vale ter sozinho todos os países da missão; aliado não conta.

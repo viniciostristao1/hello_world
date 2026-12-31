@@ -1,12 +1,13 @@
 part of 'jogo_screen.dart';
 
 // A Bolsa na tela (v0.34.0; regras em `game/bolsa.dart`): a janela do Mercado com três abas (Bolsa,
-// Trocas, Investir) e a faixa de preços e notícias em cima do mapa.
+// Trocas, Investir) e o botão dela na linha do alto, com os preços. As notícias e a encomenda na mesa vão
+// na linha de mensagens, embaixo (v0.36.0).
 
 /// Para que serve gastar o recurso. Os alimentos dizem quanto rendem, para comparar com vender.
 String _efeitoDe(Partida p, Recurso r) => switch (r) {
   Recurso.petroleo =>
-    'aviões +${_pct(NumerosBolsa.fatorCombustivel - 1)} por ${NumerosBolsa.segundosCombustivel.round()} s',
+    'aviões ${_pct(NumerosBolsa.fatorCombustivel - 1)} mais rápidos por ${NumerosBolsa.segundosCombustivel.round()} s',
   Recurso.alimentos =>
     'povo +${_pct(NumerosBolsa.povoPorUso)}, renda '
         '${p.restaDoUso(kJogador, r) > 0 ? '+${_pct(NumerosBolsa.rendaAlimento)}' : '+${_dinheiro(p.rendaDe(kJogador) * NumerosBolsa.rendaAlimento * NumerosBolsa.segundosAlimento)}'}'
@@ -62,147 +63,155 @@ String textoDaNoticia(Partida p, Noticia n) {
   }
 }
 
-/// Em cima do mapa: a notícia por 7 s e, no resto do tempo, os três preços, quanto vale o seu armazém e o
-/// que está valendo (petróleo e alimentos usados). O toque abre a Bolsa. Ao lado, a encomenda na mesa (a que você já
-/// pode entregar primeiro); o toque nela abre as Trocas.
-class _FaixaBolsa extends StatelessWidget {
-  const _FaixaBolsa({
+/// A notícia que merece a linha de mensagens: a que mexeu bastante no preço ou é com o jogador. As outras
+/// ficam só na lista da aba Bolsa (medido: com todas, a linha não parava quieta).
+bool noticiaNaLinha(Noticia n) => switch (n.tipo) {
+  TipoNoticia.normalizou => false,
+  TipoNoticia.conquista || TipoNoticia.sobra => n.valor.abs() >= 0.15,
+  TipoNoticia.calote || TipoNoticia.acordoRompido => true,
+};
+
+/// A notícia na linha de mensagens; o toque abre a Bolsa. Quem tem o recurso vê logo que é com ele.
+Recado recadoDaNoticia(Partida p, Noticia n, VoidCallback aoTocar) {
+  final tem = n.recurso == null ? 0 : p.estoqueDe(kJogador, n.recurso!);
+  return Recado(
+    textoDaNoticia(p, n),
+    chave: 'noticia',
+    icone: n.recurso == null ? Icons.campaign : iconeRecurso[n.recurso],
+    corIcone: n.recurso == null ? kVermelho : corRecurso[n.recurso]!,
+    destaque: tem >= NumerosBolsa.lote ? 'você tem $tem' : null,
+    vez: n.recurso == null
+        ? Vez.urgente
+        : tem >= NumerosBolsa.lote
+        ? Vez.seu
+        : Vez.outros,
+    aoTocar: aoTocar,
+  );
+}
+
+/// A encomenda que você já pode entregar: fica na linha de mensagens enquanto está na mesa.
+Encomenda? encomendaParaEntregar(Partida p) => p.bolsa.encomendas
+    .where((x) => p.podeEntregar(x) == RespostaBolsa.feito)
+    .firstOrNull;
+
+/// A encomenda na linha de mensagens; o toque abre as Trocas.
+Recado recadoDaEncomenda(Partida p, Encomenda x, VoidCallback aoTocar) {
+  final da = p.podeEntregar(x) == RespostaBolsa.feito;
+  return Recado(
+    '${nomeDe(x.de)} pagam \$${x.paga} por ${x.qtd} de ${x.recurso.nome.toLowerCase()}',
+    chave: 'faixa_encomenda',
+    icone: iconeRecurso[x.recurso],
+    corIcone: corRecurso[x.recurso]!,
+    destaque: da
+        ? 'toque para entregar'
+        : 'você tem ${p.estoqueDe(kJogador, x.recurso)}',
+    fundo: da ? const Color(0xE61E7A48) : const Color(0xE67A5600),
+    vez: Vez.seu,
+    segundos: 6,
+    vale: () => p.bolsa.encomendas.contains(x),
+    aoTocar: aoTocar,
+  );
+}
+
+/// O botão do Mercado, na linha do alto (v0.36.0, pedido do dono: os preços na mesma linha, e não embaixo):
+/// a loja com o número do que querem de você, os três preços e quanto vale o seu armazém. O recurso que
+/// está valendo mostra, no lugar do preço, quanto falta. [chamar] acende (primeira compra).
+class _BotaoMercado extends StatelessWidget {
+  const _BotaoMercado({
     required this.partida,
     required this.repaint,
-    required this.velocidade,
+    required this.chamar,
     required this.aoTocar,
   });
 
   final Partida partida;
   final Listenable repaint;
-  final double Function() velocidade;
-  final void Function(_Aba) aoTocar;
+  final bool chamar;
+  final VoidCallback? aoTocar;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: repaint,
     builder: (context, _) {
-      final e = partida.bolsa.encomendas;
-      final x =
-          e
-              .where((x) => partida.podeEntregar(x) == RespostaBolsa.feito)
-              .firstOrNull ??
-          e.firstOrNull;
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _pilula(
-            const Key('faixa_bolsa'),
-            kHudFundo,
-            () => aoTocar(_Aba.bolsa),
-            _precosOuNoticia(),
-          ),
-          if (x != null) ...[
-            const SizedBox(width: 6),
-            _pilula(
-              const Key('faixa_encomenda'),
-              partida.podeEntregar(x) == RespostaBolsa.feito
-                  ? const Color(0xE61E7A48)
-                  : const Color(0xE67A5600),
-              () => aoTocar(_Aba.trocas),
-              [
-                Icon(
-                  iconeRecurso[x.recurso],
-                  size: 16,
-                  color: corRecurso[x.recurso],
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '${nomeDe(x.de)} pagam \$${x.paga} por ${x.qtd}',
-                  style: estiloJogo(12.5),
-                ),
-              ],
+      final n = propostasParaVoce(partida);
+      return Semantics(
+        button: true,
+        label: 'Mercado',
+        child: Material(
+          color: chamar ? kHudAtivo : kHudFundo,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: chamar ? kLaranja : kB24,
+              width: chamar ? 2 : 1.5,
             ),
-          ],
-        ],
+          ),
+          child: InkWell(
+            key: const Key('mercado'),
+            customBorder: const StadiumBorder(),
+            onTap: aoTocar,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Badge(
+                    isLabelVisible: n > 0,
+                    label: Text('$n'),
+                    backgroundColor: kLaranja,
+                    textColor: kTinta,
+                    child: Icon(
+                      Icons.storefront,
+                      size: 24,
+                      color: aoTocar == null ? kB54 : Colors.white,
+                    ),
+                  ),
+                  for (final r in Recurso.values) ...[
+                    SizedBox(width: r.index == 0 ? 11 : 8),
+                    Icon(iconeRecurso[r], size: 16, color: corRecurso[r]),
+                    const SizedBox(width: 3),
+                    _precoOuFalta(r),
+                  ],
+                  // o que o seu armazém vale agora: dinheiro parado até você vender ou usar
+                  const SizedBox(width: 9),
+                  const Icon(Icons.inventory_2, size: 15, color: kB70),
+                  const SizedBox(width: 3),
+                  Text(
+                    _dinheiro(partida.valorDoArmazem(kJogador)),
+                    key: const Key('faixa_armazem'),
+                    style: estiloJogo(12.5),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
     },
   );
 
-  Widget _pilula(
-    Key chave,
-    Color cor,
-    VoidCallback aoTocar,
-    List<Widget> dentro,
-  ) => Material(
-    color: cor,
-    shape: const StadiumBorder(side: BorderSide(color: kB24, width: 1.5)),
-    child: InkWell(
-      key: chave,
-      customBorder: const StadiumBorder(),
-      onTap: aoTocar,
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(mainAxisSize: MainAxisSize.min, children: dentro),
-      ),
-    ),
-  );
-
-  List<Widget> _precosOuNoticia() {
-    final b = partida.bolsa;
-    final n = b.noticias.lastOrNull;
-    // quem tem o recurso vê logo que é com ele
-    final tem = n?.recurso == null
-        ? 0
-        : partida.estoqueDe(kJogador, n!.recurso!);
-    // "voltou ao normal" só interessa a quem tem (na aba Bolsa, aparece sempre)
-    if (n != null &&
-        (partida.tempo - n.em) / velocidade() < 7 &&
-        (n.tipo != TipoNoticia.normalizou || tem >= NumerosBolsa.lote)) {
-      return [
-        Icon(
-          n.recurso == null ? Icons.campaign : iconeRecurso[n.recurso],
-          size: 17,
-          color: n.recurso == null ? kVermelho : corRecurso[n.recurso],
-        ),
-        const SizedBox(width: 6),
-        Text(
-          textoDaNoticia(partida, n),
-          key: const Key('noticia'),
-          style: estiloJogo(12.5, peso: FontWeight.w800),
-        ),
-        if (tem >= NumerosBolsa.lote) ...[
-          const SizedBox(width: 8),
-          Text('você tem $tem', style: estiloJogo(12.5, cor: kLaranja)),
-        ],
-      ];
+  Widget _precoOuFalta(Recurso r) {
+    final b = partida.bolsa, falta = partida.restaDoUso(kJogador, r);
+    final vale = falta > 0
+        ? _mmss(falta)
+        : r == Recurso.minerios && b.desconto[kJogador]
+        ? '−${_pct(NumerosBolsa.descontoMinerios)}'
+        : null;
+    if (vale == null) {
+      return Text(
+        _centavos(b.preco(r)),
+        style: estiloJogo(12.5, cor: _corVariacao(b.indice(r))),
+      );
     }
-    return [
-      for (final r in Recurso.values) ...[
-        if (r.index > 0) const SizedBox(width: 12),
-        Icon(iconeRecurso[r], size: 16, color: corRecurso[r]),
-        const SizedBox(width: 4),
-        Text(
-          _centavos(b.preco(r)),
-          style: estiloJogo(12.5, cor: _corVariacao(b.indice(r))),
-        ),
-      ],
-      // o que o seu armazém vale agora: dinheiro parado até você vender ou usar
-      const SizedBox(width: 12),
-      const Icon(Icons.inventory_2, size: 15, color: kB70),
-      const SizedBox(width: 4),
-      Text(
-        _dinheiro(partida.valorDoArmazem(kJogador)),
-        key: const Key('faixa_armazem'),
-        style: estiloJogo(12.5),
+    return Container(
+      key: Key('valendo_${r.name}'),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      decoration: BoxDecoration(
+        color: kAzul,
+        borderRadius: BorderRadius.circular(8),
       ),
-      for (final (icone, ate) in [
-        (Icons.speed, b.combustivelAte[kJogador]),
-        (Icons.groups, b.alimentoAte[kJogador]),
-      ])
-        if (ate > partida.tempo) ...[
-          const SizedBox(width: 12),
-          Icon(icone, size: 16, color: kLaranja),
-          const SizedBox(width: 3),
-          Text(_mmss(ate - partida.tempo), style: estiloJogo(12.5)),
-        ],
-    ];
+      child: Text(vale, style: estiloJogo(12.5)),
+    );
   }
 }
 
@@ -240,14 +249,17 @@ class _MercadoDialogState extends State<_MercadoDialog> {
 
   Partida get p => widget.partida;
 
-  void _fazer(RespostaBolsa r, String feito, {String? falta}) => setState(() {
-    _ok = r == RespostaBolsa.feito;
-    _mensagem = _ok
-        ? feito
-        : r == RespostaBolsa.semEstoque && falta != null
-        ? falta
-        : _motivo(r);
-  });
+  void _fazer(RespostaBolsa r, String feito, {String? falta, String? limite}) =>
+      setState(() {
+        _ok = r == RespostaBolsa.feito;
+        _mensagem = _ok
+            ? feito
+            : r == RespostaBolsa.semEstoque && falta != null
+            ? falta
+            : r == RespostaBolsa.maximo && limite != null
+            ? limite
+            : _motivo(r);
+      });
 
   static String _motivo(RespostaBolsa r) => switch (r) {
     RespostaBolsa.semDinheiro => 'Falta dinheiro para isso.',
@@ -332,7 +344,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           child: Text(
             _mensagem ??
                 (_aba == _Aba.investir
-                    ? 'Título vale mais se a potência cresce; ela eliminada, você perde tudo. Acordo rende em paz, e a potência evita atacar você.'
+                    ? 'Título rende só dinheiro: vale mais se a potência cresce e se perde se ela for eliminada. Acordo paga em paz, e ela evita atacar você.'
                     : guia
                     ? 'Primeira compra: toque em Comprar. Se a guerra atingir um país que produz isso, o preço sobe; se atingir os outros, cai.'
                     : 'Guerra num produtor sobe o recurso dele e derruba os outros dois.'),
@@ -714,6 +726,8 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               () => _fazer(
                 p.comprarTitulo(f),
                 'Título comprado: ele vale mais quanto mais países os ${nomeDe(f)} tiverem.',
+                limite:
+                    'No máximo ${NumerosBolsa.maxTitulos} títulos de cada potência.',
               ),
             ),
           ),
@@ -736,6 +750,8 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                   _fazer(
                     p.fecharAcordo(f),
                     'Acordo fechado: os dois ganham enquanto houver paz. Se ela acabar antes de ${_mmss(NumerosBolsa.segundosAcordo)}, você perde parte do que pagou.',
+                    limite:
+                        'No máximo ${NumerosBolsa.maxAcordos} acordos ao mesmo tempo.',
                   );
                 }
               },

@@ -60,16 +60,19 @@ void main() {
       expect(p.estado[arg].tropas, closeTo(40, 1), reason: 'metade na metade');
     });
 
-    test('a fila pousa em até 12 s com 120 aviões; maior que isso, 10 por segundo', () {
-      for (final n in [1, 18, 66, 99, 150]) {
-        final (_, s) = ataque(n, 60);
-        expect(
-          s.fim - s.duracao,
-          lessThanOrEqualTo(n > 120 ? n * kPassoAviaoMin : kFilaMax),
-        );
-        expect(s.passo, inInclusiveRange(kPassoAviaoMin, kPassoAviao));
-      }
-    });
+    test(
+      'a fila pousa em até 12 s com 96 aviões; maior que isso, 8 por segundo',
+      () {
+        for (final n in [1, 18, 66, 99, 150]) {
+          final (_, s) = ataque(n, 60);
+          expect(
+            s.fim - s.duracao,
+            lessThanOrEqualTo(n > 96 ? n * kPassoAviaoMin : kFilaMax),
+          );
+          expect(s.passo, inInclusiveRange(kPassoAviaoMin, kPassoAviao));
+        }
+      },
+    );
 
     test('conquista no avião que passa da defesa; os seguintes somam', () {
       final (p, s) = ataque(30, 5);
@@ -165,20 +168,23 @@ void main() {
       },
     );
 
-    test('as fileiras abrem do centro para os lados', () {
-      expect(
-        [for (var k = 0; k < 5; k++) colunaDoAviao(k, 5)],
-        [0, -1, 1, -2, 2],
-      );
-      expect([for (var k = 0; k < 3; k++) colunaDoAviao(k, 3)], [0, -1, 1]);
-      expect(
-        [
-          for (final px in [0.0, 0.7, 1.4, 2.0, 10.0]) colunasDaFileira(px),
-        ],
-        [5, 5, 5, 5, 3],
-        reason: 'nunca mais de 5 lado a lado',
-      );
-    });
+    test(
+      'as fileiras abrem do centro para os lados, no máximo 4 lado a lado',
+      () {
+        expect(
+          [for (var k = 0; k < 5; k++) colunaDoAviao(k, 4)],
+          [-0.5, 0.5, -1.5, 1.5, -0.5],
+          reason: 'simétrica: a fila voa em cima da linha entre os dois países',
+        );
+        expect([for (var k = 0; k < 3; k++) colunaDoAviao(k, 3)], [0, -1, 1]);
+        expect(
+          [
+            for (final px in [0.0, 0.7, 1.4, 2.0, 10.0]) colunasDaFileira(px),
+          ],
+          [4, 4, 4, 4, 3],
+        );
+      },
+    );
   });
 
   group('aba Alianças', () {

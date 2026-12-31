@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show DisplayFeatureType, lerpDouble;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +25,7 @@ import 'continentes_bar.dart';
 import 'jogadores_panel.dart';
 import 'mapa_painter.dart';
 import 'estilo_jogo.dart';
+import 'recados.dart';
 import 'relogio_sessao.dart';
 
 part 'bolsa_tela.dart';
@@ -37,10 +38,34 @@ const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
 /// confundir com o início de um arrasto para atacar. Os 50% vêm do 2º toque, não daqui (v0.19.1).
 const Duration kTempoSegurar = Duration(milliseconds: 900);
 
-/// Economia: largura (sem as bordas da tela) a partir da qual o dinheiro e o Mercado cabem na linha
-/// do topo, ao lado do voltar (v0.21.1). Os botões da direita somam ~500 e o dinheiro com o Mercado
-/// ~210; abaixo disso (celular pequeno deitado, ~640) eles vão para uma 2ª linha.
-const double kLarguraEconomiaNoTopo = 720;
+/// Economia: largura a partir da qual o dinheiro e o Mercado (com os preços, v0.36.0) cabem na linha do
+/// topo, ao lado do voltar. Abaixo disso (celular pequeno deitado) os dois vão para uma 2ª linha.
+const double kLarguraEconomiaNoTopo = 800;
+
+/// Margem dos botões num lado da tela. O furo da câmera quase sempre fica no meio da lateral, com os cantos
+/// livres (pedido do dono, 31/12/2026: o voltar encosta no canto): só conta se está na altura dos botões, no
+/// alto ou embaixo. Sem furo desse lado, vale a margem que o aparelho pedir.
+double margemDaCamera(
+  MediaQueryData m, {
+  required bool esquerda,
+  required bool noAlto,
+}) {
+  const altura = 64.0;
+  final meio = m.size.width / 2;
+  final furos = [
+    for (final x in m.displayFeatures)
+      if (x.type == DisplayFeatureType.cutout &&
+          (x.bounds.center.dx < meio) == esquerda)
+        x.bounds,
+  ];
+  final cantoLivre =
+      furos.isNotEmpty &&
+      !furos.any(
+        (b) => noAlto ? b.top < altura : b.bottom > m.size.height - altura,
+      );
+  if (cantoLivre) return 0;
+  return esquerda ? m.padding.left : m.padding.right;
+}
 
 /// Velocidades dos aviões novos (produção) escolhíveis no jogo.
 const List<double> kProducoes = [0.25, 0.5, 1, 1.5, 2.5];
@@ -131,18 +156,43 @@ class JogoScreenState extends State<JogoScreen>
   /// melhorias com o automático ligado).
   bool automatico = false;
 
-  /// Segundos (de relógio, não de jogo) que faltam para sumir a faixa que explica o automático.
+  /// Segundos (de relógio, não de jogo) que faltam para sumir a mensagem que explica o automático.
   double _avisoAuto = 0;
 
-  /// Dica curta na faixa de baixo (⬆ tocado sem país marcado; começo do Economia) e os segundos de
+  /// Dica curta na linha de mensagens (⬆ tocado sem país marcado; começo do Economia) e os segundos de
   /// relógio que ainda fica.
   String? _dica;
   double _dicaPor = 0;
 
-  void _mostrarDica(String texto, {double segundos = 4}) => setState(() {
+  /// Há quantos segundos a dica está no ar: a comprida (8 ou 9 s) passa 4 s na frente dos fatos e depois
+  /// espera por eles.
+  double _dicaHa = 0;
+
+  void _mostrarDica(String texto, {double segundos = 4}) {
     _dica = texto;
     _dicaPor = segundos;
-  });
+    _dicaHa = 0;
+  }
+
+  /// A linha de mensagens, embaixo (v0.36.0), e o último fato de cada lista já posto nela.
+  final FilaDeRecados _recados = FilaDeRecados();
+  Aviso? _ultimoAviso;
+  EventoEconomia? _ultimaDivida;
+  EventoMercado? _ultimoNoMercado;
+  Noticia? _ultimaNoticia;
+  double _ultimaEncomenda =
+      0; // o prazo dela: cada uma vence depois da anterior
+
+  /// A janela por cima do mapa para o relógio das mensagens: elas esperam o jogador voltar.
+  ModalRoute<void>? _rota;
+
+  /// O que está marcado (países e 100% ou 50%), há quantos segundos e quantas marcas esta partida já teve:
+  /// a instrução passa na frente dos fatos nas primeiras [_marcasGuiadas] (depois o jogador já sabe) e
+  /// sempre que ele escolhe 50%, que não aparece no mapa.
+  int? _marca;
+  double _marcaHa = 0;
+  int _marcas = 0;
+  static const _marcasGuiadas = 6;
 
   /// Velocidade do jogo (a produção de 1 tropa/s, o voo e a IA andam juntos). Uma das `kVelocidades`.
   double velocidade = 1;
@@ -172,6 +222,7 @@ class JogoScreenState extends State<JogoScreen>
     // jogo retomado começa pausado: o jogador se situa antes de o relógio correr
     _pausado = widget.retomada != null;
     WidgetsBinding.instance.addObserver(this);
+    _marcarFatos(); // jogo retomado: o que já aconteceu não é novidade
     _ticker = createTicker(_aCadaQuadro)..start();
     if (partida.economia) {
       PrimeiraCompra.feita().then((v) {
@@ -193,10 +244,162 @@ class JogoScreenState extends State<JogoScreen>
         RespostaBolsa.feito) {
       return;
     }
-    _chamou = true;
+    setState(() => _chamou = true); // a loja acende
     _mostrarDica(
       'Você já pode comprar na Bolsa: toque na loja, no alto',
       segundos: 8,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _rota = ModalRoute.of(context);
+  }
+
+  // ---- a linha de mensagens (v0.36.0) ----
+
+  void _marcarFatos() {
+    final e = partida.eco;
+    _ultimoAviso = partida.avisos.lastOrNull;
+    _ultimaDivida = e?.eventos.lastOrNull;
+    _ultimoNoMercado = e?.eventosMercado.lastOrNull;
+    _ultimaNoticia = e?.bolsa.noticias.lastOrNull;
+    for (final x in e?.bolsa.encomendas ?? const <Encomenda>[]) {
+      _ultimaEncomenda = math.max(_ultimaEncomenda, x.expira);
+    }
+  }
+
+  static Iterable<T> _depoisDe<T extends Object>(List<T> l, T? ultimo) {
+    var i = l.length;
+    while (i > 0 && !identical(l[i - 1], ultimo)) {
+      i--;
+    }
+    return l.skip(i);
+  }
+
+  /// Põe na fila o que aconteceu desde o último quadro.
+  void _juntarFatos() {
+    for (final a in _depoisDe(partida.avisos, _ultimoAviso)) {
+      final seu = a.a == kJogador || a.b == kJogador;
+      final guerra = a.tipo == TipoAviso.guerra;
+      _recados.por(
+        Recado(
+          textoDoAviso(a),
+          icone: guerra ? Icons.local_fire_department : Icons.handshake,
+          corIcone: guerra ? kVermelho : kAzulAlianca,
+          vez: seu ? Vez.urgente : Vez.outros,
+          segundos: seu ? 5 : 3,
+        ),
+      );
+    }
+    final e = partida.eco;
+    if (e != null) {
+      for (final x in _depoisDe(e.eventos, _ultimaDivida)) {
+        _recados.por(
+          Recado(
+            textoDoEventoEco(x),
+            chave: 'aviso_divida',
+            icone: Icons.account_balance,
+            fundo: x.tipo == EventoDivida.paga
+                ? const Color(0xE61B5E20)
+                : const Color(0xE6B71C1C),
+            vez: Vez.urgente,
+            segundos: 6,
+          ),
+        );
+      }
+      for (final x in _depoisDe(e.eventosMercado, _ultimoNoMercado)) {
+        _recados.por(
+          Recado(
+            textoDoEventoMercado(x),
+            chave: 'aviso_mercado',
+            icone: Icons.storefront,
+            fundo: switch (x.tipo) {
+              TipoEventoMercado.aceita => const Color(0xE61B5E20),
+              TipoEventoMercado.nova => const Color(0xE60D47A1),
+              TipoEventoMercado.retirada ||
+              TipoEventoMercado.mercadoContra ||
+              TipoEventoMercado.semDinheiro => const Color(0xE6B34700),
+            },
+            vez: Vez.seu,
+            aoTocar: () => _abrirMercado(_Aba.trocas),
+          ),
+        );
+      }
+      for (final n in _depoisDe(e.bolsa.noticias, _ultimaNoticia)) {
+        if (noticiaNaLinha(n)) {
+          _recados.por(recadoDaNoticia(partida, n, abrirMercado));
+        }
+      }
+      for (final x in e.bolsa.encomendas) {
+        if (x.expira > _ultimaEncomenda) _recados.por(_encomenda(x));
+      }
+    }
+    _marcarFatos();
+  }
+
+  Recado _encomenda(Encomenda x) =>
+      recadoDaEncomenda(partida, x, () => _abrirMercado(_Aba.trocas));
+
+  Recado get _instrucaoDoMarcado => Recado(
+    _fracao < 1
+        ? '${(_fracao * 100).round()}% dos aviões: toque no destino (no seu país de novo desmarca)'
+        : 'Agora toque no destino. Tocar de novo no seu país manda só 50%',
+  );
+
+  /// Passaram [real] segundos de verdade: decide o que a linha mostra.
+  void _passarRecados(double real) {
+    _juntarFatos();
+    if (!partida.iniciada || partida.acabou) {
+      _recados.limpar();
+      return;
+    }
+    final marca = _selecao.isEmpty
+        ? null
+        : Object.hash(Object.hashAll(_selecao), _fracao);
+    if (marca == _marca) {
+      _marcaHa += real;
+    } else {
+      _marca = marca;
+      _marcaHa = 0;
+      if (marca != null) _marcas++;
+    }
+    final guia =
+        marca != null &&
+        _marcaHa < 4 &&
+        (_fracao < 1 || _marcas <= _marcasGuiadas);
+    final dica = _dica == null ? null : Recado(_dica!, chave: 'dica');
+    final dicaNova =
+        dica != null &&
+        (_dicaHa < 4 || _recados.correndo && dica.mesmoQue(_recados.atual));
+    final encomenda = partida.economia ? encomendaParaEntregar(partida) : null;
+    _recados.passar(
+      _rota?.isCurrent ?? true ? real : 0,
+      resposta: guia
+          ? _instrucaoDoMarcado
+          : _avisoAuto > 0
+          ? const Recado(
+              'Modo automático ligado: toque num país seu para dividir os aviões entre os 2 mais fracos',
+            )
+          : dicaNova
+          ? dica
+          : null,
+      fixos: [
+        if (marca != null) _instrucaoDoMarcado,
+        ?dica,
+        if (_pausado && partida.pedido == null)
+          const Recado(
+            'Jogo pausado. Você pode dar ordens: elas saem ao continuar ▶',
+          ),
+        if (partida.missaoPedeGuerra)
+          const Recado(
+            'Só falta tirar dos aliados: toque em Jogadores e declare guerra',
+            icone: Icons.flag,
+            corIcone: kLaranja,
+          ),
+        if (encomenda != null) _encomenda(encomenda),
+      ],
     );
   }
 
@@ -285,20 +488,21 @@ class JogoScreenState extends State<JogoScreen>
       camera.desloc = Offset.lerp(anim.deDesloc, anim.paraDesloc, k)!;
       if (anim.t >= 1) _animCamera = null;
     }
-    if (_dicaPor > 0) {
+    // tempo de relógio (o dt do jogo é limitado a 0,05 s por quadro); a que corre fica até o fim do texto
+    final correndo = _recados.correndo;
+    if (_dica != null && !_recados.mostraFato) {
+      _dicaHa += real;
       _dicaPor -= real;
-      if (_dicaPor <= 0 && mounted) setState(() => _dica = null);
+      if (_dicaPor <= 0 && !correndo) _dica = null;
     }
     if (_avisoAuto > 0) {
-      _avisoAuto -=
-          real; // tempo de relógio: o dt do jogo é limitado a 0,05 s por quadro
-      if (_avisoAuto <= 0 && mounted) setState(() {});
+      _avisoAuto = math.max(correndo ? 0.01 : 0, _avisoAuto - real);
     }
     if (_desdeSalvar >= 5) {
       _desdeSalvar = 0;
       _salvar();
     }
-    // país marcado que foi conquistado sai da seleção; a faixa "toque no destino" e o botão de
+    // país marcado que foi conquistado sai da seleção; a mensagem "toque no destino" e o botão de
     // melhorias dependem dela, então a tela se refaz
     final marcados = _selecao.length;
     _selecao.removeWhere((i) => partida.estado[i].dono != kJogador);
@@ -307,6 +511,7 @@ class JogoScreenState extends State<JogoScreen>
         if (_selecao.isEmpty) _fracao = 1;
       });
     }
+    _passarRecados(real);
     _quadro.value++;
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
@@ -595,52 +800,27 @@ class JogoScreenState extends State<JogoScreen>
     if (mounted) setState(() {});
   }
 
-  /// Economia: o dinheiro (toque abre o banco) e o botão do Mercado, com o número de propostas que
-  /// você pode aceitar. Vão na linha do topo ou, em celular pequeno, numa 2ª linha.
-  Widget _bancoEMercado() => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      _Caixa(
-        partida: partida,
-        repaint: _quadro,
-        aoTocar: partida.acabou ? null : abrirBanco,
-      ),
-      const SizedBox(width: 8),
-      AnimatedBuilder(
-        animation: _quadro,
-        builder: (_, _) {
-          final n = propostasParaVoce(partida);
-          return Badge(
-            isLabelVisible: n > 0,
-            label: Text('$n'),
-            backgroundColor: kLaranja,
-            textColor: kTinta,
-            child: IconButton.filled(
-              key: const Key('mercado'),
-              style: estiloBotaoTopo(ativo: _guia && _chamou),
-              onPressed: partida.acabou ? null : abrirMercado,
-              icon: const Icon(Icons.storefront),
-              tooltip: 'Mercado',
-            ),
-          );
-        },
-      ),
-    ],
-  );
-
-  /// Encolhe se a notícia for comprida; o espaço que sobra ao lado deixa o toque passar ao mapa.
-  Widget _faixaBolsa() => Align(
+  /// Economia: o dinheiro (toque abre o banco) e o Mercado, com os preços. Vão na linha do topo ou, em
+  /// celular pequeno, numa 2ª linha; se não couberem, encolhem em vez de estourar.
+  Widget _bancoEMercado() => FittedBox(
+    fit: BoxFit.scaleDown,
     alignment: Alignment.centerLeft,
-    heightFactor: 1,
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: _FaixaBolsa(
-        partida: partida,
-        repaint: _quadro,
-        velocidade: () => velocidade,
-        aoTocar: _abrirMercado,
-      ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Caixa(
+          partida: partida,
+          repaint: _quadro,
+          aoTocar: partida.acabou ? null : abrirBanco,
+        ),
+        const SizedBox(width: 6),
+        _BotaoMercado(
+          partida: partida,
+          repaint: _quadro,
+          chamar: _guia && _chamou,
+          aoTocar: partida.acabou ? null : abrirMercado,
+        ),
+      ],
     ),
   );
 
@@ -761,6 +941,11 @@ class JogoScreenState extends State<JogoScreen>
     _chamou = false;
     _ultimoAlerta = -10;
     _avisoAuto = 0; // o modo automático em si fica como o jogador deixou
+    _dica = null;
+    _recados.limpar();
+    _ultimaEncomenda = 0;
+    _marcas = 0;
+    _marcarFatos();
     _efeitos = Efeitos();
   });
 
@@ -772,9 +957,21 @@ class JogoScreenState extends State<JogoScreen>
         builder: (context, caixa) {
           _tela = caixa.biggest;
           if (!_ajustado) {
+            // todos os emblemas e números à vista: abaixo dos botões do topo e acima das mensagens
+            final alturas = [
+              for (final i in widget.mundo.jogaveis)
+                widget.mundo.territorios[i].ancora.dy,
+            ];
+            final duasLinhas =
+                partida.economia && _tela.width < kLarguraEconomiaNoTopo;
             camera.ajustar(
               _tela,
               Size(widget.mundo.largura, widget.mundo.altura),
+              miolo: (
+                de: alturas.reduce(math.min),
+                ate: alturas.reduce(math.max),
+              ),
+              livre: (de: duasLinhas ? 126 : 70, ate: _tela.height - 68),
             );
             // missão de uma região: abre enquadrada nela, abaixo dos botões do topo
             if (partida.regiao != null) {
@@ -785,13 +982,19 @@ class JogoScreenState extends State<JogoScreen>
             }
             _ajustado = true;
           }
-          // Economia: dinheiro e Mercado na linha do topo quando cabem (pedido do dono, v0.21.1);
-          // num celular pequeno deitado (< kLarguraEconomiaNoTopo) ficam numa 2ª linha
+          final mq = MediaQuery.of(context);
+          double margem({required bool esquerda, required bool noAlto}) =>
+              margemDaCamera(mq, esquerda: esquerda, noAlto: noAlto);
+          final altoEsq = margem(esquerda: true, noAlto: true);
+          final altoDir = margem(esquerda: false, noAlto: true);
+          // Economia: dinheiro e Mercado na linha do topo quando cabem (pedido do dono, v0.21.1); num
+          // celular pequeno deitado (< kLarguraEconomiaNoTopo) ficam numa 2ª linha
           final economia = partida.economia && partida.iniciada;
           final ecoNoTopo =
               economia &&
-              caixa.maxWidth - MediaQuery.paddingOf(context).horizontal >=
-                  kLarguraEconomiaNoTopo;
+              caixa.maxWidth - altoEsq - altoDir >= kLarguraEconomiaNoTopo;
+          // com os preços na linha do topo (v0.36.0), os botões ficam mais juntos
+          final vao = ecoNoTopo ? 2.0 : 8.0;
           final rodape = barraContinentes ? ContinentesBar.altura : 0.0;
           // expand: sem isso a pilha encolhe para o maior filho não posicionado (a barra do topo, 64 px)
           // assim que o aviso "toque no país" some, e o mapa só pinta e só recebe toque nessa faixa
@@ -848,182 +1051,177 @@ class JogoScreenState extends State<JogoScreen>
                 top: 0,
                 left: 0,
                 right: 0,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Row(
-                      children: [
-                        // topo escuro (v0.24.0), no estilo das janelas novas
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    altoEsq + 8,
+                    mq.padding.top + 8,
+                    altoDir + 8,
+                    8,
+                  ),
+                  child: Row(
+                    children: [
+                      // topo escuro (v0.24.0), no estilo das janelas novas
+                      IconButton.filled(
+                        style: estiloBotaoTopo(),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back),
+                        tooltip: 'Menu',
+                      ),
+                      if (ecoNoTopo)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 2, right: 4),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: _bancoEMercado(),
+                            ),
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                      if (partida.iniciada) ...[
                         IconButton.filled(
-                          style: estiloBotaoTopo(),
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          icon: const Icon(Icons.arrow_back),
-                          tooltip: 'Menu',
+                          key: const Key('automatico'),
+                          style: estiloBotaoTopo(ativo: automatico),
+                          onPressed: _alternarAutomatico,
+                          icon: const Icon(Icons.call_split),
+                          tooltip: automatico
+                              ? 'Modo automático: ligado'
+                              : 'Modo automático',
                         ),
-                        if (ecoNoTopo)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                // segurança: se o cálculo da largura errar, encolhe em vez de estourar
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: _bancoEMercado(),
-                                ),
-                              ),
-                            ),
-                          )
-                        else
-                          const Spacer(),
-                        if (partida.iniciada) ...[
-                          IconButton.filled(
-                            key: const Key('automatico'),
-                            style: estiloBotaoTopo(ativo: automatico),
-                            onPressed: _alternarAutomatico,
-                            icon: const Icon(Icons.call_split),
-                            tooltip: automatico
-                                ? 'Modo automático: ligado'
-                                : 'Modo automático',
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        // ⬆ sempre no lugar (pedido do dono, 15/12/2026: sumir e aparecer
-                        // confundia): apagado sem país marcado, amarelo com um país seu marcado
-                        if (partida.iniciada &&
-                            (partida.realista || partida.economia) &&
-                            !partida.acabou) ...[
-                          IconButton.filled(
-                            key: const Key('melhorar'),
-                            style: _selecao.length == 1
-                                ? IconButton.styleFrom(
-                                    backgroundColor: const Color(0xFFFFD84D),
-                                    foregroundColor: Cores.texto,
-                                    side: const BorderSide(
-                                      color: Colors.white,
-                                      width: 2,
-                                    ),
-                                  )
-                                : estiloBotaoTopo().copyWith(
-                                    foregroundColor:
-                                        const WidgetStatePropertyAll(kB54),
-                                  ),
-                            onPressed: _selecao.length == 1
-                                ? (partida.economia
-                                      ? abrirEvolucoes
-                                      : abrirMelhorias)
-                                : () => _mostrarDica(
-                                    partida.economia
-                                        ? 'Toque num país seu primeiro: o ⬆ evolui o país marcado'
-                                        : 'Toque num país seu primeiro: o ⬆ melhora o país marcado',
-                                  ),
-                            icon: const Icon(Icons.upgrade),
-                            tooltip: partida.economia
-                                ? 'Evoluir o país marcado'
-                                : 'Melhorar o país marcado',
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        // na missão de uma região os outros continentes nem são desenhados
-                        if (partida.regiao == null) ...[
-                          IconButton.filled(
-                            key: const Key('continentes'),
-                            style: estiloBotaoTopo(ativo: barraContinentes),
-                            onPressed: () => setState(
-                              () => barraContinentes = !barraContinentes,
-                            ),
-                            icon: const Icon(Icons.public),
-                            tooltip: 'Continentes',
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        ListenableBuilder(
-                          listenable: _quadro,
-                          builder: (_, filho) => _Pulsar(
-                            key: const Key('jogadores_pulsa'),
-                            ativo: partida.missaoPedeGuerra,
-                            child: filho!,
-                          ),
-                          child: IconButton.filled(
-                            key: const Key('jogadores'),
-                            style: estiloBotaoTopo(),
-                            onPressed: partida.iniciada ? abrirJogadores : null,
-                            icon: const Icon(Icons.groups),
-                            tooltip: 'Jogadores',
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (partida.iniciada && partida.restante != null) ...[
-                          _Relogio(partida: partida, repaint: _quadro),
-                          const SizedBox(width: 8),
-                        ],
-                        // V-A (v0.24.0): um botão só, com a velocidade do jogo e a dos aviões
-                        // novos; tocado, abre o painel Ritmo
-                        Material(
-                          color: kHudFundo,
-                          shape: const StadiumBorder(
-                            side: BorderSide(color: kB24, width: 1.5),
-                          ),
-                          child: InkWell(
-                            key: const Key('ritmo'),
-                            customBorder: const StadiumBorder(),
-                            onTap: abrirRitmo,
-                            child: Container(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.speed,
-                                    size: 20,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    rotuloVelocidade(velocidade),
-                                    key: const Key('rotulo_velocidade'),
-                                    style: estiloJogo(15),
-                                  ),
-                                  Container(
-                                    width: 1.5,
-                                    height: 20,
-                                    color: kB24,
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.flight_takeoff,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    rotuloVelocidade(partida.producaoVivo),
-                                    key: const Key('rotulo_producao'),
-                                    style: estiloJogo(15),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton.filled(
-                          key: const Key('pausar'),
-                          style: estiloBotaoTopo(),
-                          onPressed: () => setState(() => _pausado = !_pausado),
-                          icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
-                          tooltip: _pausado ? 'Continuar' : 'Pausar',
-                        ),
+                        SizedBox(width: vao),
                       ],
-                    ),
+                      // ⬆ sempre no lugar (pedido do dono, 15/12/2026: sumir e aparecer
+                      // confundia): apagado sem país marcado, amarelo com um país seu marcado
+                      if (partida.iniciada &&
+                          (partida.realista || partida.economia) &&
+                          !partida.acabou) ...[
+                        IconButton.filled(
+                          key: const Key('melhorar'),
+                          style: _selecao.length == 1
+                              ? IconButton.styleFrom(
+                                  backgroundColor: const Color(0xFFFFD84D),
+                                  foregroundColor: Cores.texto,
+                                  side: const BorderSide(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                )
+                              : estiloBotaoTopo().copyWith(
+                                  foregroundColor: const WidgetStatePropertyAll(
+                                    kB54,
+                                  ),
+                                ),
+                          onPressed: _selecao.length == 1
+                              ? (partida.economia
+                                    ? abrirEvolucoes
+                                    : abrirMelhorias)
+                              : () => _mostrarDica(
+                                  partida.economia
+                                      ? 'Toque num país seu primeiro: o ⬆ evolui o país marcado'
+                                      : 'Toque num país seu primeiro: o ⬆ melhora o país marcado',
+                                ),
+                          icon: const Icon(Icons.upgrade),
+                          tooltip: partida.economia
+                              ? 'Evoluir o país marcado'
+                              : 'Melhorar o país marcado',
+                        ),
+                        SizedBox(width: vao),
+                      ],
+                      // na missão de uma região os outros continentes nem são desenhados
+                      if (partida.regiao == null) ...[
+                        IconButton.filled(
+                          key: const Key('continentes'),
+                          style: estiloBotaoTopo(ativo: barraContinentes),
+                          onPressed: () => setState(
+                            () => barraContinentes = !barraContinentes,
+                          ),
+                          icon: const Icon(Icons.public),
+                          tooltip: 'Continentes',
+                        ),
+                        SizedBox(width: vao),
+                      ],
+                      ListenableBuilder(
+                        listenable: _quadro,
+                        builder: (_, filho) => _Pulsar(
+                          key: const Key('jogadores_pulsa'),
+                          ativo: partida.missaoPedeGuerra,
+                          child: filho!,
+                        ),
+                        child: IconButton.filled(
+                          key: const Key('jogadores'),
+                          style: estiloBotaoTopo(),
+                          onPressed: partida.iniciada ? abrirJogadores : null,
+                          icon: const Icon(Icons.groups),
+                          tooltip: 'Jogadores',
+                        ),
+                      ),
+                      SizedBox(width: vao),
+                      if (partida.iniciada && partida.restante != null) ...[
+                        _Relogio(partida: partida, repaint: _quadro),
+                        SizedBox(width: vao),
+                      ],
+                      // V-A (v0.24.0): um botão só, com a velocidade do jogo e a dos aviões
+                      // novos; tocado, abre o painel Ritmo
+                      Material(
+                        color: kHudFundo,
+                        shape: const StadiumBorder(
+                          side: BorderSide(color: kB24, width: 1.5),
+                        ),
+                        child: InkWell(
+                          key: const Key('ritmo'),
+                          customBorder: const StadiumBorder(),
+                          onTap: abrirRitmo,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.speed,
+                                  size: 20,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  rotuloVelocidade(velocidade),
+                                  key: const Key('rotulo_velocidade'),
+                                  style: estiloJogo(15),
+                                ),
+                                Container(
+                                  width: 1.5,
+                                  height: 20,
+                                  color: kB24,
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.flight_takeoff,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  rotuloVelocidade(partida.producaoVivo),
+                                  key: const Key('rotulo_producao'),
+                                  style: estiloJogo(15),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: vao),
+                      IconButton.filled(
+                        key: const Key('pausar'),
+                        style: estiloBotaoTopo(),
+                        onPressed: () => setState(() => _pausado = !_pausado),
+                        icon: Icon(_pausado ? Icons.play_arrow : Icons.pause),
+                        tooltip: _pausado ? 'Continuar' : 'Pausar',
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -1033,26 +1231,72 @@ class JogoScreenState extends State<JogoScreen>
                   top: 64,
                   left: 8,
                   right: 8,
-                  child: Row(
-                    children: [
-                      _bancoEMercado(),
-                      if (!partida.acabou) ...[
-                        const SizedBox(width: 8),
-                        Expanded(child: _faixaBolsa()),
-                      ],
-                    ],
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    heightFactor: 1,
+                    child: _bancoEMercado(),
                   ),
                 ),
-              // canto de baixo à esquerda, fora das funções do jogo: o guia do Economia (pedido do
-              // dono, v0.21.1) e, ao lado, o disquete (v0.22.0), apagado no desafio do dia (tocado,
-              // explica) e no fim da partida
-              if (partida.iniciada)
+              // o convite fica no canto de baixo, pequeno: o mapa (com os territórios de quem convida
+              // pulsando) continua à vista
+              Positioned(
+                left: 12,
+                // em cima do disquete (e do ?, no Economia) do canto
+                bottom: 12 + rodape + (partida.iniciada ? 56 : 0),
+                child: _Convite(
+                  partida: partida,
+                  repaint: _quadro,
+                  aoResponder: _responderConvite,
+                ),
+              ),
+              // na altura das mensagens (v0.36.0), entre as margens do coração: mais alto, o painel de
+              // começar cobria a Argentina
+              if (!partida.iniciada)
                 Positioned(
-                  left: 8,
+                  left: 90,
+                  right: 90,
                   bottom: 8 + rodape,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                  height: 48,
+                  child: Center(
+                    child: _candidato == null
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: _Faixa(
+                              partida.missao == null
+                                  ? 'Toque no país onde você quer começar'
+                                  : 'Missão ${partida.missao!.nome}: toque no país dela onde quer começar',
+                            ),
+                          )
+                        : _ConfirmaInicio(
+                            nome: widget.mundo.territorios[_candidato!].nome,
+                            aoComecar: _comecar,
+                            aoCancelar: () => setState(() => _candidato = null),
+                          ),
+                  ),
+                ),
+              if (barraContinentes)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ContinentesBar(
+                      mundo: widget.mundo,
+                      aoEscolher: irParaContinente,
+                    ),
+                  ),
+                ),
+              // embaixo, numa linha só (v0.36.0): o guia do Economia (v0.21.1), o disquete (v0.22.0; apagado
+              // no desafio do dia, em que explica, e no fim da partida), as mensagens do jogo e, à direita, o
+              // coração com o cronômetro da sessão (tocado, programa o tempo de jogo; v0.24.0). Acima dele,
+              // os segundos dos ataques que vêm para você
+              Positioned(
+                left: 8 + margem(esquerda: true, noAlto: false),
+                right: 10 + margem(esquerda: false, noAlto: false),
+                bottom: 8 + rodape,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (partida.iniciada) ...[
                       if (economia) ...[
                         IconButton.filled(
                           key: const Key('como_jogar'),
@@ -1082,163 +1326,32 @@ class JogoScreenState extends State<JogoScreen>
                         icon: const Icon(Icons.save),
                         tooltip: 'Salvar o jogo',
                       ),
+                      const SizedBox(width: 6),
                     ],
-                  ),
-                ),
-              // Economia: preços e notícias da Bolsa, embaixo da linha do topo (em celular pequeno, na
-              // 2ª linha, ao lado do dinheiro)
-              if (ecoNoTopo && !partida.acabou)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 62, 8, 0),
-                      child: _faixaBolsa(),
+                    Expanded(
+                      child: CantoSessao(
+                        aoTocar: abrirTempoDeJogo,
+                        meio: _AlertaAtaque(partida: partida, repaint: _quadro),
+                        aoLado: partida.iniciada && !partida.acabou
+                            ? Row(
+                                children: [
+                                  if (partida.missao != null)
+                                    _ProgressoDaMissao(
+                                      partida: partida,
+                                      repaint: _quadro,
+                                    ),
+                                  Expanded(
+                                    child: LinhaDeRecados(
+                                      fila: _recados,
+                                      repaint: _quadro,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : null,
+                      ),
                     ),
-                  ),
-                ),
-              // avisos só informam: o toque passa (embaixo deles fica o mapa e, no Economia de
-              // celular pequeno, a 2ª linha do topo, que eles não cobrem)
-              Positioned(
-                top: economia ? (ecoNoTopo ? 100 : 120) : 72,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: Center(
-                    child: _PedidoEAvisos(
-                      partida: partida,
-                      repaint: _quadro,
-                      velocidade: () => velocidade,
-                    ),
-                  ),
-                ),
-              ),
-              // o convite fica no canto de baixo, pequeno: o mapa (com os territórios de quem convida
-              // pulsando) continua à vista
-              Positioned(
-                left: 12,
-                // em cima do disquete (e do ?, no Economia) do canto
-                bottom: 12 + rodape + (partida.iniciada ? 56 : 0),
-                child: _Convite(
-                  partida: partida,
-                  repaint: _quadro,
-                  aoResponder: _responderConvite,
-                ),
-              ),
-              if (partida.iniciada && _selecao.isNotEmpty)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    // longe do disquete (e do ?, no Economia) do canto
-                    padding: EdgeInsets.fromLTRB(
-                      economia ? 120 : 64,
-                      0,
-                      economia ? 120 : 64,
-                      24 + rodape,
-                    ),
-                    child: _Faixa(
-                      _fracao < 1
-                          ? '${(_fracao * 100).round()}% dos aviões: toque no destino (no seu país de novo desmarca)'
-                          : 'Agora toque no destino. Tocar de novo no seu país manda só 50%',
-                    ),
-                  ),
-                ),
-              if (partida.iniciada &&
-                  _dica != null &&
-                  _avisoAuto <= 0 &&
-                  _selecao.isEmpty)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      economia ? 120 : 64,
-                      0,
-                      economia ? 120 : 64,
-                      24 + rodape,
-                    ),
-                    child: _Faixa(_dica!, chave: const Key('dica')),
-                  ),
-                ),
-              if (partida.iniciada && _avisoAuto > 0 && _selecao.isEmpty)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      economia ? 120 : 64,
-                      0,
-                      economia ? 120 : 64,
-                      24 + rodape,
-                    ),
-                    child: const _Faixa(
-                      'Modo automático ligado: toque num país seu para dividir os aviões entre os 2 mais fracos',
-                    ),
-                  ),
-                ),
-              if (!partida.iniciada)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      bottom:
-                          24 + (barraContinentes ? ContinentesBar.altura : 0),
-                    ),
-                    child: _candidato == null
-                        ? _Faixa(
-                            partida.missao == null
-                                ? 'Toque no país onde você quer começar'
-                                : 'Missão ${partida.missao!.nome}: toque no país dela onde quer começar',
-                          )
-                        : _ConfirmaInicio(
-                            nome: widget.mundo.territorios[_candidato!].nome,
-                            aoComecar: _comecar,
-                            aoCancelar: () => setState(() => _candidato = null),
-                          ),
-                  ),
-                ),
-              if (_pausado &&
-                  partida.iniciada &&
-                  !partida.acabou &&
-                  partida.pedido == null)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      bottom:
-                          80 + (barraContinentes ? ContinentesBar.altura : 0),
-                    ),
-                    child: const _Faixa(
-                      'Jogo pausado. Você pode dar ordens: elas saem ao continuar ▶',
-                    ),
-                  ),
-                ),
-              if (partida.missao != null)
-                _MissaoAvisos(
-                  partida: partida,
-                  repaint: _quadro,
-                  rodape: rodape,
-                ),
-              if (barraContinentes)
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ContinentesBar(
-                      mundo: widget.mundo,
-                      aoEscolher: irParaContinente,
-                    ),
-                  ),
-                ),
-              // canto de baixo à direita (v0.24.0): o coração com o cronômetro da sessão (tocado,
-              // programa o tempo de jogo), os avisos desse tempo e, logo acima do coração, os
-              // segundos dos ataques que vêm para você
-              Positioned(
-                right: 10,
-                bottom: 6 + (barraContinentes ? ContinentesBar.altura : 0),
-                child: CantoSessao(
-                  aoTocar: abrirTempoDeJogo,
-                  meio: _AlertaAtaque(partida: partida, repaint: _quadro),
+                  ],
                 ),
               ),
               // o tempo programado acabou: aviso no meio da tela, com "+1 min" (uma vez)
@@ -1272,15 +1385,13 @@ class JogoScreenState extends State<JogoScreen>
 }
 
 class _Faixa extends StatelessWidget {
-  const _Faixa(this.texto, {this.chave});
+  const _Faixa(this.texto);
   final String texto;
-  final Key? chave;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     // só informa: não pode engolir o toque no mapa por baixo (dá ordens com o jogo pausado)
     child: DecoratedBox(
-      key: chave,
       decoration: BoxDecoration(
         color: Colors.black87,
         borderRadius: BorderRadius.circular(24),
@@ -1518,110 +1629,6 @@ class GraficoHistorico extends CustomPainter {
       o.historico.length != historico.length || o.duracao != duracao;
 }
 
-/// Pedido de aliança de uma IA (Aceitar / Recusar) e os últimos fatos diplomáticos.
-class _PedidoEAvisos extends StatelessWidget {
-  const _PedidoEAvisos({
-    required this.partida,
-    required this.repaint,
-    required this.velocidade,
-  });
-
-  final Partida partida;
-  final Listenable repaint;
-
-  /// Velocidade do jogo agora: os avisos duram segundos de verdade, não de jogo.
-  final double Function() velocidade;
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: repaint,
-    builder: (context, _) {
-      // segundos de verdade: 5 s se envolve o jogador, 3 s se é entre IAs; no máximo 2 de uma vez
-      final recentes = partida.avisos.where((a) {
-        final seu = a.a == kJogador || a.b == kJogador;
-        return (partida.tempo - a.em) / velocidade() < (seu ? 5 : 3);
-      }).toList();
-      final ultimos = recentes.length > 2
-          ? recentes.sublist(recentes.length - 2)
-          : recentes;
-      // dívida do jogador (Economia): 6 s de verdade, o último fato só
-      final eco = partida.eco?.eventos.where(
-        (e) => (partida.tempo - e.em) / velocidade() < 6,
-      );
-      // Mercado: proposta aceita ou nova proposta para você, 6 s de verdade, o último fato só
-      final merc = partida.eco?.eventosMercado.where(
-        (e) => (partida.tempo - e.em) / velocidade() < 6,
-      );
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (merc != null && merc.isNotEmpty)
-            Container(
-              key: const Key('aviso_mercado'),
-              margin: const EdgeInsets.only(top: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: switch (merc.last.tipo) {
-                  TipoEventoMercado.aceita => const Color(0xCC1B5E20),
-                  TipoEventoMercado.nova => const Color(0xCC0D47A1),
-                  TipoEventoMercado.retirada ||
-                  TipoEventoMercado.mercadoContra ||
-                  TipoEventoMercado.semDinheiro => const Color(0xCCE65100),
-                },
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                textoDoEventoMercado(merc.last),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          if (eco != null && eco.isNotEmpty)
-            Container(
-              key: const Key('aviso_divida'),
-              margin: const EdgeInsets.only(top: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: eco.last.tipo == EventoDivida.paga
-                    ? const Color(0xCC1B5E20)
-                    : const Color(0xCCB71C1C),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                textoDoEventoEco(eco.last),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          for (final a in ultimos)
-            Container(
-              margin: const EdgeInsets.only(top: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                textoDoAviso(a),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-        ],
-      );
-    },
-  );
-}
-
 /// "Azuis convidam você para uma aliança" ou, se quem convida já tem aliado,
 /// "Azuis e Verdes convidam você para a aliança deles" (um da dupla convida o terceiro).
 String _textoDoConvite(Partida p, PedidoAlianca ped) {
@@ -1649,7 +1656,7 @@ class _ConfirmaInicio extends StatelessWidget {
       borderRadius: BorderRadius.circular(28),
     ),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2099,60 +2106,31 @@ class _PulsarState extends State<_Pulsar> with SingleTickerProviderStateMixin {
   );
 }
 
-/// Da missão: o progresso (quantos alvos já são seus) no canto de baixo e, quando só falta tirar o
-/// que é dos aliados, a faixa que manda abrir Jogadores e declarar guerra.
-class _MissaoAvisos extends StatelessWidget {
-  const _MissaoAvisos({
-    required this.partida,
-    required this.repaint,
-    this.rodape = 0,
-  });
+/// Da missão: quantos alvos já são seus, ao lado do disquete.
+class _ProgressoDaMissao extends StatelessWidget {
+  const _ProgressoDaMissao({required this.partida, required this.repaint});
 
   final Partida partida;
   final Listenable repaint;
 
-  /// Altura da barra de continentes (o progresso fica acima dela).
-  final double rodape;
-
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: repaint,
-    builder: (_, _) {
-      if (!partida.iniciada || partida.acabou) return const SizedBox.shrink();
-      return Stack(
-        children: [
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Padding(
-              // à direita do disquete do canto (v0.22.0), na altura dele
-              padding: EdgeInsets.only(left: 66, bottom: 22 + rodape),
-              child: IgnorePointer(
-                child: Text(
-                  '${partida.missao!.nome}: ${partida.alvosMeus}/${partida.alvos.length}',
-                  key: const Key('missao_progresso'),
-                  style: const TextStyle(
-                    color: Color(0xFFFFD84D),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    shadows: [Shadow(blurRadius: 3)],
-                  ),
-                ),
-              ),
-            ),
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: repaint,
+      builder: (_, _) => Padding(
+        padding: const EdgeInsets.only(left: 2, right: 10),
+        child: Text(
+          '${partida.missao!.nome}: ${partida.alvosMeus}/${partida.alvos.length}',
+          key: const Key('missao_progresso'),
+          style: const TextStyle(
+            color: Color(0xFFFFD84D),
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            shadows: [Shadow(blurRadius: 3)],
           ),
-          if (partida.missaoPedeGuerra)
-            const Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: EdgeInsets.only(bottom: 130),
-                child: _Faixa(
-                  'Só falta tirar dos aliados: toque em Jogadores e declare guerra',
-                ),
-              ),
-            ),
-        ],
-      );
-    },
+        ),
+      ),
+    ),
   );
 }
 

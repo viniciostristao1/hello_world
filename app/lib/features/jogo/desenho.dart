@@ -9,16 +9,16 @@ void somarAviao(Path p, Offset c, Offset u, double tam) {
 }
 
 /// Colunas da fileira para que os aviões de uma mesma coluna fiquem a ~9 px um do outro, se o grupo anda
-/// [porAviao] px entre um avião e o seguinte: 3 ou 5. No máximo 5 lado a lado (pedido do dono,
-/// 31/12/2026: mais que isso polui o mapa).
-int colunasDaFileira(double porAviao) {
-  return 3 * porAviao >= 9 ? 3 : 5;
-}
+/// [porAviao] px entre um avião e o seguinte: 3 ou 4. No máximo 4 lado a lado (pedido do dono,
+/// 31/12/2026, com vídeo: 5 ainda viravam um tapete no fim da partida).
+int colunasDaFileira(double porAviao) => 3 * porAviao >= 9 ? 3 : 4;
 
-/// Coluna do avião [k] numa fileira de [colunas]: 0 (centro), -1, 1, -2, 2…, para formar um V.
-int colunaDoAviao(int k, int colunas) {
-  final c = k % colunas;
-  return c.isOdd ? -(c + 1) ~/ 2 : c ~/ 2;
+/// Lugar do avião [k] numa fileira de [colunas], do meio para os lados, para formar um V: com 3 colunas,
+/// 0, −1, 1; com 4 não há coluna do meio, e os dois da frente vão lado a lado: −0,5, 0,5, −1,5, 1,5.
+double colunaDoAviao(int k, int colunas) {
+  final c = k % colunas, meio = colunas.isOdd;
+  final lado = meio ? ((c + 1) ~/ 2).toDouble() : c ~/ 2 + 0.5;
+  return (meio ? c.isOdd : c.isEven) ? -lado : lado;
 }
 
 /// Seta grossa e translúcida de [de] até [para] (coordenadas de tela), como a do State.io.

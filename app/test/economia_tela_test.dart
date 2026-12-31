@@ -21,6 +21,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  /// Espera a linha de mensagens (v0.36.0) chegar na mensagem [chave].
+  Future<void> esperarRecado(WidgetTester tester, String chave) async {
+    for (var k = 0; k < 120 && !tester.any(find.byKey(Key(chave))); k++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(Key(chave)), findsOneWidget);
+  }
+
   /// Abre o Economia e começa no Brasil, como o jogador faz.
   Future<JogoScreenState> comecar(
     WidgetTester tester, {
@@ -251,7 +259,7 @@ void main() {
       }
       expect(eco.divida[kJogador]!.faltas, 2);
       expect(eco.divida[kJogador]!.devido, closeTo(120 * 1.6, 1e-9));
-      expect(find.byKey(const Key('aviso_divida')), findsOneWidget);
+      await esperarRecado(tester, 'aviso_divida');
       expect(find.textContaining('Última chance'), findsOneWidget);
       expect(find.byKey(const Key('divida')), findsOneWidget);
     },
@@ -548,8 +556,7 @@ void main() {
       p.mercadoIAParaTeste(1);
       final x = eco.propostas.single;
       expect(x.da.item, ItemMercado.infra);
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const Key('aviso_mercado')), findsOneWidget);
+      await esperarRecado(tester, 'aviso_mercado');
       expect(
         find.text('1'),
         findsWidgets,
@@ -575,12 +582,12 @@ void main() {
         find.textContaining('\$122 a menos que construir'),
         findsOneWidget,
       );
+      final antes = eco.dinheiro[kJogador];
       await tester.tap(find.byKey(Key('aceitar_${x.id}')));
       await bomba(tester);
       expect(eco.nivel(Evolucao.infra, bra), 3);
       expect(eco.nivel(Evolucao.infra, ia), 1);
-      // + a renda dos poucos quadros antes do Mercado pausar
-      expect(eco.dinheiro[kJogador], closeTo(1000 - 262, 1));
+      expect(eco.dinheiro[kJogador], closeTo(antes - 262, 1e-6));
       // o mínimo dela: o 2º nível que perde ($192) × 1,15 = $220,80
       expect(x.quer.qtd, 221);
       expect(find.textContaining('Troca feita'), findsOneWidget);
@@ -696,8 +703,8 @@ void main() {
     },
   );
 
-  testWidgets('Bolsa (v0.34.0): a faixa mostra os preços e a notícia, o toque abre o Mercado, comprar '
-      'e vender funcionam e o botão apagado diz por quê', (tester) async {
+  testWidgets('Bolsa (v0.34.0): o botão mostra os preços; a notícia vem depois da dica, o toque abre o '
+      'Mercado, comprar e vender funcionam e o botão apagado diz por quê', (tester) async {
     for (final tela in const [Size(1280, 720), Size(1810, 810), Size(1600, 800)]) {
       SharedPreferences.setMockInitialValues({});
       final s = await comecar(tester, tela: tela);
@@ -716,12 +723,13 @@ void main() {
           valor: 0.18,
         ),
       );
-      await tester.pump(const Duration(milliseconds: 100));
+      await esperarRecado(tester, 'noticia');
+      expect(find.byKey(const Key('dica')), findsNothing);
       expect(
         find.textContaining('tomaram Arábia Saudita: petróleo +18%'),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const Key('faixa_bolsa')));
+      await tester.tap(find.byKey(const Key('noticia')));
       await bomba(tester);
       expect(tester.takeException(), isNull, reason: '$tela');
       expect(s.pausado, isTrue);
@@ -801,15 +809,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Encomenda (v0.35.0): aparece em cima do mapa, o toque abre as Trocas, sem estoque '
+  testWidgets('Encomenda (v0.35.0): aparece na linha de mensagens, o toque abre as Trocas, sem estoque '
       'explica o que falta e com estoque entrega', (tester) async {
     for (final tela in const [Size(1280, 720), Size(1600, 800)]) {
       final s = await comecar(tester, tela: tela);
       final p = s.partida;
+      // a dica do começo termina (na letra dos testes, larga, ela corre por mais tempo)
+      for (var k = 0; k < 200 && tester.any(find.byKey(const Key('dica'))); k++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.byKey(const Key('faixa_encomenda')), findsNothing);
+      p.bolsa.estoque[kJogador][Recurso.alimentos.index] = 0;
       p.bolsa.encomendas.add(
         Encomenda(1, Recurso.alimentos, 20, 120, p.tempo + 40),
       );
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.textContaining('pagam \$120 por 20'), findsOneWidget);
       await tester.tap(find.byKey(const Key('faixa_encomenda')));

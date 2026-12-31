@@ -125,8 +125,8 @@ void main() {
       p.enviar([bra], arg, kJogador);
       ateChegar(p);
       expect(p.estado[arg].dono, kJogador);
-      // os aviões chegam em fila e o país já produz para o novo dono até o último pousar
-      expect(p.estado[arg].tropas, closeTo(20, 2.6));
+      // os aviões chegam em fila, e o país já produz 1 por segundo para o novo dono do 6º ao último
+      expect(p.estado[arg].tropas, closeTo(20 + 19 * kPassoAviao, 0.2));
     },
   );
 

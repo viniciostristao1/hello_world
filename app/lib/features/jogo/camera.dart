@@ -11,16 +11,27 @@ class Camera {
   Offset paraTela(Offset m) => m * escala + desloc;
   Offset paraMundo(Offset t) => (t - desloc) / escala;
 
-  /// Enquadra o mapa inteiro na tela e centraliza. Os limites de zoom nascem daqui.
-  void ajustar(Size tela, Size mundo) {
-    final e =
+  /// Enquadra o mapa inteiro na tela. Os limites de zoom nascem daqui. [miolo] é a faixa do mapa, de cima a
+  /// baixo, que não pode ficar atrás dos botões, e [livre], a faixa da tela que eles deixam: para caber, o
+  /// mundo encolhe até 10% (v0.36.0: com os preços na linha do alto, a Groenlândia sumia).
+  void ajustar(
+    Size tela,
+    Size mundo, {
+    required ({double de, double ate}) miolo,
+    required ({double de, double ate}) livre,
+  }) {
+    final cheio =
         math.min(tela.width / mundo.width, tela.height / mundo.height) * 0.96;
+    final e = ((livre.ate - livre.de) / (miolo.ate - miolo.de)).clamp(
+      cheio * 0.9,
+      cheio,
+    );
     escala = e;
-    escalaMin = e * 0.9;
-    escalaMax = e * 14;
+    escalaMin = cheio * 0.9;
+    escalaMax = cheio * 14;
     desloc = Offset(
       (tela.width - mundo.width * e) / 2,
-      (tela.height - mundo.height * e) / 2,
+      (livre.de + livre.ate) / 2 - (miolo.de + miolo.ate) / 2 * e,
     );
   }
 

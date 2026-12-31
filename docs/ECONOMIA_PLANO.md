@@ -422,8 +422,13 @@ pessoa ir pegando empréstimo e ir melhorando as coisas e enriquecendo facilment
 23. **O Mercado é "o diferencial do jogo, mas não o determinante"** (31/12/2026): quem investe leva uma pequena vantagem
     sobre quem só joga aviões, nunca a vitória. Medição, correções e metas no capítulo 17.
 
-24. **No máximo 5 aviões lado a lado** na fila de cada país (31/12/2026: "senão fica muito poluído"; ele aceita que
-    isso mude a velocidade de pouso): `colunasDaFileira`, `kPassoAviaoMin` e `kFilaMax`.
+24. **No máximo 4 aviões lado a lado** na fila de cada país (31/12/2026: primeiro 5, "senão fica muito poluído"; no
+    mesmo dia, depois de ver em vídeo, 4; ele aceita que isso mude a velocidade de pouso): `colunasDaFileira`,
+    `kPassoAviaoMin` e `kFilaMax`.
+
+25. **Preços na linha do Mercado, mensagens embaixo** (31/12/2026): os preços ficam no botão do Mercado, na linha do
+    alto, e o voltar encosta no canto; mensagem nenhuma em cima do mapa: uma linha só, ao lado do disquete, e a que não
+    cabe corre (`_BotaoMercado`, `recados.dart`; seção 17.8).
 
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
@@ -819,8 +824,8 @@ antes das fronteiras novas.
 ### 16.1 Regras (como estão na v0.35.0; por que mudaram: capítulo 17)
 - **Recurso de cada país:** listas `kProduzPetroleo` e `kProduzMinerios`; os demais dão alimentos. Inspirado no mundo real. **Nove grandes produtores** (`kGrandesProdutores`, símbolo maior com anel dourado) pesam 3 vezes mais no preço e no armazém do dono: Arábia Saudita, Sibéria e EUA Oeste (petróleo); EUA Leste, Brasil Sul e Índia (alimentos); China Leste, Austrália Ocidental e África do Sul (minérios).
 - **Preço:** base ($6 petróleo, $4 alimentos, $8 minérios) × (procura ÷ oferta)³, entre 0,4 e 3 vezes. Procura = a força do mundo inteiro (a mesma conta, com todos os países): a guerra num produtor sobe o recurso dele e **derruba os outros dois**. Oferta = soma dos produtores (peso do tipo × 3 se grande × povo × (1 + 10% por Fábrica + 5% por Educação); atingido por aviões inimigos, 60% por 10 s) ÷ a soma com tudo normal. O preço segue a oferta em ~1,5 s; na conquista, na hora.
-- **Nada é sorteado:** toda notícia é um fato (conquista que mexeu 10% ou mais, volta ao normal, procura menor, calote, acordo que acabou e por quê). No máximo uma por recurso a cada 25 s; "voltou ao normal" só passa na faixa do mapa para quem tem o recurso.
-- **Comprar e vender:** lotes de 10 (10, 50 ou o máximo por toque), imediatos, taxa de 3% em cada ponta; cada lote empurra o preço 0,5% (some com meia-vida de 60 s). Armazém: 40 + 10 por país, de cada recurso; a faixa do mapa mostra quanto ele vale agora.
+- **Nada é sorteado:** toda notícia é um fato (conquista que mexeu 10% ou mais, volta ao normal, procura menor, calote, acordo que acabou e por quê). No máximo uma por recurso a cada 25 s; No mapa só passam as de 15% ou mais e as que são com você (seção 17.8); a aba Bolsa lista as últimas.
+- **Comprar e vender:** lotes de 10 (10, 50 ou o máximo por toque), imediatos, taxa de 3% em cada ponta; cada lote empurra o preço 0,5% (some com meia-vida de 60 s). Armazém: 40 + 10 por país, de cada recurso; o botão do Mercado mostra quanto ele vale agora.
 - **Produção:** 0,05 unidade por segundo num Comum (grande produtor, 3 vezes); armazém cheio, a sobra é vendida sozinha.
 - **Usar:** petróleo 15 (aviões que saem voam +30% por 45 s) e alimentos 20 (+25% do povo na hora e +30% de dinheiro por 60 s), **outro tanto a cada 5 países**, e de novo só **90 s depois de acabar**; minérios 3 (próxima evolução −30%, também pelo painel de evoluir): no preço normal custam menos do que poupam até na evolução mais barata.
 - **Encomendas das IAs:** quem precisa de um recurso agora e não tem (povo abaixo de 70%, sob ataque, ou $240 livres para evoluir) paga 25% acima da Bolsa a quem entregar em 45 s (ao menos um lote de 10); no máximo 2 na mesa, uma por IA a cada 60 s, nunca de quem está em guerra com você. O dinheiro sai da conta dela e volta se ninguém entrega; entregue, ela usa na hora.
@@ -893,10 +898,18 @@ Outras situações (120 partidas cada; vitórias de quem só evolui → completo
 - **Trocas entre aliados** (com alianças aceitas): comprar aviões sem parar dá +3,1 ± 2,9; não decide.
 
 ### 17.5 Quantidade de informação
-Por minuto de jogo: 3,3 notícias (4 com acordos) e 2,5 avisos de diplomacia e Mercado. De cada partida, 31 notícias de conquista, 9 de "voltou ao normal" (que na faixa do mapa só passam para quem tem o recurso) e 8 de procura menor. Algum recurso está barato (abaixo de 0,88) em 77% do tempo e caro (acima de 1,12) em 83%; preço entre 0,54 e 2,5 vezes o normal, nunca preso nos limites. Há uma encomenda na mesa em 64% do tempo e uma troca que dá para aceitar em 66% (melhor que o mercado em 5%: por isso a aba já abre no melhor negócio e as encomendas vêm primeiro).
+Por minuto de jogo: 3,3 notícias (4 com acordos) e 2,5 avisos de diplomacia e Mercado. De cada partida, 31 notícias de conquista, 9 de "voltou ao normal" (só na aba Bolsa) e 8 de procura menor. Algum recurso está barato (abaixo de 0,88) em 77% do tempo e caro (acima de 1,12) em 83%; preço entre 0,54 e 2,5 vezes o normal, nunca preso nos limites. Há uma encomenda na mesa em 64% do tempo e uma troca que dá para aceitar em 66% (melhor que o mercado em 5%: por isso a aba já abre no melhor negócio e as encomendas vêm primeiro).
 
 ### 17.6 O que mudou
-Regras no capítulo 16.1. Tela: preços, armazém e encomenda na faixa do mapa; 10, 50 ou máximo por toque; botões que dizem o que vai acontecer; Trocas no estilo escuro, "Trocar agora", tocar no símbolo põe o preço da IA, "$43 a menos que construir"; quanto rende cada título e acordo; setas entre os países e minérios no painel de evoluir.
+Regras no capítulo 16.1. Tela (o lugar dos preços e das mensagens mudou na v0.36.0, seção 17.8): preços, armazém e encomenda no mapa; 10, 50 ou máximo por toque; botões que dizem o que vai acontecer; Trocas no estilo escuro, "Trocar agora", tocar no símbolo põe o preço da IA, "$43 a menos que construir"; quanto rende cada título e acordo; setas entre os países e minérios no painel de evoluir.
 
 ### 17.7 Metas para as próximas mudanças
 No `mercado_valor_sim`, 160 partidas por jeito: completo de +5 a +15 pontos, casual positivo, às cegas no zero ou abaixo, só aviões abaixo de zero. Acima de +15, virou determinante. **Não medido:** contra humano; mais de 10 jogadores.
+
+### 17.8 Mensagens numa linha só (v0.36.0)
+Pedido do dono (decisão 25): mensagem grande não pode atrapalhar o mapa. Tudo passa por uma linha ao lado do disquete, uma mensagem por vez, e o que não cabe corre. Medido com o robô casual (3 h de jogo, 6 jogadores, normal): pondo todos os fatos na linha, ela ficava ocupada 73% do tempo (93% a 2×), e a 2× um em cada quatro avisos de dívida se perdia. Por isso:
+- no mapa só passa a notícia que mexeu 15% ou mais no preço, ou a que é com você (acordo desfeito, título perdido); as outras ficam na lista da aba Bolsa, e "voltou ao normal" já se vê na cor do preço;
+- a encomenda é anunciada por 6 s e só continua na linha se você já pode entregar;
+- a ordem é pela importância: guerra ou aliança com você, dívida e acordo desfeito primeiro (não vencem e interrompem as outras); depois o que é com você; por fim o que é entre as outras potências. Quem espera mais de 12 s sai.
+
+Com isso: ocupada 53% do tempo (78% a 2×) e todos os avisos urgentes aparecem, em média 0,2 s depois do fato (no máximo 4 s).

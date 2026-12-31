@@ -308,11 +308,11 @@ class EstadoTerritorio {
   int get inteiras => tropas.floor();
 }
 
-/// Intervalo (s) entre um avião e o seguinte do mesmo grupo: 0,12 s, menor nos grupos grandes para a
-/// fila inteira caber em [kFilaMax] s, nunca abaixo de 0,10 s: com no máximo 5 lado a lado (pedido do
-/// dono, 31/12/2026), mais rápido que isso vira borrão (99 aviões: 12 s; 300: 30 s).
-const double kPassoAviao = 0.12;
-const double kPassoAviaoMin = 0.10;
+/// Intervalo (s) entre um avião e o seguinte do mesmo grupo: 0,15 s, menor nos grupos grandes para a
+/// fila inteira caber em [kFilaMax] s, nunca abaixo de 0,125 s (8 por segundo): com no máximo 4 lado a
+/// lado (pedido do dono, 31/12/2026), mais rápido que isso vira borrão (99 aviões: 12 s; 300: 37 s).
+const double kPassoAviao = 0.15;
+const double kPassoAviaoMin = 0.125;
 const double kFilaMax = 12;
 
 /// Um grupo de aviões em voo entre dois territórios. Cada avião vale 1 e tem a sua posição: saem em

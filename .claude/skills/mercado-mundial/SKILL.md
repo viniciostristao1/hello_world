@@ -23,7 +23,7 @@ Regras e números: plano §16; o que cada coisa vale e por que os números são 
 - a taxa das duas pontas tem de passar do empurrão dos lotes (teste "comprar e vender em seguida sempre perde");
 - **risco é regra do dono (decisão 22):** no grupo `BR` do `economia_sim.dart`, comprar às cegas tem de dar média negativa e comprar na baixa, média positiva com perdas;
 - **acordo só acaba com ataque que decola** contra o parceiro, guerra ou eliminação: aviões que já voavam quando o alvo mudou de dono não contam (era assim que ele durava ~25 s);
-- notícia demais cansa: ficar perto de 3 a 4 por minuto (a linha do `mercado_valor_sim` conta);
+- notícia demais cansa: ficar perto de 3 a 4 por minuto (a linha do `mercado_valor_sim` conta); no mapa só passa a de 15% ou mais ou a que é com o jogador (`noticiaNaLinha`; plano §17.8), e mensagem nova vai para a linha de baixo (`recados.dart`), nunca em cima do mapa;
 - número novo muda também o guia (`como_jogar_economia.dart` lê `NumerosBolsa`; o texto em volta é fixo).
 As seções abaixo tratam da aba **Trocas**.
 
