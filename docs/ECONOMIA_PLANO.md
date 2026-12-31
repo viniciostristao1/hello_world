@@ -933,7 +933,7 @@ Com isso: ocupada 53% do tempo (78% a 2×) e todos os avisos urgentes aparecem, 
 | v0.36.0: sem limite | — | 49 s | 0,94 | 140 |
 | 120 | 60 s | 68 s | 1,38 | 90 |
 | 100 | 75 s | 77 s | 1,52 | 70 |
-| **80 (ficou)** | **90 s** | **158 s** | **1,66** | **60** |
+| **80 (ficou; remedido na versão final)** | **90 s** | **161 s** | **1,69** | **50** |
 | 60 | 90 s | 270 s | 1,70 | 40 |
 
 - **O preço não guarda o caminho:** depende só de quanto há à venda. Por isso comprar e vender em seguida perde exatamente as duas taxas, e segurar o mercado inteiro não dá lucro.
