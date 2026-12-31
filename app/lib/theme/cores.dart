@@ -12,7 +12,8 @@ abstract final class Cores {
   /// Seta que reforça um território seu ou de aliado (em vez de atacar).
   static const Color setaAliada = Color(0xAA1FA84F);
 
-  /// Preenchimento do território de cada facção (0 = jogador). São 15 identidades: o jogo vai até 15 jogadores.
+  /// Preenchimento do território de cada facção (0 = jogador). São 18 identidades: o jogo vai até 18
+  /// jogadores. As 3 últimas (v0.38.0) são as mais diferentes das outras 15, do mar e do cinza neutro.
   static const List<Color> faccoes = [
     Color(0xFFF77B6B), // salmão (jogador)
     Color(0xFF4DB2F6), // azul
@@ -29,6 +30,9 @@ abstract final class Cores {
     Color(0xFFE0443E), // vermelho
     Color(0xFF6B7682), // grafite
     Color(0xFF8FE3F0), // ciano
+    Color(0xFF7E8B34), // oliva
+    Color(0xFF2A9150), // esmeralda
+    Color(0xFFB044DD), // violeta
   ];
 
   /// Emblema e aviões de cada facção (versão escura do preenchimento).
@@ -48,6 +52,9 @@ abstract final class Cores {
     Color(0xFF6E1210),
     Color(0xFF1F262E),
     Color(0xFF1B6A78),
+    Color(0xFF333A10),
+    Color(0xFF0A3A1E),
+    Color(0xFF430E5C),
   ];
 
   static const List<String> nomesFaccoes = [
@@ -66,6 +73,9 @@ abstract final class Cores {
     'Vermelhos',
     'Grafites',
     'Cianos',
+    'Olivas',
+    'Esmeraldas',
+    'Violetas',
   ];
 
   /// Identidade (cor, emblema e nome) escolhida pelo jogador no menu: a dele troca de lugar com a de

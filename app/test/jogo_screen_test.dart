@@ -1020,13 +1020,15 @@ void main() {
   );
 
   test(
-    'há cor, emblema e nome para os 15 jogadores, todas as cores diferentes',
+    'há cor, emblema e nome para os 18 jogadores, todas as cores diferentes',
     () {
-      expect(Cores.faccoes.length, 15);
-      expect(Cores.emblemas.length, 15);
-      expect(Cores.nomesFaccoes.length, 15);
-      expect(Cores.faccoes.toSet().length, 15);
-      expect(Cores.nomesFaccoes.toSet().length, 15);
+      const n = kMaxAdversarios + 1;
+      expect(n, 18);
+      expect(Cores.faccoes.length, n);
+      expect(Cores.emblemas.toSet().length, n);
+      expect(Cores.nomesFaccoes.length, n);
+      expect(Cores.faccoes.toSet().length, n);
+      expect(Cores.nomesFaccoes.toSet().length, n);
     },
   );
 
@@ -1040,7 +1042,7 @@ void main() {
       expect(Cores.cor(3), Cores.faccoes[3]);
       expect(Cores.nome(0), 'Você');
       expect(Cores.nome(7), 'Salmões');
-      expect({for (var f = 0; f < 15; f++) Cores.cor(f)}.length, 15);
+      expect({for (var f = 0; f < 18; f++) Cores.cor(f)}.length, 18);
     },
   );
 

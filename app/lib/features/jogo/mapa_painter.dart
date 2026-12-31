@@ -182,6 +182,7 @@ class MapaPainter extends CustomPainter {
 
     efeitos.passo(partida);
     _emblemasETropas(canvas, size);
+    _descobertas(canvas);
     _selecionados(canvas);
     _avioes(canvas, size);
     _seta(canvas);
@@ -203,29 +204,38 @@ class MapaPainter extends CustomPainter {
         }
         continue;
       }
-      desenharEmblema(
-        canvas,
-        pos,
-        r,
-        Cores.forma(e.dono),
-        e.dono == kNeutro ? Colors.white : Cores.emblema(e.dono),
-      );
-      if (e.dono != kNeutro &&
-          e.dono != kJogador &&
-          partida.aliados(kJogador, e.dono)) {
-        _sinalAliado(canvas, pos, r);
-      }
-      if (partida.economia) {
-        _recurso(
+      final fonte = (r * 1.3).clamp(8.0, 18.0);
+      final eco = partida.economia, neutro = e.dono == kNeutro;
+      // no Economia o centro do país é o que ele produz; o emblema do dono vai ao lado do número
+      final centro = eco ? raioRecurso(partida.grandeProdutor(i)) : r;
+      if (eco) {
+        _recurso(canvas, pos, centro, partida.recursoDe(i), partida.grandeProdutor(i));
+      } else {
+        desenharEmblema(
           canvas,
           pos,
           r,
-          partida.recursoDe(i),
-          partida.grandeProdutor(i),
+          Cores.forma(e.dono),
+          neutro ? Colors.white : Cores.emblema(e.dono),
         );
       }
-      if (partida.numeroVisivel(i)) {
-        final fonte = (r * 1.3).clamp(8.0, 18.0);
+      if (!neutro &&
+          e.dono != kJogador &&
+          partida.aliados(kJogador, e.dono)) {
+        _sinalAliado(canvas, pos, centro);
+      }
+      final re = eco && !neutro ? fonte * 0.42 : 0.0; // emblema ao lado do número
+      final visivel = partida.numeroVisivel(i);
+      if (re > 0 && !visivel) {
+        desenharEmblema(
+          canvas,
+          pos + Offset(0, centro + 1 + re),
+          re,
+          Cores.forma(e.dono),
+          Cores.emblema(e.dono),
+        );
+      }
+      if (visivel) {
         final meu = e.dono != kNeutro && partida.aliados(kJogador, e.dono);
         final g = partida.guardaEm(i);
         final tp = _numero(
@@ -237,11 +247,21 @@ class MapaPainter extends CustomPainter {
           ),
           fonte,
         );
-        tp.paint(canvas, pos + Offset(-tp.width / 2, r));
+        final x = (re > 0 ? re * 2 + 2 : 0) / 2 - tp.width / 2;
+        if (re > 0) {
+          desenharEmblema(
+            canvas,
+            pos + Offset(x - 2 - re, centro + tp.height / 2),
+            re,
+            Cores.forma(e.dono),
+            Cores.emblema(e.dono),
+          );
+        }
+        tp.paint(canvas, pos + Offset(x, centro));
         if (g >= 0.5) {
           _escudo(
             canvas,
-            pos + Offset(tp.width / 2 + 2, r),
+            pos + Offset(x + tp.width + 2, centro),
             fonte,
             meu ? g.floor() : null,
           );
@@ -360,12 +380,14 @@ class MapaPainter extends CustomPainter {
 
   static final Map<int, TextPainter> _icones = {};
 
-  /// O que o país produz (Economia, v0.34.0): bolinha escura com o ícone do recurso, no canto de cima
-  /// à esquerda do emblema (o de aliado fica à direita). O [grande] produtor é maior, com anel dourado
-  /// (v0.35.0).
-  void _recurso(Canvas canvas, Offset pos, double r, Recurso rec, bool grande) {
-    final rs = math.max(5.0, r * 0.62) * (grande ? 1.3 : 1);
-    final c = pos + Offset(-r * 0.95, -r * 0.95);
+  /// Raio do círculo do recurso (Economia), no centro do país; o de um grande produtor é maior.
+  double raioRecurso(bool grande) =>
+      math.max(6.0, raioEmblema() * 0.9) * (grande ? 1.25 : 1);
+
+  /// O que o país produz (Economia): círculo escuro com o ícone do recurso, no centro do país (v0.38.0,
+  /// pedido do dono: era um selo no canto da bola branca, e "não faz sentido os dois"). O [grande]
+  /// produtor é maior, com anel dourado (v0.35.0).
+  void _recurso(Canvas canvas, Offset c, double rs, Recurso rec, bool grande) {
     canvas.drawCircle(c, rs, Paint()..color = kNoite);
     if (grande) {
       canvas.drawCircle(
@@ -395,6 +417,27 @@ class MapaPainter extends CustomPainter {
       )..layout(),
     );
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  /// Acharam uma jazida (Economia): por 4 s, um anel dourado abre em volta do recurso do país.
+  void _descobertas(Canvas canvas) {
+    if (!partida.economia) return;
+    for (final n in partida.bolsa.noticias.reversed) {
+      final t = partida.tempo - n.em;
+      if (t > 4) return;
+      if (n.tipo != TipoNoticia.descoberta || !partida.aparece(n.territorio!)) {
+        continue;
+      }
+      final f = (t / 1.34) % 1;
+      canvas.drawCircle(
+        camera.paraTela(mundo.territorios[n.territorio!].ancora),
+        raioRecurso(true) + 24 * f,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4 - 2 * f
+          ..color = kLaranja.withValues(alpha: 1 - f),
+      );
+    }
   }
 
   /// Sinal de aliado: bolinha azul com um visto, no canto do emblema (só nos países de aliados).
@@ -479,13 +522,12 @@ class MapaPainter extends CustomPainter {
       if (len < 1) continue;
       final u = v / len;
       final n = Offset(-u.dy, u.dx);
-      // com o mapa longe os aviões andam poucos pixels entre um pouso e outro: 4 colunas em vez de 3 e
-      // aviões um pouco menores, para se ver cada um em vez de um borrão
+      // com o mapa longe os aviões andam poucos pixels entre um pouso e outro: ficam um pouco menores,
+      // para se ver cada um em vez de um borrão
       final porAviao = s.passo * len / s.duracao;
-      final colunas = colunasDaFileira(porAviao);
-      final tam = (porAviao * colunas / 1.7).clamp(3.8, 5.5);
+      final tam = (porAviao * kColunasAviao / 1.7).clamp(3.8, 5.5);
       final largura = tam * 1.5;
-      final funil = math.max(18.0, largura * colunas / 2);
+      final funil = math.max(18.0, largura * kColunasAviao / 2);
       final path = Path();
       for (var k = s.fora; k < s.total; k++) {
         final t = s.progressoDe(k);
@@ -493,7 +535,7 @@ class MapaPainter extends CustomPainter {
         if (t >= 1) continue;
         // a fileira abre ao sair e fecha ao chegar: todos partem do emblema e tocam o emblema
         final abre = math.min(1.0, math.min(t, 1 - t) * len / funil);
-        final c = de + v * t + n * (colunaDoAviao(k, colunas) * largura * abre);
+        final c = de + v * t + n * (colunaDoAviao(k) * largura * abre);
         if (!tela.contains(c)) continue;
         somarAviao(path, c, u, tam);
       }

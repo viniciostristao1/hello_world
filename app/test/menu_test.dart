@@ -73,21 +73,30 @@ void main() {
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
       // passo 2: jogadores e nível
-      for (final n in [2, 3, 4, 6, 9, 12, 15]) {
+      for (final n in [4, 6, 8, 10, 12, 15, 18]) {
         expect(find.byKey(Key('jogadores_$n')), findsOneWidget);
+      }
+      for (final n in [2, 3]) {
+        expect(find.byKey(Key('jogadores_$n')), findsNothing, reason: 'mínimo 4');
       }
       for (final d in Dificuldade.values) {
         expect(find.byKey(Key('nivel_${d.name}')), findsOneWidget);
       }
       expect(find.byKey(const Key('bonus_25')), findsNothing);
-      await tester.tap(find.byKey(const Key('jogadores_15')));
+      await tester.tap(find.byKey(const Key('jogadores_18')));
       await tester.tap(find.byKey(const Key('nivel_dificil')));
       await tester.pump();
-      expect(find.text('você e 14 rivais'), findsOneWidget);
+      expect(find.text('você e 17 rivais'), findsOneWidget);
       await tester.tap(find.byKey(const Key('proximo')));
       await tester.pump(const Duration(milliseconds: 200));
       // passo 3: cor/ícone e bônus
-      expect(find.byKey(const Key('cor_14')), findsOneWidget);
+      expect(find.byKey(const Key('cor_17')), findsOneWidget);
+      // 9 + 9: os 18 símbolos em duas linhas
+      final linhas = {
+        for (var i = 0; i < 18; i++)
+          tester.getTopLeft(find.byKey(Key('cor_$i'))).dy.round(),
+      };
+      expect(linhas, hasLength(2));
       for (final b in [0, 25, 50, 100]) {
         expect(find.byKey(Key('bonus_$b')), findsOneWidget);
       }
@@ -103,7 +112,7 @@ void main() {
       // a coluna da esquerda mostra o que já foi escolhido
       for (final (k, t) in [
         (1, 'Realista'),
-        (2, '15 jogadores · Difícil'),
+        (2, '18 jogadores · Difícil'),
         (3, '${Cores.nomesFaccoes[7]} · +50 aviões'),
       ]) {
         expect(
@@ -142,8 +151,8 @@ void main() {
       );
       expect(
         jogo.config.adversarios,
-        14,
-        reason: '15 jogadores = você + 14 rivais',
+        17,
+        reason: '18 jogadores = você + 17 rivais',
       );
       expect(jogo.config.bonusAvioes, 50);
       expect(jogo.config.neblina, isTrue);

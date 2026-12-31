@@ -224,7 +224,7 @@ class ComoJogarEconomia extends StatelessWidget {
                   icone: Icons.show_chart,
                   filhos: [
                     const _P(
-                      'Cada país produz petróleo, alimentos ou minérios (o símbolo no mapa). Atacaram ou '
+                      'Cada país produz petróleo, alimentos ou minérios: é o símbolo no meio dele. Atacaram ou '
                       'tomaram um produtor? O preço dele sobe na hora, e os outros dois caem. Quando o povo '
                       'volta, tudo volta. Nada é sorteado.',
                     ),
@@ -236,9 +236,15 @@ class ComoJogarEconomia extends StatelessWidget {
                     ),
                     _Item(
                       'Comprar e vender',
-                      'compre barato, venda caro. O mundo tem pouco à venda, e os rivais compram e vendem '
-                          'do mesmo monte: quem compra faz o preço subir, quem vende faz cair. A bolsa '
+                      'compre barato, venda caro. Há uns mil de cada à venda, um monte só para todos: cada '
+                          '${NumerosBolsa.lote} comprados sobem o preço uns 6%, e vendidos descem. A bolsa '
                           'cobra ${pct(NumerosBolsa.taxa)}. É aposta: se a guerra acabar, o preço cai.',
+                    ),
+                    _Item(
+                      'Descobertas',
+                      'de vez em quando um país acha um novo poço, lavoura ou mina e vira grande produtor. '
+                          'Passa a haver ${pct(NumerosBolsa.altaDescoberta)} a mais no mundo, e o preço cai '
+                          'uns 20% por alguns minutos. Quanto mais caro o recurso, mais depressa alguém acha.',
                     ),
                     _Item(
                       'Usar o que tem',
@@ -258,8 +264,8 @@ class ComoJogarEconomia extends StatelessWidget {
                       'Ações (aba Investir)',
                       'compre parte de uma empresa. Petroleira, Agrícola e Mineradora valem mais com o '
                           'recurso caro; a Aviação, com a guerra; a Construtora, com as evoluções. Pagam uns '
-                          '${pct(NumerosBolsa.dividendo * 60)} por minuto. Os rivais também compram, e quanto '
-                          'mais da empresa já tem dono, mais cara ela fica.',
+                          '${pct(NumerosBolsa.dividendo * 60)} por minuto. Cada país pode ter até '
+                          '${NumerosBolsa.maximoPorPais}% de cada uma. Use o dinheiro que sobra das evoluções.',
                     ),
                     _Item(
                       'Acordo comercial (aba Investir)',
@@ -268,9 +274,9 @@ class ComoJogarEconomia extends StatelessWidget {
                     ),
                     const _Item(
                       'Vale a pena?',
-                      'sim, mas não ganha a partida sozinho. Nas simulações, de cada 10 partidas, quem '
-                          'cuida do Mercado vence perto de 5; quem só evolui, 3 ou 4; quem só joga aviões, '
-                          '2. Quem compra sem olhar o preço perde dinheiro.',
+                      'sim, mas não ganha a partida sozinho. Nas simulações com 6 jogadores, de cada 10 '
+                          'partidas, quem cuida do Mercado vence 4 ou 5; quem só evolui, 3 ou 4; quem só '
+                          'joga aviões, 2. Quem compra sem olhar o preço perde dinheiro.',
                     ),
                   ],
                 ),

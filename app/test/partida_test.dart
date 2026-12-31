@@ -188,7 +188,7 @@ void main() {
     expect(p.estado[bra].tropas, kTetoProducao);
   });
 
-  group('produção, 15 jogadores e alianças dinâmicas', () {
+  group('produção, 18 jogadores e alianças dinâmicas', () {
     double tropasApos(double producao) {
       final p = Partida.nova(
         mundo,
@@ -221,11 +221,13 @@ void main() {
       expect(q.config.cor, 9);
     });
 
-    test('15 jogadores: 14 rivais começam, cada um com um território', () {
-      final p = Partida.nova(mundo, const Config(adversarios: 14, semente: 4))
-        ..iniciar(bra);
-      expect(p.faccoes, 15);
-      for (var f = 0; f < 15; f++) {
+    test('18 jogadores: 17 rivais começam, cada um com um território', () {
+      final p = Partida.nova(
+        mundo,
+        const Config(adversarios: kMaxAdversarios, semente: 4),
+      )..iniciar(bra);
+      expect(p.faccoes, 18);
+      for (var f = 0; f < 18; f++) {
         expect(p.contagem[f], 1, reason: 'facção $f');
       }
     });

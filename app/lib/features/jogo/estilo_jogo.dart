@@ -68,6 +68,63 @@ Widget quadradoJogo(IconData icone, Color cor, {double lado = 30}) => Container(
   child: Icon(icone, color: Colors.white, size: lado * 0.64),
 );
 
+/// Altura de tudo o que se toca nas barras de cima e de baixo do jogo, a dos botões redondos (pedido do
+/// dono, 31/12/2026: "alguns botões estão mais altos do que outros"). O toque vale até [kAlturaToque].
+const double kAlturaBarra = 40;
+const double kAlturaToque = 48;
+
+/// Pílula das barras do jogo: dinheiro, Mercado, ritmo e coração. [realce] = borda laranja ou vermelha.
+/// Faltando largura, encolhe o que está dentro; a altura é sempre a mesma.
+class PilulaBarra extends StatelessWidget {
+  const PilulaBarra({
+    super.key,
+    required this.chave,
+    required this.aoTocar,
+    required this.child,
+    this.fundo = kHudFundo,
+    this.realce,
+    this.margem = 12,
+  });
+
+  final String chave;
+  final VoidCallback? aoTocar;
+  final Widget child;
+  final Color fundo;
+  final Color? realce;
+  final double margem;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: aoTocar,
+    child: SizedBox(
+      height: kAlturaToque,
+      child: Center(
+        widthFactor: 1,
+        child: Material(
+          color: fundo,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: realce ?? kB24,
+              width: realce == null ? 1.5 : 2,
+            ),
+          ),
+          child: InkWell(
+            key: Key(chave),
+            customBorder: const StadiumBorder(),
+            onTap: aoTocar,
+            child: Container(
+              height: kAlturaBarra,
+              padding: EdgeInsets.symmetric(horizontal: margem),
+              child: FittedBox(fit: BoxFit.scaleDown, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Botão redondo e escuro do topo do jogo; [ativo] = ligado (borda laranja).
 ButtonStyle estiloBotaoTopo({bool ativo = false}) => IconButton.styleFrom(
   backgroundColor: ativo ? kHudAtivo : kHudFundo,

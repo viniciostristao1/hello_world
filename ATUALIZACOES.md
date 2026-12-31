@@ -2,6 +2,16 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.38.0 — 2026-12-31
+- **Ninguém mais concentra o mercado (modo Economia):** o mundo passou a ter uns mil de cada recurso à venda (eram 80), e cada 10 que alguém compra saem 6% mais caros que os 10 anteriores. Quem mais guarda um recurso tem hoje uns 7% dele (eram 30%).
+- **Descobertas:** de vez em quando um país acha um novo poço, uma nova lavoura ou uma nova mina. O mundo passa a ter um pouco mais daquele recurso, o preço cai uns 20% e volta aos poucos, e o país vira grande produtor (anel dourado). Quanto mais caro o recurso, mais depressa alguém acha.
+- **Lei antimonopólio:** cada país tem no máximo 25% de cada empresa.
+- **O cartão da Bolsa mostra o mundo inteiro:** uma barra com a parte de cada país, na cor dele, e o número do que está à venda. O seu armazém é só o número ao lado da caixa.
+- **O mapa ficou mais limpo (modo Economia):** no meio de cada país, só o símbolo do que ele produz, no lugar da bola branca. O símbolo de quem manda no país foi para o lado do número.
+- **No máximo 3 aviões lado a lado** em cada fila, em todos os modos (eram 4). Os ataques grandes demoram um pouco mais para pousar: 99 aviões, uns 16 segundos.
+- **Todos os botões das barras de cima e de baixo têm a mesma altura.** Quando o dinheiro cresce, o texto encolhe, e o botão não.
+- **De 4 a 18 jogadores** (eram de 2 a 15), com três cores e símbolos novos: Olivas, Esmeraldas e Violetas. As missões da campanha continuam com o número delas.
+
 ## v0.37.0 — 2026-12-31
 - **O mundo tem pouco à venda (modo Economia):** cada recurso tem uma quantidade limitada, a mesma para você e para os rivais. Quem compra faz o preço subir, quem vende faz cair, e o mundo repõe aos poucos. Encher o armazém de um recurso, que levava menos de 1 minuto de renda, agora leva quase 3 e sai bem mais caro para quem insiste.
 - **Os rivais à vista:** eles compram o que lhes falta e vendem o que sobra no mesmo mercado que você. O cartão mostra quanto há à venda no mundo e os últimos negócios deles, e o gráfico anda na hora em que você compra ou vende.
@@ -82,8 +92,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 ## v0.24.0 — 2026-12-15
 - **Janelas do jogo no estilo novo (as que você escolheu):** o topo do jogo ficou escuro. A velocidade do jogo e a dos aviões novos viraram um botão só, que abre o painel Ritmo com as duas em pílulas (V-A). O Banco tem o cartão dourado, a linha do prazo e corações para as chances (B-B). Os Jogadores viraram placar: você na lista, barra de territórios, aliança marcada na borda e botões redondos de aliar (ou reforços) e guerra (J-B).
 - **Coração no canto de baixo à direita:** mostra há quanto tempo você está jogando desde que abriu o jogo (pausas contam; abrir de novo zera). Tocando nele, você escolhe quanto quer jogar (5 a 60 min) e vê a hora de Brasília em que acaba. No último minuto aparece "Falta 1 minuto" com a contagem grande; no fim, só o aviso "Terminou seu tempo. Bom descanso!" (o jogo não para).
-
-## v0.23.0 — 2026-12-15
-- **Menu novo (o layout B que você escolheu):** no início, uma lista à esquerda, como menu de videogame, e o título grande sobre o mapa. Cada item já diz o que importa: o Retomar com os minutos e quanto do mundo é seu, quantos jogos salvos há, as estrelas da campanha (9/21), as regras do desafio de hoje e o seu melhor recorde. O som virou um botão redondo no canto.
-- **NOVO JOGO em 4 passos com figuras:** (1) o modo em três cartazes, (2) quantos jogadores e o nível, com quando os rivais começam, (3) a sua cor e os aviões bônus, (4) neblina, duração e velocidade, e JOGAR. A coluna da esquerda mostra o que você já escolheu; tocar num passo volta até ele. O voltar do celular volta um passo em vez de fechar o jogo. O que não vale no modo escolhido fica apagado, com o motivo: a neblina no Simples, 10 min e Relâmpago no Economia.
-- **Janelas do menu no mesmo estilo:** Campanha, Recordes, Jogos salvos e as perguntas agora são azul-escuras, com o ícone colorido no título.

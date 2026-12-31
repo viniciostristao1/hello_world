@@ -511,7 +511,8 @@ void main() {
     test(
       'dois países que mandam tudo um contra o outro não trocam de dono: só o saldo ataca',
       () {
-        final p = duelo();
+        // sem aviões novos: o que a Argentina produzisse no voo entraria na conta
+        final p = duelo()..producaoVivo = 0;
         final arg = idx(mundo, 'ARG');
         p.estado[bra].tropas = 30;
         p.estado[arg].tropas = 20;

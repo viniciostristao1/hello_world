@@ -1,13 +1,14 @@
 part of 'partida.dart';
 
-// Bolsa do modo Economia (v0.34.0; revista na v0.35.0 e na v0.37.0; plano docs/ECONOMIA_PLANO.md §16 a
-// §18; skill `mercado-mundial`). Cada país produz petróleo, alimentos ou minérios. O preço sai da
-// oferta do mundo: país produtor atingido ou conquistado produz menos, e o preço sobe na hora, enquanto
-// o dos outros recursos cai (o mundo consome menos); quando o povo volta, tudo volta. Nove grandes
-// produtores mexem mais no preço. Nada é sorteado: toda notícia é um fato da partida. O mundo tem uma
-// quantidade à venda de cada recurso, a mesma para você e para os rivais: quem compra faz o preço subir
-// e quem vende faz cair. Uma IA com pressa encomenda um recurso e paga acima da Bolsa. Mais dois
-// investimentos: ações de empresas e acordos comerciais.
+// Bolsa do modo Economia (v0.34.0; revista na v0.35.0, na v0.37.0 e na v0.38.0; plano
+// docs/ECONOMIA_PLANO.md §16 a §19; skill `mercado-mundial`). Cada país produz petróleo, alimentos ou
+// minérios. O preço sai da oferta do mundo: país produtor atingido ou conquistado produz menos, e o preço
+// sobe na hora, enquanto o dos outros recursos cai (o mundo consome menos); quando o povo volta, tudo
+// volta. Os grandes produtores mexem mais no preço. Nada é sorteado: toda notícia é um fato da partida. O
+// mundo tem uma quantidade à venda de cada recurso, a mesma para você e para os rivais: quem compra faz o
+// preço subir e quem vende faz cair; caro, o mundo procura e acha mais (descobertas). Uma IA com pressa
+// encomenda um recurso e paga acima da Bolsa. Mais dois investimentos: ações de empresas e acordos
+// comerciais.
 
 enum Recurso {
   petroleo('Petróleo', 6),
@@ -78,7 +79,7 @@ enum Empresa {
   final Recurso? recurso;
 }
 
-/// Números da Bolsa (acertados por simulação, plano §16 a §18).
+/// Números da Bolsa (acertados por simulação, plano §16 a §19).
 abstract final class NumerosBolsa {
   /// Unidades por compra ou venda.
   static const lote = 10;
@@ -86,20 +87,27 @@ abstract final class NumerosBolsa {
   /// A bolsa cobra 3% na compra e 3% na venda.
   static const taxa = 0.03;
 
-  /// Quantidade à venda no mundo (v0.37.0, pedido do dono: "a quantidade de um produto é rapidamente
-  /// adquirida por mim"): [aVenda] unidades em tempo normal, menos quando falta. Quem compra tira dali,
-  /// quem vende põe ali, e o preço é (normal ÷ à venda)^[escassez]: o 1º lote mexe uns 7%, e cada um a
-  /// mais, mais. O mundo repõe metade do que saiu em [meiaVidaAVenda] s, e os últimos [ultimasAVenda]
-  /// ninguém leva. Comprar e vender em seguida perde sempre as duas taxas, em qualquer quantidade.
-  static const aVenda = 80.0;
-  static const escassez = 0.5;
+  /// Quantidade à venda no mundo em tempo normal, de cada recurso (v0.38.0, pedido do dono: "eu compro 10
+  /// de minérios e já fico com 1/5?"; eram 80). O preço depende só dela: (normal ÷ à venda)^[elasticidade],
+  /// entre 0,4 e 3 vezes o de sempre. A guerra num país produtor tira da venda (o preço vai para
+  /// (procura ÷ oferta)^[choque]), quem compra tira, quem vende põe: 1% a menos no mundo (um lote) = 6%
+  /// mais caro. É isso que não deixa ninguém juntar muito. O mundo repõe metade do que saiu em
+  /// [meiaVidaAVenda] s. Comprar e vender em seguida perde sempre as duas taxas, em qualquer quantidade.
+  static const aVenda = 1000.0;
+  static const elasticidade = 6.0;
+  static const choque = 2.5;
   static const meiaVidaAVenda = 90.0;
   static const ultimasAVenda = 10.0;
-
-  /// Preço = base × (procura ÷ oferta)³, entre 0,4 e 3 vezes o normal.
-  static const elasticidade = 3.0;
   static const minimo = 0.4;
   static const maximo = 3.0;
+
+  /// Descobertas (v0.38.0, pedido do dono: "na realidade é descoberto outras coisas e a quantidade aumenta
+  /// um pouco"): com o preço normal, o mundo acha uma jazida de cada recurso a cada [segundosDescoberta] s;
+  /// caro, procura mais (preço^[pressaDescoberta]). A quantidade normal sobe [altaDescoberta] para sempre, e
+  /// outro tanto entra à venda na hora: o preço cai e volta aos poucos. O país vira grande produtor.
+  static const segundosDescoberta = 480.0;
+  static const pressaDescoberta = 2.0;
+  static const altaDescoberta = 0.04;
 
   /// Quanto um grande produtor pesa a mais que um país do mesmo tipo.
   static const pesoGrande = 3.0;
@@ -152,12 +160,13 @@ abstract final class NumerosBolsa {
 
   /// Ações: 1% de uma empresa custa [precoAcao] em tempo normal e paga [dividendo] disso por segundo (6%
   /// por minuto), os dois vezes o lucro dela. Negocia-se de [loteAcoes] em [loteAcoes]%, com a taxa da
-  /// Bolsa. Não há limite por pessoa: quanto mais a empresa já tem dono, mais cara fica (até
-  /// 1 + [altaPorDono] vezes), e o dividendo não acompanha.
+  /// Bolsa. Quanto mais a empresa já tem dono, mais cara fica (até 1 + [altaPorDono] vezes), e o dividendo
+  /// não acompanha. Lei antimonopólio (v0.38.0): cada país tem no máximo [maximoPorPais]% de cada uma.
   static const precoAcao = 12.0;
   static const dividendo = 0.001;
   static const loteAcoes = 5;
   static const altaPorDono = 0.6;
+  static const maximoPorPais = 25;
   static const minimoLucro = 0.5;
   static const maximoLucro = 2.0;
 
@@ -175,11 +184,11 @@ abstract final class NumerosBolsa {
   static const iaSobra = 130.0;
 
   /// As IAs e as empresas: cada uma tem no máximo [acoesPorIA]% de uma empresa, compra com
-  /// [caixaParaAcoes] sobrando e o lucro até [iaAcoesAte], e vende de [iaAcoesDe] para cima.
-  static const acoesPorIA = 15;
+  /// [caixaParaAcoes] sobrando e o preço até [iaAcoesAte] do normal, e vende de [iaAcoesDe] para cima.
+  static const acoesPorIA = 10;
   static const caixaParaAcoes = 100.0;
-  static const iaAcoesAte = 1.05;
-  static const iaAcoesDe = 1.4;
+  static const iaAcoesAte = 1.1;
+  static const iaAcoesDe = 1.35;
 
   /// Acordos: 10% da renda do menor dos dois, por segundo; abrir custa 45 s do que ele rende
   /// (v0.35.0: a guerra antes disso é prejuízo); no máximo 2; 60 s para refazer um rompido.
@@ -264,6 +273,9 @@ class Ritmo {
 }
 
 enum TipoNoticia {
+  /// Acharam uma jazida: há mais no mundo, e o preço caiu.
+  descoberta,
+
   /// Um país produtor caiu: o preço do recurso subiu.
   conquista,
 
@@ -306,6 +318,7 @@ enum RespostaBolsa {
   jaAtivo,
   maximo,
   esgotado,
+  antimonopolio,
   emGuerra,
   mesmoRecurso,
   aguarde,
@@ -347,6 +360,16 @@ class EstadoBolsa {
 
   /// Preço pela oferta dos produtores (1 = normal), por recurso.
   final List<double> oferta = List.filled(Recurso.values.length, 1.0);
+
+  /// Quanto há à venda no mundo em tempo normal, por recurso: cresce com as descobertas.
+  final List<double> mundoNormal = List.filled(
+    Recurso.values.length,
+    NumerosBolsa.aVenda,
+  );
+
+  /// Quanto falta da busca por uma jazida nova (1 = achou), e os países onde já se achou uma.
+  final List<double> busca = List.filled(Recurso.values.length, 0.0);
+  final Set<int> jazidas = {};
 
   /// Quanto há à venda contra o que haveria sem ninguém comprar nem vender (1 = igual), por recurso.
   final List<double> folga = List.filled(Recurso.values.length, 1.0);
@@ -396,7 +419,7 @@ class EstadoBolsa {
 
   /// Quanto haveria à venda sem ninguém comprar nem vender: menos na falta, mais na sobra.
   double normalAVenda(Recurso r) =>
-      NumerosBolsa.aVenda *
+      mundoNormal[r.index] *
       math.pow(oferta[r.index], -1 / NumerosBolsa.elasticidade);
 
   /// Unidades à venda no mundo agora.
@@ -405,10 +428,9 @@ class EstadoBolsa {
   double indice(Recurso r) => _indiceCom(r, folga[r.index]);
 
   double _indiceCom(Recurso r, double folga) =>
-      (oferta[r.index] * math.pow(folga, -NumerosBolsa.escassez)).clamp(
-        NumerosBolsa.minimo,
-        NumerosBolsa.maximo,
-      );
+      (oferta[r.index] *
+              math.pow(math.max(folga, 0.05), -NumerosBolsa.elasticidade))
+          .clamp(NumerosBolsa.minimo, NumerosBolsa.maximo);
 
   double preco(Recurso r) => r.base * indice(r);
 
@@ -443,6 +465,9 @@ class EstadoBolsa {
     'desc': desconto,
     'of': oferta,
     'fol': folga,
+    'mun': mundoNormal,
+    'bus': busca,
+    'jaz': jazidas.toList(),
     'hist': historico,
     'prox': _proxima,
     'ac': acoes,
@@ -482,6 +507,18 @@ class EstadoBolsa {
     desconto.setAll(0, [for (final v in j['desc'] as List) v as bool]);
     nums('of', oferta);
     if (j['fol'] != null) nums('fol', folga);
+    if (j['mun'] != null) {
+      nums('mun', mundoNormal);
+      nums('bus', busca);
+      jazidas.addAll([for (final v in j['jaz'] as List) v as int]);
+    } else {
+      // até a v0.37.0 a folga mexia menos no preço: fica o mesmo preço
+      for (var k = 0; k < folga.length; k++) {
+        folga[k] = math
+            .pow(math.max(folga[k], 0.05), 0.5 / NumerosBolsa.elasticidade)
+            .toDouble();
+      }
+    }
     void curvas(String k, List<List<double>> para) {
       final h = j[k] as List;
       for (var r = 0; r < para.length; r++) {
@@ -543,11 +580,13 @@ extension RegrasBolsa on Partida {
 
   Recurso recursoDe(int i) => _recursos[i];
 
-  /// [i] é um dos nove que mais mexem no preço ([kGrandesProdutores]).
-  bool grandeProdutor(int i) => _grandes[i];
+  /// [i] é um dos que mais mexem no preço: os nove de sempre ([kGrandesProdutores]) e os países onde se
+  /// achou uma jazida.
+  bool grandeProdutor(int i) => _grandes[i] || bolsa.jazidas.contains(i);
 
   double _pesoDe(int i) =>
-      eco!.p.rendaDoTipo(tipo(i)) * (_grandes[i] ? NumerosBolsa.pesoGrande : 1);
+      eco!.p.rendaDoTipo(tipo(i)) *
+      (grandeProdutor(i) ? NumerosBolsa.pesoGrande : 1);
 
   /// Parte da produção normal do país [i] agora: povo, evoluções e ataque.
   double _producaoRelativa(int i) {
@@ -560,9 +599,10 @@ extension RegrasBolsa on Partida {
         (fogo ? NumerosBolsa.producaoSobFogo : 1);
   }
 
-  /// Para onde vai o preço de cada recurso: (procura ÷ oferta)³. A oferta é a dos produtores dele; a
-  /// procura, a força do mundo inteiro (quem perde o povo também consome menos). Por isso a guerra num
-  /// produtor sobe o recurso dele e derruba os outros: comprar é aposta, para os dois lados.
+  /// Para onde vai o preço de cada recurso: (procura ÷ oferta)^[NumerosBolsa.choque]. A oferta é a dos
+  /// produtores dele; a procura, a força do mundo inteiro (quem perde o povo também consome menos). Por
+  /// isso a guerra num produtor sobe o recurso dele e derruba os outros: comprar é aposta, para os dois
+  /// lados.
   List<double> _alvos() {
     final n = Recurso.values.length;
     final s = List.filled(n, 0.0), cheio = List.filled(n, 0.0);
@@ -578,7 +618,7 @@ extension RegrasBolsa on Partida {
         math
             .pow(
               math.max(procura, 0.01) / math.max(s[k] / cheio[k], 0.01),
-              NumerosBolsa.elasticidade,
+              NumerosBolsa.choque,
             )
             .toDouble()
             .clamp(NumerosBolsa.minimo, NumerosBolsa.maximo),
@@ -613,6 +653,58 @@ extension RegrasBolsa on Partida {
     );
   }
 
+  /// Onde o mundo acha a próxima jazida de [r]: quem não tem é quem procura. Entre os países produtores
+  /// que ainda não são grandes, um neutro ou de quem menos produz [r] (assim ninguém concentra), e dos
+  /// iguais o mais longe da guerra (dos ataques dos últimos 2 minutos). Nada é sorteado.
+  int? _ondeDescobrir(Recurso r) {
+    final guerra = <Offset>[], produz = List.filled(faccoes, 0.0);
+    for (final j in mundo.jogaveis) {
+      if (tempo - bolsa.atingidoEm[j] < 120) {
+        guerra.add(mundo.territorios[j].ancora);
+      }
+      final d = estado[j].dono;
+      if (d != kNeutro && _recursos[j] == r) produz[d] += _pesoDe(j);
+    }
+    int? melhor;
+    var menos = double.infinity, longe = -1.0;
+    for (final i in mundo.jogaveis) {
+      if (_recursos[i] != r || grandeProdutor(i)) continue;
+      final d = estado[i].dono, tem = d == kNeutro ? 0.0 : produz[d];
+      final a = mundo.territorios[i].ancora;
+      final km = guerra.fold<double>(
+        9999,
+        (m, g) => math.min(m, (g - a).distance),
+      );
+      if (tem < menos || tem == menos && km > longe) {
+        menos = tem;
+        longe = km;
+        melhor = i;
+      }
+    }
+    return melhor;
+  }
+
+  /// Acharam uma jazida de [r] em [i]: o mundo passa a ter mais, e o preço cai na hora.
+  void _descobrir(Recurso r, int i) {
+    final b = bolsa, k = r.index, antes = b.indice(r);
+    b.jazidas.add(i);
+    b.mundoNormal[k] *= 1 + NumerosBolsa.altaDescoberta;
+    b.folga[k] *= 1 + NumerosBolsa.altaDescoberta;
+    b._noticia(
+      Noticia(
+        TipoNoticia.descoberta,
+        tempo,
+        recurso: r,
+        territorio: i,
+        faccao: estado[i].dono,
+        valor: b.indice(r) / antes - 1,
+      ),
+    );
+  }
+
+  @visibleForTesting
+  void descobrirParaTeste(Recurso r) => _descobrir(r, _ondeDescobrir(r)!);
+
   bool _noticiaRecente(Recurso r) => bolsa.noticias.any(
     (n) => n.recurso == r && tempo - n.em < NumerosBolsa.pausaNoticia,
   );
@@ -621,6 +713,17 @@ extension RegrasBolsa on Partida {
       NumerosBolsa.armazem + NumerosBolsa.armazemPorPais * contagem[f];
 
   int estoqueDe(int f, Recurso r) => (bolsa.estoque[f][r.index] + 1e-9).floor();
+
+  /// Quem mais guarda [r] e que parte é do que há no mundo (o dos armazéns mais o que está à venda).
+  (int, double) maiorDono(Recurso r) {
+    var dono = 0, total = bolsa.aVenda(r);
+    for (var f = 0; f < faccoes; f++) {
+      final q = bolsa.estoque[f][r.index];
+      total += q;
+      if (q > bolsa.estoque[dono][r.index]) dono = f;
+    }
+    return (dono, bolsa.estoque[dono][r.index] / total);
+  }
 
   /// Quanto [f] receberia vendendo agora tudo o que tem no armazém. No botão do Mercado, é o dinheiro
   /// parado que chama para ele (v0.35.0).
@@ -906,7 +1009,7 @@ extension RegrasBolsa on Partida {
   double lucroDa(Empresa e) {
     final b = bolsa, r = e.recurso;
     final v = r != null
-        ? math.pow(b.oferta[r.index], 2 / NumerosBolsa.elasticidade).toDouble()
+        ? math.pow(b.oferta[r.index], 2 / 3).toDouble()
         : e == Empresa.aviacao
         ? math.pow(b.guerra.calor, NumerosBolsa.pesoRitmo).toDouble()
         : math.pow(b.obras.calor, NumerosBolsa.pesoRitmo).toDouble();
@@ -929,7 +1032,14 @@ extension RegrasBolsa on Partida {
   /// o seguinte mais caro (ou mais barato).
   ({int lotes, double valor}) contaDasAcoes(int f, Empresa e, int n) {
     const lote = NumerosBolsa.loteAcoes;
-    final ha = math.min(n, bolsa.acoesAVenda(e) ~/ lote);
+    final ha = math.min(
+      n,
+      math.min(
+            bolsa.acoesAVenda(e),
+            NumerosBolsa.maximoPorPais - bolsa.acoes[e.index][f],
+          ) ~/
+          lote,
+    );
     var livre = dinheiroLivre(f), dono = bolsa.comDono(e), k = 0, soma = 0.0;
     while (k < ha) {
       final c = _loteDeAcoes(e, dono) * (1 + NumerosBolsa.taxa);
@@ -962,6 +1072,9 @@ extension RegrasBolsa on Partida {
 
   RespostaBolsa podeComprarAcoes(int f, Empresa e) {
     if (acabou || !iniciada) return RespostaBolsa.acabou;
+    if (bolsa.acoes[e.index][f] >= NumerosBolsa.maximoPorPais) {
+      return RespostaBolsa.antimonopolio;
+    }
     if (bolsa.acoesAVenda(e) < NumerosBolsa.loteAcoes) {
       return RespostaBolsa.esgotado;
     }
@@ -1135,6 +1248,15 @@ extension RegrasBolsa on Partida {
           Noticia(TipoNoticia.normalizou, tempo, recurso: r, valor: v - 1),
         );
       }
+      b.busca[k] +=
+          dt *
+          math.pow(b.indice(r), NumerosBolsa.pressaDescoberta) /
+          NumerosBolsa.segundosDescoberta;
+      if (b.busca[k] >= 1) {
+        b.busca[k] = 0;
+        final i = _ondeDescobrir(r);
+        if (i != null) _descobrir(r, i);
+      }
       if (v > 0.95) b._emBaixa[k] = false;
       if (v < 0.8 && !b._emBaixa[k] && !_noticiaRecente(r)) {
         b._emBaixa[k] = true;
@@ -1251,7 +1373,7 @@ extension RegrasBolsa on Partida {
     final b = bolsa;
     final aperto = livre < 0 || sobAtaque(f) && livre < eco!.p.caixaBaixo;
     for (final e in Empresa.values) {
-      final tem = b.acoes[e.index][f], v = lucroDa(e);
+      final tem = b.acoes[e.index][f], v = indiceDaAcao(e);
       if (tem > 0 && (aperto || v > NumerosBolsa.iaAcoesDe)) {
         venderAcoes(f, e);
         return;

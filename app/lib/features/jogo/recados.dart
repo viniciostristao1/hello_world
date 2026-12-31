@@ -198,7 +198,7 @@ class LinhaDeRecados extends StatelessWidget {
               key: r.chave == null ? null : Key(r.chave!),
               onTap: r.aoTocar,
               child: Container(
-                height: 36,
+                height: kAlturaBarra,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

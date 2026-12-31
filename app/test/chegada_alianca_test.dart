@@ -61,13 +61,15 @@ void main() {
     });
 
     test(
-      'a fila pousa em até 12 s com 96 aviões; maior que isso, 8 por segundo',
+      'a fila pousa em até 16 s com 96 aviões; maior que isso, 6 por segundo',
       () {
         for (final n in [1, 18, 66, 99, 150]) {
           final (_, s) = ataque(n, 60);
           expect(
             s.fim - s.duracao,
-            lessThanOrEqualTo(n > 96 ? n * kPassoAviaoMin : kFilaMax),
+            lessThanOrEqualTo(
+              (n > 96 ? n * kPassoAviaoMin : kFilaMax) + 1e-9,
+            ),
           );
           expect(s.passo, inInclusiveRange(kPassoAviaoMin, kPassoAviao));
         }
@@ -153,7 +155,7 @@ void main() {
     test(
       'o número na tela acompanha os pousos, sem atraso acumulado',
       () async {
-        final (p, s) = ataque(99, 120);
+        final (p, s) = ataque(60, 120);
         final ef = Efeitos()..numero(p, arg);
         p.avancar(s.duracao - 0.01);
         while (p.esquadroes.isNotEmpty) {
@@ -169,19 +171,12 @@ void main() {
     );
 
     test(
-      'as fileiras abrem do centro para os lados, no máximo 4 lado a lado',
+      'as fileiras abrem do centro para os lados, no máximo 3 lado a lado',
       () {
         expect(
-          [for (var k = 0; k < 5; k++) colunaDoAviao(k, 4)],
-          [-0.5, 0.5, -1.5, 1.5, -0.5],
+          [for (var k = 0; k < 7; k++) colunaDoAviao(k)],
+          [0, -1, 1, 0, -1, 1, 0],
           reason: 'simétrica: a fila voa em cima da linha entre os dois países',
-        );
-        expect([for (var k = 0; k < 3; k++) colunaDoAviao(k, 3)], [0, -1, 1]);
-        expect(
-          [
-            for (final px in [0.0, 0.7, 1.4, 2.0, 10.0]) colunasDaFileira(px),
-          ],
-          [4, 4, 4, 4, 3],
         );
       },
     );

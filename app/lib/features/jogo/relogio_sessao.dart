@@ -110,63 +110,49 @@ class _CantoSessaoState extends State<CantoSessao> {
           _avisoFalta(falta),
         if (widget.meio != null) widget.meio!,
         SizedBox(
-          height: 48,
+          height: kAlturaToque,
           child: Row(
             children: [
               Expanded(child: widget.aoLado ?? const SizedBox.shrink()),
               const SizedBox(width: 8),
-              Material(
-                color: ligado ? kHudAtivo : kHudFundo,
-                shape: StadiumBorder(
-                  side: BorderSide(
-                    color: ligado ? kLaranja : kB24,
-                    width: ligado ? 2 : 1.5,
-                  ),
-                ),
-                child: InkWell(
-                  key: const Key('coracao'),
-                  customBorder: const StadiumBorder(),
-                  onTap: widget.aoTocar,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(9, 5, 11, 5),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CoracaoEcg(
-                          tamanho: 17,
-                          cor: ligado ? kLaranja : Colors.white,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          TempoSessao.texto(TempoSessao.decorrido),
-                          key: const Key('relogio_sessao'),
-                          style: estiloJogo(12.5, peso: FontWeight.w800)
-                              .copyWith(
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                        if (falta != null && falta > Duration.zero) ...[
-                          Text(' · ', style: estiloJogo(12.5, cor: kB54)),
-                          Text(
-                            'faltam ${TempoSessao.texto(falta)}',
-                            key: const Key('falta_meta'),
-                            style:
-                                estiloJogo(
-                                  12.5,
-                                  cor: kLaranja,
-                                  peso: FontWeight.w800,
-                                ).copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                          ),
-                        ],
-                      ],
+              PilulaBarra(
+                chave: 'coracao',
+                aoTocar: widget.aoTocar,
+                fundo: ligado ? kHudAtivo : kHudFundo,
+                realce: ligado ? kLaranja : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CoracaoEcg(
+                      tamanho: 20,
+                      cor: ligado ? kLaranja : Colors.white,
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    Text(
+                      TempoSessao.texto(TempoSessao.decorrido),
+                      key: const Key('relogio_sessao'),
+                      style: estiloJogo(14, peso: FontWeight.w800).copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    if (falta != null && falta > Duration.zero) ...[
+                      Text(' · ', style: estiloJogo(14, cor: kB54)),
+                      Text(
+                        'faltam ${TempoSessao.texto(falta)}',
+                        key: const Key('falta_meta'),
+                        style:
+                            estiloJogo(
+                              14,
+                              cor: kLaranja,
+                              peso: FontWeight.w800,
+                            ).copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],

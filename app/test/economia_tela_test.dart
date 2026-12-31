@@ -865,6 +865,77 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('barras (v0.38.0): tudo o que se toca em cima e embaixo tem a mesma altura e fica na mesma '
+      'linha', (tester) async {
+    final s = await comecar(tester, tela: const Size(1714, 770));
+    // dinheiro grande e dívida: o texto encolhe, a pílula não
+    s.partida.eco!.dinheiro[kJogador] = 123456;
+    s.partida.eco!.divida[kJogador] = Divida(900, s.partida.tempo + 60);
+    await tester.pump(const Duration(milliseconds: 100));
+    // o que está pintado: no botão redondo, o Material de dentro; na pílula, ela mesma
+    Rect pintado(Finder f) => tester.getRect(
+      find.descendant(of: f, matching: find.byType(Material)).first,
+    );
+    Rect redondo(String k) => pintado(find.byKey(Key(k)));
+    Rect pilula(String k) => tester.getRect(find.byKey(Key(k)));
+    final cima = {
+      'voltar': pintado(
+        find.ancestor(
+          of: find.byIcon(Icons.arrow_back),
+          matching: find.byType(IconButton),
+        ),
+      ),
+      for (final k in [
+        'automatico', 'melhorar', 'continentes', 'jogadores', 'pausar', //
+      ])
+        k: redondo(k),
+      for (final k in ['caixa', 'mercado', 'ritmo']) k: pilula(k),
+    };
+    final baixo = {
+      for (final k in ['como_jogar', 'salvar_jogo']) k: redondo(k),
+      for (final k in ['dica', 'coracao']) k: pilula(k),
+    };
+    for (final barra in [cima, baixo]) {
+      final meio = barra.values.first.center.dy;
+      for (final MapEntry(:key, :value) in barra.entries) {
+        expect(value.height, kAlturaBarra, reason: key);
+        expect(value.center.dy, closeTo(meio, 0.5), reason: key);
+      }
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Bolsa (v0.38.0): o cartão mostra o seu armazém e, na barra, o que há no mundo e de quem '
+      'é; o toque explica, e a descoberta vira notícia', (tester) async {
+    for (final tela in const [Size(1280, 720), Size(1714, 770)]) {
+      SharedPreferences.setMockInitialValues({'bolsa_guiada_v1': true});
+      final s = await comecar(tester, tela: tela);
+      final p = s.partida;
+      p.eco!.dinheiro[kJogador] = 500;
+      p.descobrirParaTeste(Recurso.minerios);
+      await tester.tap(find.byKey(const Key('mercado')));
+      await bomba(tester);
+      expect(find.textContaining('nova mina'), findsWidgets, reason: '$tela');
+      String texto(String k) => tester.widget<Text>(find.byKey(Key(k))).data!;
+      expect(texto('a_venda_petroleo'), '1.000');
+      expect(texto('a_venda_minerios'), '1.081', reason: 'a mina nova');
+      expect(texto('estoque_petroleo'), '0');
+      await tester.tap(find.byKey(const Key('comprar_petroleo')));
+      await bomba(tester);
+      // 10 de mil: 1%, e não "1/5" (a capacidade do armazém não parece mais a parte do mundo)
+      expect(texto('estoque_petroleo'), '10');
+      expect(texto('a_venda_petroleo'), '990');
+      await tester.tap(find.byKey(const Key('a_venda_petroleo')));
+      await bomba(tester);
+      expect(find.textContaining('Quem mais guarda: Você, 1%.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('estoque_petroleo')));
+      await bomba(tester);
+      expect(find.textContaining('Seu armazém: 10, e cabem'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$tela');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('Encomenda (v0.35.0): aparece na linha de mensagens, o toque abre as Trocas, sem estoque '
       'explica o que falta e com estoque entrega', (tester) async {
     for (final tela in const [Size(1280, 720), Size(1600, 800)]) {

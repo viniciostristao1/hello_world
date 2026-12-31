@@ -132,12 +132,15 @@ class _MenuScreenState extends State<MenuScreen> {
   /// 37); null se nenhum bate.
   Mundo? _mapaDo(Map<String, dynamic> jogo) =>
       mapaDoJogo(jogo, [?_mundo, ?_mundoEco]);
-  int _jogadores = 4; // total, contando você (até 15)
+
+  /// Total de jogadores, contando você: de 4 a 18 (pedido do dono, 31/12/2026; eram de 2 a 15).
+  static const _opcoes = [4, 6, 8, 10, 12, 15, kMaxAdversarios + 1];
+  int _jogadores = _opcoes.first;
 
   /// Passo do NOVO JOGO: 0 = início; 1 modo, 2 rivais, 3 você, 4 ritmo (e JOGAR).
   int _passo = 0;
 
-  /// Cor e emblema do jogador (0 a 14).
+  /// Cor e emblema do jogador (0 a 17).
   int _cor = 0;
   Modo _modo = Modo.classico;
 
@@ -872,8 +875,8 @@ class _MenuScreenState extends State<MenuScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    for (final n in const [2, 3, 4, 6, 9, 12, 15]) ...[
-                      if (n != 2) const SizedBox(width: 8),
+                    for (final n in _opcoes) ...[
+                      if (n != _opcoes.first) const SizedBox(width: 8),
                       _Circulo(
                         key: Key('jogadores_$n'),
                         texto: '$n',
@@ -890,9 +893,7 @@ class _MenuScreenState extends State<MenuScreen> {
                     const SizedBox(width: 10),
                     Flexible(
                       child: Text(
-                        rivais == 1
-                            ? 'você e 1 rival'
-                            : 'você e $rivais rivais',
+                        'você e $rivais rivais',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: _est(13, cor: _b70, peso: FontWeight.w600),
@@ -945,57 +946,81 @@ class _MenuScreenState extends State<MenuScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _Rotulo('SUA COR E SÍMBOLO'),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 8 + 7: duas linhas de símbolos
-                  SizedBox(
-                    width: 8 * 46 + 7 * 8,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        for (var i = 0; i < Cores.faccoes.length; i++)
-                          GestureDetector(
-                            key: Key('cor_$i'),
-                            onTap: () => setState(() => _cor = i),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 120),
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: _cor == i
-                                      ? _laranja
-                                      : Colors.transparent,
-                                  width: 3,
-                                ),
-                              ),
-                              child: EmblemaIcone(i, tamanho: 34, bruto: true),
+              LayoutBuilder(
+                builder: (_, c) {
+                  // 9 + 9: duas linhas de símbolos. O escolhido, grande, só onde cabe do lado
+                  const largura = 9 * 46.0 + 8 * 4;
+                  final cabe = c.maxWidth >= largura + 100;
+                  final nome = Text(
+                    Cores.nomesFaccoes[_cor],
+                    key: const Key('nome_cor'),
+                    maxLines: 1,
+                    style: _est(cabe ? 15 : 12),
+                  );
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const _Rotulo('SUA COR E SÍMBOLO'),
+                          if (!cabe) ...[const SizedBox(width: 10), nome],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: math.min(largura, c.maxWidth),
+                            child: Wrap(
+                              spacing: 4,
+                              runSpacing: 6,
+                              children: [
+                                for (var i = 0; i < Cores.faccoes.length; i++)
+                                  GestureDetector(
+                                    key: Key('cor_$i'),
+                                    onTap: () => setState(() => _cor = i),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 120,
+                                      ),
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: _cor == i
+                                              ? _laranja
+                                              : Colors.transparent,
+                                          width: 3,
+                                        ),
+                                      ),
+                                      child: EmblemaIcone(
+                                        i,
+                                        tamanho: 34,
+                                        bruto: true,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        EmblemaIcone(_cor, tamanho: 58, bruto: true),
-                        const SizedBox(height: 6),
-                        Text(
-                          Cores.nomesFaccoes[_cor],
-                          key: const Key('nome_cor'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _est(15),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                          if (cabe) ...[
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  EmblemaIcone(_cor, tamanho: 58, bruto: true),
+                                  const SizedBox(height: 6),
+                                  nome,
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 14),
               const _Rotulo('AVIÕES BÔNUS NO SEU PAÍS'),
@@ -1700,7 +1725,9 @@ class _Grupo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const s = 30.0, passo = s * 0.62;
+    // muitos jogadores ficam mais juntos, para a fila caber
+    const s = 30.0;
+    final passo = math.min(s * 0.62, 270 / (jogadores - 1));
     final ids = [
       for (var f = 0; f < jogadores; f++) f == 0 ? cor : (f == cor ? 0 : f),
     ];

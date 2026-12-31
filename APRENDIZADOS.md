@@ -2,6 +2,16 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-31 — v0.38.0 (ninguém concentra, descobertas, 3 aviões lado a lado, 4 a 18 jogadores)
+- **Causa:** o dono comprou 10 de minérios, viu "10/50" (a capacidade do armazém dele) e leu "já fico com 1/5 dos minérios?". Pediu mais oferta ou mais dificuldade, com descobertas, e que investir seja só "levemente recompensador". Pediu também 3 aviões lado a lado, o símbolo do produto no lugar da bola branca do mapa, botões da mesma altura e de 4 a 18 jogadores.
+- **Mudou:** `bolsa.dart`: uma conta só de preço, (normal ÷ à venda)^6, com mil à venda; `mundoNormal`, `busca`, `jazidas`, `_ondeDescobrir` e `_descobrir`; `maximoPorPais`, `maiorDono`; IAs olham o preço da ação, não o lucro. Jogo salvo da v0.37.0 abre com o mesmo preço. `mapa_painter.dart`: símbolo do produto no centro e emblema ao lado do número; `colunaDoAviao` fixa em 3. `PilulaBarra` em todas as pílulas das barras. 18 identidades em `cores.dart`. Regras: plano, 16.1; medidas: capítulo 19.
+- **Lição (a que mais custou):** a tela mentia sem ter erro nenhum: "10/50" é verdade do armazém, mas ao lado de "à venda no mundo" vira parte do mundo. Fração na tela pede que se saiba do que ela é parte; na dúvida, só o número.
+- **Lição:** a queixa vinha de um número mal lido, e a causa existia mesmo assim: medido, um país chegava a ter 76% de um recurso. Conferir antes de responder "você leu errado".
+- **Lição:** a 1ª regra das descobertas ("o mais longe da guerra") premiava quem estava ganhando, que é quem tem fronteira calma. Regra que distribui precisa olhar quem já tem.
+- **Lição:** `FittedBox` em volta de uma fila de botões encolhe a altura deles junto com a largura; pôr o encolhimento dentro de cada um.
+- **Lição:** o `flutter test` ficou lento demais para simular (a VPS dividida com outra sessão). As regras não usam o Flutter: copiadas com um `dart:ui` de mentira e compiladas, cada partida leva 0,15 s de CPU (`scripts/sim_rapida/roda.sh`).
+- **Conferido** por 379 testes, simulação (240 partidas por jeito com 4 e com 6 jogadores, 100 com 18) e prévia em PNG (857×385 com a câmera e 640×360), não em aparelho.
+
 ## 2026-12-31 — v0.37.0 (quantidade à venda, ações de empresas, uma linha por coisa)
 - **Causa:** o dono quer o Mercado "o mais realista" possível: enchia o armazém depressa demais, não via os rivais negociando, achou irreais os títulos de países com limite de 5 e o texto demais ("muitas coisas que ocupam duas linhas poderiam ocupar apenas uma").
 - **Mudou:** `bolsa.dart`: `folga` (quanto há à venda contra o normal) no lugar do empurrão de 0,5%, `Negocio` (últimos negócios de todos), `Empresa` com `lucroDa`, `precoDaAcao` e `dividendoDa`, `Ritmo` (guerra e obras), IAs comprando o que falta e investindo; títulos fora, com o dinheiro devolvido ao abrir um jogo salvo. `bolsa_tela.dart` e a aba Trocas refeitas em linhas únicas; `_seloGanho` com polegar e porcentagem; guia e ? mais curtos. Regras: plano, capítulo 16.1; medidas: capítulo 18.
@@ -106,17 +116,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Lição:** `AppLifecycleListener` dá assert em salto de estado (paused → resumed sem inactive) e, guardado num serviço estático, derrubou um teste antigo que simula o salto. Para ouvir o ciclo do app fora de um widget, um `WidgetsBindingObserver` simples.
 - **Lição:** o `IconButton` do Material 3 tem tamanho mínimo de 40 a 48 px mesmo com `constraints`; botão redondo de 34 px pede `fixedSize`, `minimumSize` e `tapTargetSize: shrinkWrap` no `styleFrom` (a linha do placar estourou 24 px).
 - **Lição:** `elevation` num `Material` vira anel preto grosso no PNG headless (de novo, como o botão verde do menu); nas janelas escuras, elevação 0. E no `Stack` o que vem depois fica por cima: o aviso do canto tem de vir depois das faixas do meio de baixo.
-
-## 2026-12-15 — v0.23.0 (menu no layout B)
-- **Causa:** o dono escolheu o B da galeria pelo print ("quero esse estilo") e perguntou se as demais opções ficariam no mesmo estilo.
-- **Mudou:** `menu_screen.dart` reescrito. Saíram `_Painel`, `_Pequeno`, `_BotaoRetomar` e o "1/4". Entraram:
-  - `_ItemMenu` com `_Selo` e `_Estrelas`;
-  - `_Etapas`/`_Etapa`, `_CartazModo`, `_Circulo`, `_Grupo`, `_CartaoNivel`, `_LinhaAjuste` e `_BotaoVerde`;
-  - `_Escala`, `_temaJanela` e `_perguntar`, e um `PopScope` para o voltar do Android.
-  - Os passos foram reordenados (modo primeiro). Neblina e duração ficam apagadas, sem sumir.
-  - Os testes do menu seguiram a ordem nova, mais um de estrelas, recorde e voltar do Android.
-- **Lição:**
-  - `ButtonStyle.textStyle` não herda a fonte do tema: na prévia o rótulo do botão saiu em quadradinhos. Pôr a `fontFamily` do tema junto.
-  - Para encolher em tela pequena sem faixas vazias, a área desenhada tem o formato da tela (largura/escala × altura/escala), não um mínimo fixo nas duas direções.
-  - Na fonte de teste, cada letra ocupa 1 em: uma lista numa janela de 360 de altura rola, e o teste tem de `ensureVisible` antes de tocar.
-  - A arte do menu na prévia entrou com `precacheImage` dentro de `runAsync` sobre a própria tela.

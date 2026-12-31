@@ -47,8 +47,9 @@ const double kVelocidadeAviao =
     16.25; // unidades de mapa por segundo (a v0.10.0 cortou a metade: era 32.5)
 const int kTropasIniciais = 25;
 
-/// Máximo de facções controladas pela IA (15 jogadores no total, contando o jogador).
-const int kMaxAdversarios = 14;
+/// Máximo de facções controladas pela IA (18 jogadores no total, contando o jogador; eram 15 até a
+/// v0.37.0).
+const int kMaxAdversarios = 17;
 
 /// Máximo de jogadores numa mesma aliança.
 const int kMaxAlianca = 3;
@@ -247,7 +248,7 @@ class Config {
     this.missao,
   });
 
-  /// De 1 a 14 facções controladas pela IA.
+  /// De 1 a 17 facções controladas pela IA (no menu, de 3 a 17).
   final int adversarios;
   final Dificuldade dificuldade;
   final int semente;
@@ -258,7 +259,7 @@ class Config {
   /// Velocidade com que os aviões novos surgem, para todos (0,25x a 2,5x; 1 = 1 por segundo).
   final double producao;
 
-  /// Identidade (cor e emblema) do jogador, de 0 a 14.
+  /// Identidade (cor e emblema) do jogador, de 0 a 17.
   final int cor;
 
   /// Clássico ou realista (tipos de território, tipos fixos por país).
@@ -308,12 +309,12 @@ class EstadoTerritorio {
   int get inteiras => tropas.floor();
 }
 
-/// Intervalo (s) entre um avião e o seguinte do mesmo grupo: 0,15 s, menor nos grupos grandes para a
-/// fila inteira caber em [kFilaMax] s, nunca abaixo de 0,125 s (8 por segundo): com no máximo 4 lado a
-/// lado (pedido do dono, 31/12/2026), mais rápido que isso vira borrão (99 aviões: 12 s; 300: 37 s).
-const double kPassoAviao = 0.15;
-const double kPassoAviaoMin = 0.125;
-const double kFilaMax = 12;
+/// Intervalo (s) entre um avião e o seguinte do mesmo grupo: 0,2 s, menor nos grupos grandes para a fila
+/// inteira caber em [kFilaMax] s, nunca abaixo de 1/6 s (6 por segundo): com no máximo 3 lado a lado
+/// (pedido do dono, 31/12/2026), mais rápido que isso vira borrão (99 aviões: 16 s; 300: 50 s).
+const double kPassoAviao = 0.2;
+const double kPassoAviaoMin = 1 / 6;
+const double kFilaMax = 16;
 
 /// Um grupo de aviões em voo entre dois territórios. Cada avião vale 1 e tem a sua posição: saem em
 /// fila, um a cada [passo] segundos, voam todos à mesma velocidade e chegam um a um (v0.33.0).

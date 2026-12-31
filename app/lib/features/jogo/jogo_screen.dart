@@ -803,23 +803,27 @@ class JogoScreenState extends State<JogoScreen>
 
   /// Economia: o dinheiro (toque abre o banco) e o Mercado, com os preços. Vão na linha do topo ou, em
   /// celular pequeno, numa 2ª linha; se não couberem, encolhem em vez de estourar.
-  Widget _bancoEMercado() => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: Alignment.centerLeft,
-    child: Row(
+  Widget _bancoEMercado() => LayoutBuilder(
+    builder: (_, c) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _Caixa(
-          partida: partida,
-          repaint: _quadro,
-          aoTocar: partida.acabou ? null : abrirBanco,
+        // o dinheiro inteiro; os preços encolhem quando ele cresce (e a altura, nunca)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: c.maxWidth * 0.55),
+          child: _Caixa(
+            partida: partida,
+            repaint: _quadro,
+            aoTocar: partida.acabou ? null : abrirBanco,
+          ),
         ),
         const SizedBox(width: 6),
-        _BotaoMercado(
-          partida: partida,
-          repaint: _quadro,
-          chamar: _guia && _chamou,
-          aoTocar: partida.acabou ? null : abrirMercado,
+        Flexible(
+          child: _BotaoMercado(
+            partida: partida,
+            repaint: _quadro,
+            chamar: _guia && _chamou,
+            aoTocar: partida.acabou ? null : abrirMercado,
+          ),
         ),
       ],
     ),
@@ -1164,54 +1168,41 @@ class JogoScreenState extends State<JogoScreen>
                       ],
                       // V-A (v0.24.0): um botão só, com a velocidade do jogo e a dos aviões
                       // novos; tocado, abre o painel Ritmo
-                      Material(
-                        color: kHudFundo,
-                        shape: const StadiumBorder(
-                          side: BorderSide(color: kB24, width: 1.5),
-                        ),
-                        child: InkWell(
-                          key: const Key('ritmo'),
-                          customBorder: const StadiumBorder(),
-                          onTap: abrirRitmo,
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.speed,
-                                  size: 20,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  rotuloVelocidade(velocidade),
-                                  key: const Key('rotulo_velocidade'),
-                                  style: estiloJogo(15),
-                                ),
-                                Container(
-                                  width: 1.5,
-                                  height: 20,
-                                  color: kB24,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.flight_takeoff,
-                                  size: 18,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  rotuloVelocidade(partida.producaoVivo),
-                                  key: const Key('rotulo_producao'),
-                                  style: estiloJogo(15),
-                                ),
-                              ],
+                      PilulaBarra(
+                        chave: 'ritmo',
+                        aoTocar: abrirRitmo,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.speed,
+                              size: 20,
+                              color: Colors.white,
                             ),
-                          ),
+                            const SizedBox(width: 4),
+                            Text(
+                              rotuloVelocidade(velocidade),
+                              key: const Key('rotulo_velocidade'),
+                              style: estiloJogo(15),
+                            ),
+                            Container(
+                              width: 1.5,
+                              height: 20,
+                              color: kB24,
+                              margin: const EdgeInsets.symmetric(horizontal: 8),
+                            ),
+                            const Icon(
+                              Icons.flight_takeoff,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              rotuloVelocidade(partida.producaoVivo),
+                              key: const Key('rotulo_producao'),
+                              style: estiloJogo(15),
+                            ),
+                          ],
                         ),
                       ),
                       SizedBox(width: vao),
@@ -1779,7 +1770,7 @@ class _Relogio extends StatelessWidget {
       final r = (partida.restante ?? 0).ceil();
       return Container(
         key: const Key('relogio'),
-        height: 48,
+        height: kAlturaBarra,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -2184,56 +2175,42 @@ class _Caixa extends StatelessWidget {
           : ds.reduce((a, b) => a.vence <= b.vence ? a : b);
       final ultima = ds.any((x) => x.faltas >= e.p.faltasFimDeJogo - 1);
       final pisca = ultima && (partida.tempo * 2).floor().isEven;
-      return Material(
-        color: pisca ? const Color(0xFF8B1E1E) : kHudFundo,
-        shape: StadiumBorder(
-          side: BorderSide(color: ultima ? kVermelho : kB24, width: 1.5),
-        ),
-        child: InkWell(
-          key: const Key('caixa'),
-          customBorder: const StadiumBorder(),
-          onTap: aoTocar,
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            // sem o ícone do banco (pedido do dono, v0.21.1): tocar no dinheiro abre o banco
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: _dinheiro(e.dinheiro[kJogador])),
-                          TextSpan(
-                            text:
-                                '  +${_umaCasa(partida.rendaDe(kJogador) + partida.rendaDoMercado())}/s',
-                            style: estiloJogo(13, cor: kVerdeClaro),
-                          ),
-                        ],
-                      ),
-                      key: const Key('dinheiro'),
-                      style: estiloJogo(15),
-                    ),
-                    if (d != null)
-                      Text(
-                        'Deve ${_dinheiro(partida.devidoTotal(kJogador))} · ${_mmss(d.vence - partida.tempo)}',
-                        key: const Key('divida'),
-                        style: estiloJogo(
-                          11,
-                          cor: ultima ? const Color(0xFFFF8A80) : kLaranja,
-                          peso: FontWeight.w800,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+      // sem o ícone do banco (pedido do dono, v0.21.1): tocar no dinheiro abre o banco
+      return PilulaBarra(
+        chave: 'caixa',
+        aoTocar: aoTocar,
+        fundo: pisca ? const Color(0xFF8B1E1E) : kHudFundo,
+        realce: ultima ? kVermelho : null,
+        margem: 14,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: _dinheiro(e.dinheiro[kJogador])),
+                  TextSpan(
+                    text:
+                        '  +${_umaCasa(partida.rendaDe(kJogador) + partida.rendaDoMercado())}/s',
+                    style: estiloJogo(13, cor: kVerdeClaro),
+                  ),
+                ],
+              ),
+              key: const Key('dinheiro'),
+              style: estiloJogo(15),
             ),
-          ),
+            if (d != null)
+              Text(
+                'Deve ${_dinheiro(partida.devidoTotal(kJogador))} · ${_mmss(d.vence - partida.tempo)}',
+                key: const Key('divida'),
+                style: estiloJogo(
+                  11,
+                  cor: ultima ? const Color(0xFFFF8A80) : kLaranja,
+                  peso: FontWeight.w800,
+                ),
+              ),
+          ],
         ),
       );
     },

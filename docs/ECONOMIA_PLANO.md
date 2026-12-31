@@ -422,9 +422,9 @@ pessoa ir pegando empréstimo e ir melhorando as coisas e enriquecendo facilment
 23. **O Mercado é "o diferencial do jogo, mas não o determinante"** (31/12/2026): quem investe leva uma pequena vantagem
     sobre quem só joga aviões, nunca a vitória. Medição, correções e metas no capítulo 17.
 
-24. **No máximo 4 aviões lado a lado** na fila de cada país (31/12/2026: primeiro 5, "senão fica muito poluído"; no
-    mesmo dia, depois de ver em vídeo, 4; ele aceita que isso mude a velocidade de pouso): `colunasDaFileira`,
-    `kPassoAviaoMin` e `kFilaMax`.
+24. **No máximo 3 aviões lado a lado** na fila de cada país (31/12/2026: primeiro 5, "senão fica muito poluído"; no
+    mesmo dia, 4, depois de ver em vídeo, e 3 à noite; ele aceita que isso mude a velocidade de pouso):
+    `kColunasAviao`, `kPassoAviaoMin` e `kFilaMax`.
 
 25. **Preços na linha do Mercado, mensagens embaixo** (31/12/2026): os preços ficam no botão do Mercado, na linha do
     alto, e o voltar encosta no canto; mensagem nenhuma em cima do mapa: uma linha só, ao lado do disquete, e a que não
@@ -434,6 +434,13 @@ pessoa ir pegando empréstimo e ir melhorando as coisas e enriquecendo facilment
     eram "rapidamente adquiridos"; no lugar de títulos (no máximo 5), "poderiam ser títulos de empresas apenas"; "há
     muita informação escrita [...] Muitas coisas que ocupam duas linhas poderiam ocupar apenas uma". Investimento não
     traz recurso para casa. Capítulo 18.
+
+27. **Ninguém concentra, e investir é "levemente recompensador"** (31/12/2026, com duas telas da v0.37.0): "a bolsa está
+    muito concentrada, oligarca. Eu compro 10 de minérios e já fico com 1/5 dos minérios? Ou temos que tornar mais
+    difícil ou temos que aumentar a oferta. Na realidade é descoberto outras coisas e a quantidade aumenta um pouco.
+    Senão um país pode concentrar tudo"; "que o investimento seja levemente recompensador". No mapa, o símbolo do que o
+    país produz no lugar da bola branca do centro ("não faz sentido os dois"); botões das duas barras com a mesma
+    altura; de 4 a 18 jogadores. Capítulo 19.
 
 **Padrões propostos pelo Claude em 15/12/2026 (valem salvo objeção do dono):**
 - no vencimento, quem tem dinheiro paga sozinho; "Renovar" por vontade antes do vencimento conta como falta; sem
@@ -823,20 +830,21 @@ antes das fronteiras novas.
 - **Não medido:** contra humano. Parado na Groenlândia, o jogador não é atacado; no jogo de verdade a guarda dele também
   pesa, e as IAs que começam pelos neutros demoram mais a chegar até ele.
 
-## 16. Bolsa de recursos, notícias e investimentos (v0.34.0, 31/12/2026; regras de hoje, v0.37.0)
+## 16. Bolsa de recursos, notícias e investimentos (v0.34.0, 31/12/2026; regras de hoje, v0.38.0)
 **Decisão 21 do dono (31/12/2026):** aprovou o plano em três etapas com "Pode executar tudo": bolsa movida pela guerra com notícias; Economia em destaque e primeira compra guiada; títulos e acordos comerciais. **Decisão 22 (mesmo dia):** "cuidar para a pessoa não apenas ganhar dinheiro investindo, mas também correr o risco de comprar e depois o preço cair"; daí a procura na conta do preço. Os números abaixo são do Claude, livres para acertar por simulação. Código: `game/bolsa.dart` (`NumerosBolsa`) e `features/jogo/bolsa_tela.dart`.
 
-### 16.1 Regras (como estão na v0.37.0; por que mudaram: capítulos 17 e 18)
-- **Recurso de cada país:** listas `kProduzPetroleo` e `kProduzMinerios`; os demais dão alimentos. Inspirado no mundo real. **Nove grandes produtores** (`kGrandesProdutores`, símbolo maior com anel dourado) pesam 3 vezes mais no preço e no armazém do dono: Arábia Saudita, Sibéria e EUA Oeste (petróleo); EUA Leste, Brasil Sul e Índia (alimentos); China Leste, Austrália Ocidental e África do Sul (minérios).
-- **Preço:** base ($6 petróleo, $4 alimentos, $8 minérios) × (procura ÷ oferta)³, entre 0,4 e 3 vezes. Procura = a força do mundo inteiro (a mesma conta, com todos os países): a guerra num produtor sobe o recurso dele e **derruba os outros dois**. Oferta = soma dos produtores (peso do tipo × 3 se grande × povo × (1 + 10% por Fábrica + 5% por Educação); atingido por aviões inimigos, 60% por 10 s) ÷ a soma com tudo normal. O preço segue a oferta em ~1,5 s; na conquista, na hora.
+### 16.1 Regras (como estão na v0.38.0; por que mudaram: capítulos 17 a 19)
+- **Recurso de cada país:** listas `kProduzPetroleo` e `kProduzMinerios`; os demais dão alimentos. Inspirado no mundo real. **Nove grandes produtores** (`kGrandesProdutores`, símbolo maior com anel dourado), mais os países onde se acha uma jazida, pesam 3 vezes mais no preço e no armazém do dono: Arábia Saudita, Sibéria e EUA Oeste (petróleo); EUA Leste, Brasil Sul e Índia (alimentos); China Leste, Austrália Ocidental e África do Sul (minérios).
+- **Preço:** base ($6 petróleo, $4 alimentos, $8 minérios) × (quantidade normal ÷ à venda)^6, entre 0,4 e 3 vezes: **uma conta só**, venha a falta da guerra ou de quem compra. A guerra leva o preço para (procura ÷ oferta)^2,5. Procura = a força do mundo inteiro (a mesma conta, com todos os países): a guerra num produtor sobe o recurso dele e **derruba os outros dois**. Oferta = soma dos produtores (peso do tipo × 3 se grande × povo × (1 + 10% por Fábrica + 5% por Educação); atingido por aviões inimigos, 60% por 10 s) ÷ a soma com tudo normal. O preço segue a oferta em ~1,5 s; na conquista, na hora.
 - **Nada é sorteado:** toda notícia é um fato (conquista que mexeu 10% ou mais, volta ao normal, procura menor, acordo que acabou e por quê). No máximo uma por recurso a cada 25 s; No mapa só passam as de 15% ou mais e as que são com você (seção 17.8); a aba Bolsa mostra a última.
-- **Comprar e vender (v0.37.0):** lotes de 10 (10, 50 ou o máximo por toque), imediatos, taxa de 3% em cada ponta. **O mundo tem 80 unidades de cada recurso à venda** (menos na falta, mais na sobra: vezes oferta elevada a −1/3), as mesmas para você e para os rivais: comprar tira dali, vender põe ali, e o preço é multiplicado por (normal ÷ à venda)^0,5. O 1º lote mexe 7%; os últimos 10 ninguém leva; metade do que saiu (ou sobrou) volta ao normal em 90 s. Comprar e vender em seguida perde só as duas taxas, em qualquer quantidade. Armazém: 40 + 10 por país, de cada recurso; o botão do Mercado mostra quanto ele renderia vendido agora.
-- **Produção:** 0,04 unidade por segundo num Comum (grande produtor, 3 vezes); armazém cheio, a sobra é vendida sozinha e entra no que o mundo tem à venda.
+- **Comprar e vender (v0.38.0):** lotes de 10 (10, 50 ou o máximo por toque), imediatos, taxa de 3% em cada ponta. **O mundo tem uns mil de cada recurso à venda** (menos na falta, mais na sobra), os mesmos para você e para os rivais: comprar tira dali, vender põe ali. Um lote é 1% do mundo e mexe 6% no preço; metade do que saiu (ou sobrou) volta ao normal em 90 s. Comprar e vender em seguida perde só as duas taxas, em qualquer quantidade. Armazém: 40 + 10 por país, de cada recurso; o botão do Mercado mostra quanto ele renderia vendido agora.
+- **Descobertas (v0.38.0):** cada recurso tem um medidor que enche em 8 min com o preço normal e mais depressa com ele caro (preço²). Cheio, um país acha uma jazida: a quantidade normal do mundo sobe 4% para sempre, outros 4% entram à venda na hora (o preço cai uns 21% e volta aos poucos) e o país vira grande produtor. Qual país: dos que já produzem aquilo e não são grandes, um neutro ou de quem menos produz; empate, o mais longe da guerra. Vira notícia e um anel dourado se abre no mapa.
+- **Produção:** 0,04 unidade por segundo num Comum (grande produtor, 3 vezes); armazém cheio, a sobra é vendida sozinha e vai para o monte do mundo.
 - **Usar:** petróleo 15 (aviões que saem voam +30% por 45 s) e alimentos 20 (+25% do povo na hora e +30% de dinheiro por 60 s), **outro tanto a cada 5 países**, e de novo só **90 s depois de acabar**; minérios 3 (próxima evolução −30%, também pelo painel de evoluir): no preço normal custam menos do que poupam até na evolução mais barata.
 - **Encomendas das IAs:** quem precisa de um recurso agora e não tem (povo abaixo de 70%, sob ataque, ou $240 livres para evoluir) paga 25% acima da Bolsa a quem entregar em 45 s (ao menos um lote de 10); no máximo 2 na mesa, uma por IA a cada 60 s, nunca de quem está em guerra com você. O dinheiro sai da conta dela e volta se ninguém entrega; entregue, ela usa na hora. Paga pela falta no mundo (no máximo 10% acima dela), não pelo preço que alguém encareceu comprando.
-- **Ações de empresas (v0.37.0, no lugar dos títulos):** Petroleira, Agrícola, Mineradora, Aviação e Construtora. 1% custa $12 em tempo normal; negocia-se de 5 em 5%, com a taxa de 3%. **O lucro sai de fatos:** nas três primeiras, o preço do recurso (oferta elevada a 2/3); na Aviação, os aviões derrubados nos últimos 30 s contra os últimos 3 min; na Construtora, o dinheiro posto em evoluções no último minuto contra os últimos 4 (em segundos da renda do mundo); entre 0,5 e 2 vezes. Preço = $12 × lucro^0,75 × (1 + 0,6 × parte que já tem dono). Dividendo: 6% dos $12 por minuto, vezes o lucro. Sem limite por pessoa: dá para ter a empresa inteira, cada vez mais cara. Potência eliminada larga as dela.
+- **Ações de empresas (v0.37.0, no lugar dos títulos):** Petroleira, Agrícola, Mineradora, Aviação e Construtora. 1% custa $12 em tempo normal; negocia-se de 5 em 5%, com a taxa de 3%. **O lucro sai de fatos:** nas três primeiras, o preço do recurso (oferta elevada a 2/3); na Aviação, os aviões derrubados nos últimos 30 s contra os últimos 3 min; na Construtora, o dinheiro posto em evoluções no último minuto contra os últimos 4 (em segundos da renda do mundo); entre 0,5 e 2 vezes. Preço = $12 × lucro^0,75 × (1 + 0,6 × parte que já tem dono). Dividendo: 6% dos $12 por minuto, vezes o lucro. **Lei antimonopólio (v0.38.0):** cada país tem no máximo 25% de cada empresa. Potência eliminada larga as dela.
 - **Acordos (só entre jogador e IA):** recursos principais diferentes e paz; abrir custa 45 s do que ele rende; cada um ganha 10% da renda do menor dos dois (de $0,2 a $2 por segundo); até 2; a IA evita atacar o parceiro (ele parece 10 aviões mais difícil). Só um ataque que **decola** contra o parceiro, a guerra ou a saída dele do jogo acabam com o acordo; refazer, só depois de 60 s.
-- **IAs:** compram na Bolsa o que lhes falta se o preço está até o normal (senão encomendam), vendem o que sobra de 0,98 para cima, compram até 0,92 com $130 sobrando e usam os recursos; com $100 sobrando e nada faltando, compram ações com o lucro até 1,05 (até 15% de cada empresa) e vendem acima de 1,4 ou no aperto. Sem sorteio. Apertada (dívida, ou atacada com menos de $100), vende nível até 20% abaixo do mercado.
+- **IAs:** compram na Bolsa o que lhes falta se o preço está até o normal (senão encomendam), vendem o que sobra de 0,98 para cima, compram até 0,92 com $130 sobrando e usam os recursos; com $100 sobrando e nada faltando, compram ações com o preço até 1,1 do normal (até 10% de cada empresa) e vendem de 1,35 para cima ou no aperto. Sem sorteio. Apertada (dívida, ou atacada com menos de $100), vende nível até 20% abaixo do mercado.
 - **Neblina:** as notícias e os preços revelam conquistas distantes, de propósito (é o noticiário).
 
 ### 16.2 Medido na v0.34.0 (números de então; grupos `B` e `BP` do `economia_sim.dart`; 6 jogadores, normal, só IAs)
@@ -964,3 +972,48 @@ Dentro do portão (completo de +5 a +15, casual positivo, cego até zero, só av
 
 ### 18.4 Tela
 Cada coisa numa linha só, com ícone no lugar de palavra; **o toque explica** no rodapé. Bolsa: preço, gráfico (o último ponto é o preço de agora: comprar ou vender mexe na linha na hora), o seu armazém (barra e ganho), o mundo (barra do que há à venda e os 2 últimos negócios dos rivais: carrinho = comprou, etiqueta = vendeu), Vender e Comprar, Usar (esvazia enquanto vale, ampulheta na espera). Investir: uma linha por empresa, com a barra na cor de cada dono, e os acordos num botão por potência. Trocas: uma linha por proposta; o selo virou polegar e porcentagem (em dinheiro, o dono lia como o que ia receber); "31/40" é o que você tem do que pedem; os preços de mercado foram para o rodapé. O guia e o ? encolheram junto.
+
+## 19. Ninguém concentra: mil à venda, descobertas e lei antimonopólio (v0.38.0, 31/12/2026)
+**Pedido do dono (decisão 27)**, com duas telas da v0.37.0. As regras de hoje estão no capítulo 16.1.
+
+### 19.1 O que estava errado (medido na v0.37.0)
+- **O número enganava:** o "10/50" do cartão era o armazém dele, e ao lado do que há à venda no mundo ele leu 1/5 dos minérios do mundo. O cartão agora mostra só o número do armazém, e a parte de cada um vai na barra do mundo.
+- **E a queixa era certa:** com 80 unidades à venda, o maior dono de um recurso tinha 30% dele no meio do tempo, 63% em 1 de cada 10 momentos e 76% nos piores (6 jogadores); com 15 jogadores, 18%, 49% e 67%. Com 15 a 18 jogadores, os rivais chegavam a ter uma empresa inteira.
+
+### 19.2 O que segura a concentração
+1. **Preço que sobe depressa:** cada lote custa 6% a mais que o anterior. Com o expoente 8 (8% por lote), quem investia ficou atrás de quem só evolui (−7,5 ± 7,2 pontos, medida curta, de 60 partidas); ficou o 6.
+2. **Oferta grande:** mil unidades. O armazém cheio de um país médio é 1/10 do mundo.
+3. **Descobertas:** segurar o recurso encarece, e caro o mundo acha mais. A 1ª versão escolhia o país mais longe da guerra e premiava quem estava ganhando; ficou o neutro ou quem menos produz.
+4. **Lei antimonopólio** nas empresas (25%), e rivais que olham o preço da ação antes de comprar (até 10%).
+
+### 19.3 Medido (`scripts/sim_rapida`)
+**Que parte de um recurso está com quem mais guarda dele** (no meio do tempo · em 1 de cada 10 momentos · nos piores):
+
+| Jogadores | v0.37.0 | v0.38.0 |
+|---|---|---|
+| 4 | 36% · 65% · 78% | 6% · 17% · 25% |
+| 6 | 30% · 63% · 76% | 7% · 18% · 25% |
+| 15 na v0.37.0, 18 na v0.38.0 | 18% · 49% · 67% | 4% · 18% · 21% |
+
+Com 6 jogadores, 12 partidas: à venda, de 935 a 1.182 de cada recurso; preço quase sempre entre 0,6 e 1,5 vez o normal; 6 descobertas em 20 min (a 1ª por volta dos 4 min e meio; de 55, 29 em país neutro, 22 de rival e 4 do jogador), e o mundo acaba com uns 1.070 de cada; ações compradas às cegas dão prejuízo em 32% das vezes (média +7%); 9 negócios de rivais e 3,4 notícias por minuto.
+
+**Quem vence** (normal; 240 partidas por jeito com 4 e com 6 jogadores, 100 com 18; pontos contra quem só evolui, ± o erro):
+
+| O que faz com o dinheiro | 4 jogadores | 6 jogadores | 18 jogadores |
+|---|---|---|---|
+| Só evolui | 54% | 33% | 7% |
+| Investe em tudo | 55% (−0,2 ± 3,0) | **46% (+9,2 ± 3,5)** | 7% (−3,0 ± 4,0) |
+| Investe de vez em quando | 56% (+0,6 ± 2,5) | **44% (+8,2 ± 2,8)** | 3% (0,0 ± 3,6) |
+| Compra sem olhar o preço | 54% (−1,0 ± 2,2) | 28% (−5,2 ± 2,6) | 1% (−2,0 ± 3,5) |
+| Só ações | não medido | 28% (−4,4 ± 2,6) | não medido |
+| Só aviões | não medido | 24% (−10,8 ± 2,8) | não medido |
+
+- **Com 6 jogadores**, dentro da meta do 17.7: ajuda e não decide. Quem investe em tudo lucra uns $990 por partida; de vez em quando, com 3 ou 4 toques por minuto, uns $460; quem compra sem olhar o preço perde uns $130, e perde em 98% das partidas.
+- **Com 4 jogadores, investir dá dinheiro (uns $830) e não muda quem vence.** O porquê não foi medido (hipótese: com poucos vizinhos a guerra decide antes). Dois consertos foram medidos (240 partidas) e recusados: encomendas mais seguidas com poucos rivais (−0,4 ± 3,1) e acordo mais barato de abrir (−6,7 ± 3,3).
+- **Com 18**, o lucro existe (uns $1.290), a vitória é rara para todos e a diferença não aparece em 100 partidas.
+- **Só ações não basta:** elas rendem ($730), mas o dinheiro posto nelas faz falta nas evoluções. É para o que sobra, como o guia diz.
+
+### 19.4 Aviões, mapa e barras
+- **3 aviões lado a lado:** para não engordar a fila, a distância entre os aviões ficou igual e o tempo entre os pousos subiu de 0,15 para 0,2 s (0,17 s nos ataques com mais de 80 aviões): 99 aviões pousam em 16 s (eram 12).
+- **Mapa do Economia:** no centro de cada país, só o símbolo do que ele produz (maior e com anel nos grandes produtores); o emblema do dono, pequeno, ao lado do número.
+- **Barras:** tudo com 40 de altura (o botão redondo); o toque vale numa faixa de 48.

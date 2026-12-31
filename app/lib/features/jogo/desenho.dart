@@ -8,18 +8,11 @@ void somarAviao(Path p, Offset c, Offset u, double tam) {
   p.addPolygon([c + f, cauda - l, c - f * 0.3, cauda + l], true);
 }
 
-/// Colunas da fileira para que os aviões de uma mesma coluna fiquem a ~9 px um do outro, se o grupo anda
-/// [porAviao] px entre um avião e o seguinte: 3 ou 4. No máximo 4 lado a lado (pedido do dono,
-/// 31/12/2026, com vídeo: 5 ainda viravam um tapete no fim da partida).
-int colunasDaFileira(double porAviao) => 3 * porAviao >= 9 ? 3 : 4;
+/// Aviões lado a lado numa fileira, no máximo (pedido do dono, 31/12/2026: eram 5, depois 4, agora 3).
+const int kColunasAviao = 3;
 
-/// Lugar do avião [k] numa fileira de [colunas], do meio para os lados, para formar um V: com 3 colunas,
-/// 0, −1, 1; com 4 não há coluna do meio, e os dois da frente vão lado a lado: −0,5, 0,5, −1,5, 1,5.
-double colunaDoAviao(int k, int colunas) {
-  final c = k % colunas, meio = colunas.isOdd;
-  final lado = meio ? ((c + 1) ~/ 2).toDouble() : c ~/ 2 + 0.5;
-  return (meio ? c.isOdd : c.isEven) ? -lado : lado;
-}
+/// Lugar do avião [k] na fileira, para formar um V: o do meio na frente, depois os dos lados (0, −1, 1).
+double colunaDoAviao(int k) => const [0.0, -1.0, 1.0][k % kColunasAviao];
 
 /// Seta grossa e translúcida de [de] até [para] (coordenadas de tela), como a do State.io.
 void desenharSeta(Canvas c, Offset de, Offset para, double largura, Color cor) {
@@ -143,6 +136,30 @@ final List<Path> _emblemas = [
     ..close(),
   // quadrado
   Path()..addRect(const Rect.fromLTRB(-0.8, -0.8, 0.8, 0.8)),
+  // coroa
+  Path()
+    ..moveTo(-1, -0.65)
+    ..lineTo(-0.45, 0)
+    ..lineTo(0, -0.95)
+    ..lineTo(0.45, 0)
+    ..lineTo(1, -0.65)
+    ..lineTo(0.8, 0.8)
+    ..lineTo(-0.8, 0.8)
+    ..close(),
+  // ampulheta
+  Path()
+    ..moveTo(-0.85, -0.95)
+    ..lineTo(0.85, -0.95)
+    ..lineTo(0.2, 0)
+    ..lineTo(0.85, 0.95)
+    ..lineTo(-0.85, 0.95)
+    ..lineTo(-0.2, 0)
+    ..close(),
+  // argola
+  Path()
+    ..fillType = PathFillType.evenOdd
+    ..addOval(const Rect.fromLTRB(-1, -1, 1, 1))
+    ..addOval(const Rect.fromLTRB(-0.45, -0.45, 0.45, 0.45)),
 ];
 
 Path _poligono(int lados, double raio) {
