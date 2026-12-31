@@ -883,11 +883,13 @@ Outras situações (120 partidas cada; vitórias de quem só evolui → completo
 | 2 rivais | 83% → 79% · 89% | −0,8 ± 3,3 | +6,7 ± 2,5 |
 | Difícil | 8% → 13% · 8% | +6,7 ± 3,9 | +0,8 ± 2,8 |
 | Aceitando alianças | 82% → 89% · 84% | +6,7 ± 4,2 | +3,3 ± 4,0 |
+| 9 rivais | 17% → 23% · 20% | +7,5 ± 4,0 | +3,3 ± 3,6 |
+| Fácil | 99% → 88% · 99% | −5,4 ± 1,5 | 0,0 ± 0,6 |
 
 - **Resposta ao dono:** sim, vale a pena, e pouco: de cada 100 partidas, quem investe vence umas 11 a mais que quem só evolui, e umas 16 a mais que quem só joga aviões. Mais da metade das partidas o investidor ainda perde ou não fecha: o Mercado não decide sozinho. E não pede dedicação: 4 toques por minuto já dão 9 dos 13 pontos.
 - **De onde vem a vantagem:** encomendas (+8,1 ± 3,0, 160 partidas), minérios (+3,3 ± 1,8), petróleo sem parar (+5,6 ± 3,3, 160), alimentos sem parar (+3,4 ± 2,9, 160), títulos (+1,3 ± 2,8, 160), vender nível (+2,0 ± 2,2, 160), comprar nível (−2,0 ± 3,3, 160: neutro), comprar na baixa e vender na alta (+3,1 ± 2,8, 160). As de 160 partidas são de antes de os minérios passarem de 5 para 3. Boa parte é vender o que os próprios países produzem em vez de deixar no armazém.
 - **Especular demais atrapalha:** com metade do dinheiro em recursos, a mesma estratégia rendeu menos (+3,4) que sem especular (+10,0); com um quarto, quase igual. Evoluir primeiro, aplicar o que sobra (está no guia).
-- **O acordo dá paz mais que dinheiro:** dos ~9 pontos do robô com acordos, ~7 aparecem mesmo sem o jogo mudar nada, só porque ele deixa dois vizinhos em paz; o acordo em si (dinheiro e a IA evitar o parceiro) vale 1 a 3. Lucro de $119 por partida, com prejuízo em 21% delas. **Com só 2 rivais ele atrasa a vitória:** quem faz paz com os dois não elimina ninguém.
+- **O acordo dá paz mais que dinheiro:** dos ~9 pontos do robô com acordos, ~7 aparecem mesmo sem o jogo mudar nada, só porque ele deixa dois vizinhos em paz; o acordo em si (dinheiro e a IA evitar o parceiro) vale 1 a 3. Lucro de $119 por partida, com prejuízo em 21% delas. **Com só 2 rivais, ou no fácil, ele atrasa a vitória:** o robô deixa os parceiros por último e 12% das partidas do fácil passam de 25 min sem fim (nenhuma é perdida).
 - **Trocas entre aliados** (com alianças aceitas): comprar aviões sem parar dá +3,1 ± 2,9; não decide.
 
 ### 17.5 Quantidade de informação
@@ -897,4 +899,4 @@ Por minuto de jogo: 3,3 notícias (4 com acordos) e 2,5 avisos de diplomacia e M
 Regras no capítulo 16.1. Tela: preços, armazém e encomenda na faixa do mapa; 10, 50 ou máximo por toque; botões que dizem o que vai acontecer; Trocas no estilo escuro, "Trocar agora", tocar no símbolo põe o preço da IA, "$43 a menos que construir"; quanto rende cada título e acordo; setas entre os países e minérios no painel de evoluir.
 
 ### 17.7 Metas para as próximas mudanças
-No `mercado_valor_sim`, 160 partidas por jeito: completo de +5 a +15 pontos, casual positivo, às cegas no zero ou abaixo, só aviões abaixo de zero. Acima de +15, virou determinante. **Não medido:** contra humano; 9 ou mais jogadores; fácil.
+No `mercado_valor_sim`, 160 partidas por jeito: completo de +5 a +15 pontos, casual positivo, às cegas no zero ou abaixo, só aviões abaixo de zero. Acima de +15, virou determinante. **Não medido:** contra humano; mais de 10 jogadores.
