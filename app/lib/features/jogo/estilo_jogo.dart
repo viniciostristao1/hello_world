@@ -22,6 +22,9 @@ const Color kB24 = Color(0x3DFFFFFF);
 const Color kB12 = Color(0x1FFFFFFF);
 const Color kB08 = Color(0x14FFFFFF);
 
+/// Fundo da caixa que diz "dá para fechar" (a proposta montada que alguma IA aceita).
+const Color kCaixaVerde = Color(0x472FBF71);
+
 /// Ícone e cor de cada recurso da Bolsa (Economia), na janela, na faixa e no mapa.
 const Map<Recurso, IconData> iconeRecurso = {
   Recurso.petroleo: Icons.local_gas_station,

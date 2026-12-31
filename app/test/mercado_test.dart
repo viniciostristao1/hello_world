@@ -1190,13 +1190,14 @@ void main() {
           reason: 'para você é o 1º: 122',
         );
         e.niveis[Evolucao.fabrica]![bra] = 1;
+        // v0.35.0: com pressa, ela vende até 20% abaixo do mercado
         expect(
           p.querPara(x, kJogador).qtd,
-          245,
-          reason: 'o seu 2º: 288 × 0,85',
+          196,
+          reason: 'o seu 2º: 288 × 0,85 × 0,8',
         );
         expect(p.aceitarProposta(x.id, kJogador), RespostaMercado.trocou);
-        expect(e.dinheiro[kJogador], 1000 - 245);
+        expect(e.dinheiro[kJogador], 1000 - 196);
         expect(e.nivel(Evolucao.fabrica, bra), 2);
       },
     );

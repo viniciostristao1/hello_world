@@ -262,13 +262,16 @@ extension RegrasMercado on Partida {
       : ganhoNoMercado(da: querPara(x, kJogador), recebe: x.da, outro: x.de);
 
   /// O que [f] daria ao aceitar [x]: o [Proposta.quer], ou, na venda de nível "a preço de mercado",
-  /// o preço de mercado para [f] (nunca abaixo do pedido).
+  /// o preço de mercado para [f] com o desconto da pressa (nunca abaixo do pedido).
   Oferta querPara(Proposta x, int f) {
     if (!x.aMercado || !x.da.item.nivel) return x.quer;
     final m = precoNivelPara(f, x.da.item.evolucao!);
     return Oferta(
       ItemMercado.dinheiro,
-      math.max(x.quer.qtd, m == null ? 0 : (m - 1e-9).ceil()),
+      math.max(
+        x.quer.qtd,
+        m == null ? 0 : (m * (1 - _em.p.descontoPressa) - 1e-9).ceil(),
+      ),
     );
   }
 
@@ -759,8 +762,8 @@ extension RegrasMercado on Partida {
   }
 
   /// [f] aceita a proposta [id]: as duas partes passam (dinheiro e níveis na hora; aviões voando),
-  /// e o preço de mercado anda (`_moverIndice`).
-  RespostaMercado aceitarProposta(int id, int f) {
+  /// e o preço de mercado anda (`_moverIndice`). [avisar]: a IA que aceita a do jogador vira aviso.
+  RespostaMercado aceitarProposta(int id, int f, {bool avisar = true}) {
     final i = _em.propostas.indexWhere((p) => p.id == id);
     if (i < 0) return RespostaMercado.naoExiste;
     final p = _em.propostas[i];
@@ -778,12 +781,32 @@ extension RegrasMercado on Partida {
     _em.mercadoAte[Partida._chave(p.de, f)] = tempo + _em.p.esperaMercado;
     _em.trocas[p.de]++;
     _em.trocas[f]++;
-    if (p.de == kJogador) {
+    if (p.de == kJogador && avisar) {
       _em.eventosMercado.add(
         EventoMercado(TipoEventoMercado.aceita, tempo, f, p),
       );
     }
     return RespostaMercado.trocou;
+  }
+
+  /// A IA que fecharia já a troca em que o jogador dá [da] e recebe [quer] (v0.35.0); nulo = ninguém
+  /// agora, e a proposta espera na mesa.
+  int? quemFecha(Oferta da, Oferta quer) {
+    for (final f in previaProposta(da, quer).aceitam) {
+      if (esperaMercado(kJogador, f) == 0) return f;
+    }
+    return null;
+  }
+
+  /// Fecha na hora a proposta que o jogador acabou de pôr na mesa (antes, era esperar a vez da IA).
+  /// Devolve com quem.
+  int? fecharAgora() {
+    final x = _em.propostas.lastWhere((p) => p.de == kJogador);
+    final f = quemFecha(x.da, x.quer);
+    return f != null &&
+            aceitarProposta(x.id, f, avisar: false) == RespostaMercado.trocou
+        ? f
+        : null;
   }
 
   void _transferir(int de, int para, Oferta o) {
@@ -870,7 +893,8 @@ extension RegrasMercado on Partida {
       // reserva (plano §15.5b): sem o dinheiro reservado (a dívida tem prioridade), a proposta
       // mais nova que dá dinheiro sai
       for (var f = 0; f < faccoes; f++) {
-        while (_em.dinheiro[f] + 1e-6 < reservadoDinheiro(f)) {
+        while (reservadoDinheiro(f) > 0 &&
+            _em.dinheiro[f] + 1e-6 < reservadoDinheiro(f)) {
           final p = _em.propostas.lastWhere(
             (x) => x.de == f && x.da.item == ItemMercado.dinheiro,
           );
@@ -968,7 +992,10 @@ extension RegrasMercado on Partida {
               ItemMercado.dinheiro,
               math.max(
                 quer.qtd,
-                ((precoNivelPara(g, da.item.evolucao!) ?? 0) - 1e-9).ceil(),
+                ((precoNivelPara(g, da.item.evolucao!) ?? 0) *
+                            (1 - _em.p.descontoPressa) -
+                        1e-9)
+                    .ceil(),
               ),
             )
           : quer;
@@ -1035,7 +1062,8 @@ extension RegrasMercado on Partida {
     }
     final aperto =
         _em.divida[f] != null && _em.dinheiro[f] < _em.divida[f]!.devido;
-    if (aperto) {
+    // atacada e sem caixa, também vende para se defender (v0.35.0)
+    if (aperto || (ameacada && livre < _em.p.caixaBaixo)) {
       for (final item in [ItemMercado.fabrica, ItemMercado.infra]) {
         final um = Oferta(item, 1);
         se(

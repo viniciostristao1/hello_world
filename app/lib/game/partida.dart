@@ -309,10 +309,11 @@ class EstadoTerritorio {
 }
 
 /// Intervalo (s) entre um avião e o seguinte do mesmo grupo: 0,12 s, menor nos grupos grandes para a
-/// fila inteira caber em [kFilaMax] s (99 aviões: 0,08 s), nunca abaixo de 0,05 s.
+/// fila inteira caber em [kFilaMax] s, nunca abaixo de 0,10 s: com no máximo 5 lado a lado (pedido do
+/// dono, 31/12/2026), mais rápido que isso vira borrão (99 aviões: 12 s; 300: 30 s).
 const double kPassoAviao = 0.12;
-const double kPassoAviaoMin = 0.05;
-const double kFilaMax = 8;
+const double kPassoAviaoMin = 0.10;
+const double kFilaMax = 12;
 
 /// Um grupo de aviões em voo entre dois territórios. Cada avião vale 1 e tem a sua posição: saem em
 /// fila, um a cada [passo] segundos, voam todos à mesma velocidade e chegam um a um (v0.33.0).
@@ -430,12 +431,17 @@ class Partida {
   /// Tipos de território, neblina e número com defesa: Realista e Economia.
   bool get _herdaTipos => realista || economia;
 
-  /// Economia da partida (nula fora do modo Economia).
   /// O que cada território produz (Economia).
   late final List<Recurso> _recursos = [
     for (final t in mundo.territorios) recursoPorId(t.id),
   ];
 
+  /// Os grandes produtores da Bolsa ([kGrandesProdutores]).
+  late final List<bool> _grandes = [
+    for (final t in mundo.territorios) kGrandesProdutores.contains(t.id),
+  ];
+
+  /// Economia da partida (nula fora do modo Economia).
   late final EstadoEconomia? eco = economia
       ? EstadoEconomia(faccoes, estado.length)
       : null;
@@ -767,6 +773,7 @@ class Partida {
   void _decolar(int origem, int destino, int quantidade, {int? entrega}) {
     final e = estado[origem];
     e.tropas -= quantidade;
+    if (economia) _ataqueContra(e.dono, estado[destino].dono);
     esquadroes.add(
       Esquadrao(
         origem: origem,
@@ -1410,7 +1417,9 @@ class Partida {
         }
         if (n.defende && _agrideDe(dono, f)) pts -= 12; // retalia quem a ataca
         // quem lucra com um acordo comercial prefere outro alvo (v0.34.0)
-        if (economia && temAcordo(f, dono)) pts += 15;
+        if (economia && temAcordo(f, dono)) {
+          pts += NumerosBolsa.evitaParceiro;
+        }
       }
       if (pts < melhor) {
         melhor = pts;

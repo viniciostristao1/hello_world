@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'ajuda.dart';
 
-/// Bolsa de recursos, notícias, títulos e acordos do modo Economia (v0.34.0; plano §16).
+/// Bolsa de recursos, notícias, encomendas, títulos e acordos do modo Economia (v0.34.0; revista na
+/// v0.35.0; plano §16 e §17).
 void main() {
   final mundo = carregarMundoEconomiaDeTeste();
   final bra = idx(mundo, 'BRA'), sau = idx(mundo, 'SAU');
@@ -60,6 +61,27 @@ void main() {
     expect(p.recursoDe(bra), ali);
   });
 
+  test('os nove grandes produtores existem, três de cada recurso, e mexem mais '
+      'no preço', () {
+    final p = nova();
+    final grandes = mundo.jogaveis.where(p.grandeProdutor).toList();
+    expect(grandes, hasLength(9));
+    for (final r in Recurso.values) {
+      expect(grandes.where((i) => p.recursoDe(i) == r), hasLength(3));
+    }
+    double alta(int i) {
+      final q = nova();
+      tomar(q, i);
+      return q.bolsa.indice(pet);
+    }
+
+    // os dois são do mesmo tipo e produzem petróleo; só a Arábia é grande
+    final iran = idx(mundo, 'IRN');
+    expect(p.tipo(sau), p.tipo(iran));
+    expect(p.grandeProdutor(iran), isFalse);
+    expect(alta(sau) - 1, greaterThan(2 * (alta(iran) - 1)));
+  });
+
   test('começa no preço normal; sem fato nenhum, o preço e as notícias não '
       'mudam', () {
     final p = nova();
@@ -83,7 +105,7 @@ void main() {
     expect(n.tipo, TipoNoticia.conquista);
     expect(n.recurso, pet);
     expect(n.territorio, sau);
-    expect(n.valor, greaterThan(0.07));
+    expect(n.valor, greaterThan(NumerosBolsa.minNoticia));
     passar(p, 70);
     expect(p.bolsa.indice(pet), closeTo(1, 0.02));
   });
@@ -168,8 +190,35 @@ void main() {
     );
   });
 
-  test('usar: petróleo acelera os aviões que saem, alimentos trazem o povo, '
-      'minérios barateiam uma evolução', () {
+  test('comprar ou vender vários lotes de uma vez dá a mesma conta que um por '
+      'um', () {
+    final p = nova();
+    final e = p.eco!;
+    e.dinheiro[kJogador] = 1000;
+    final c = p.contaDaCompra(kJogador, pet, 3);
+    expect(c.lotes, 3);
+    for (var k = 0; k < 3; k++) {
+      expect(p.comprarRecurso(kJogador, pet), ok);
+    }
+    expect(e.dinheiro[kJogador], closeTo(1000 - c.valor, 1e-6));
+    final v = p.contaDaVenda(kJogador, pet, 999);
+    expect(v.lotes, 3, reason: 'só o que tem');
+    for (var k = 0; k < 3; k++) {
+      expect(p.venderRecurso(kJogador, pet), ok);
+    }
+    expect(e.dinheiro[kJogador], closeTo(1000 - c.valor + v.valor, 1e-6));
+    // o que cabe no armazém e o que o dinheiro paga
+    e.dinheiro[kJogador] = 1e6;
+    expect(
+      p.contaDaCompra(kJogador, pet, 999).lotes,
+      p.armazemDe(kJogador) ~/ NumerosBolsa.lote,
+    );
+    e.dinheiro[kJogador] = 130;
+    expect(p.contaDaCompra(kJogador, pet, 999).lotes, 2);
+  });
+
+  test('usar: petróleo acelera os aviões que saem, alimentos trazem o povo e '
+      'aumentam a renda, minérios barateiam uma evolução', () {
     final p = nova();
     final e = p.eco!;
     p.bolsa.estoque[kJogador].fillRange(0, 3, 40);
@@ -184,20 +233,181 @@ void main() {
       closeTo(NumerosBolsa.fatorCombustivel, 1e-9),
     );
 
-    expect(p.usarRecurso(kJogador, ali), RespostaBolsa.semEfeito);
-    e.povo[bra] = 0.4;
+    p.producaoVivo = 1;
+    e.povo[bra] = 1;
+    final renda = p.rendaDe(kJogador);
     expect(p.usarRecurso(kJogador, ali), ok);
-    expect(e.povo[bra], closeTo(0.65, 1e-9));
-    expect(p.estoqueDe(kJogador, ali), 20);
+    expect(
+      p.rendaDe(kJogador) / renda,
+      closeTo(1 + NumerosBolsa.rendaAlimento, 1e-9),
+    );
+    expect(p.estoqueDe(kJogador, ali), 40 - NumerosBolsa.gastoAlimentos);
+    final q = nova();
+    q.bolsa.estoque[kJogador][ali.index] = 40;
+    q.eco!.povo[bra] = 0.4;
+    expect(q.usarRecurso(kJogador, ali), ok);
+    expect(q.eco!.povo[bra], closeTo(0.4 + NumerosBolsa.povoPorUso, 1e-9));
 
     final cheio = e.custo(Evolucao.fabrica, bra)!;
     expect(p.usarRecurso(kJogador, mine), ok);
+    expect(p.estoqueDe(kJogador, mine), 40 - NumerosBolsa.gastoMinerios);
+    expect(p.usarRecurso(kJogador, mine), RespostaBolsa.jaAtivo);
     final menor = p.custoPara(kJogador, Evolucao.fabrica, bra)!;
-    expect(menor, (cheio * 0.7).round());
+    expect(menor, (cheio * (1 - NumerosBolsa.descontoMinerios)).round());
     e.dinheiro[kJogador] = menor.toDouble();
     expect(p.evoluir(bra, Evolucao.fabrica, kJogador), isTrue);
     expect(e.dinheiro[kJogador], closeTo(0, 1e-9));
     expect(p.bolsa.desconto[kJogador], isFalse, reason: 'vale uma vez');
+  });
+
+  test('minérios: no preço normal, custam menos do que poupam até na evolução '
+      'mais barata', () {
+    const p = ParametrosEconomia();
+    final custo =
+        NumerosBolsa.gastoMinerios * mine.base * (1 + NumerosBolsa.taxa);
+    for (final e in Evolucao.values) {
+      expect(
+        p.custos(e).first * NumerosBolsa.descontoMinerios,
+        greaterThan(custo),
+        reason: e.nome,
+      );
+    }
+  });
+
+  test('o armazém vale o que renderia vendido agora', () {
+    final p = nova();
+    p.bolsa.estoque[kJogador].setAll(0, [10, 25.9, 0]);
+    expect(
+      p.valorDoArmazem(kJogador),
+      closeTo(
+        (10 * p.bolsa.preco(pet) + 25 * p.bolsa.preco(ali)) *
+            (1 - NumerosBolsa.taxa),
+        1e-9,
+      ),
+    );
+  });
+
+  test('petróleo e alimentos esperam um pouco antes de valer de novo', () {
+    final p = nova();
+    p.bolsa.estoque[kJogador].fillRange(0, 3, 40);
+    expect(p.podeUsar(kJogador, pet), ok, reason: 'a 1ª vez não espera');
+    expect(p.usarRecurso(kJogador, pet), ok);
+    expect(
+      p.restaDoUso(kJogador, pet),
+      closeTo(NumerosBolsa.segundosCombustivel, 1e-9),
+    );
+    passar(p, NumerosBolsa.segundosCombustivel + 0.2);
+    expect(p.podeUsar(kJogador, pet), RespostaBolsa.aguarde);
+    expect(p.podeUsar(kJogador, ali), ok, reason: 'cada um tem a sua espera');
+    passar(p, NumerosBolsa.esperaUso);
+    expect(p.podeUsar(kJogador, pet), ok);
+  });
+
+  test('petróleo e alimentos gastam mais quando você tem mais países', () {
+    final p = nova();
+    expect(p.contagem[kJogador], 1);
+    expect(p.gastoDe(kJogador, pet), NumerosBolsa.gastoPetroleo);
+    expect(p.gastoDe(kJogador, ali), NumerosBolsa.gastoAlimentos);
+    var faltam = NumerosBolsa.paisesPorUso;
+    for (final i in mundo.jogaveis.where((i) => p.estado[i].dono == kNeutro)) {
+      if (faltam-- == 0) break;
+      p.estado[i].dono = kJogador;
+    }
+    p.recontarParaTeste();
+    expect(p.contagem[kJogador], NumerosBolsa.paisesPorUso + 1);
+    expect(p.gastoDe(kJogador, pet), 2 * NumerosBolsa.gastoPetroleo);
+    expect(p.gastoDe(kJogador, ali), 2 * NumerosBolsa.gastoAlimentos);
+    expect(
+      p.gastoDe(kJogador, mine),
+      NumerosBolsa.gastoMinerios,
+      reason: 'minérios valem para uma evolução só',
+    );
+  });
+
+  group('encomendas', () {
+    /// A IA 1 com o povo baixo, dinheiro e nada no armazém.
+    Partida comPressa() {
+      final p = nova();
+      final e = p.eco!;
+      p.avancar(e.p.inicioPropostasIA);
+      for (final i in mundo.jogaveis) {
+        if (p.estado[i].dono == 1) e.povo[i] = 0.4;
+      }
+      e.dinheiro[1] = 150;
+      p.bolsa.estoque[1].fillRange(0, 3, 0);
+      p.bolsaIAParaTeste(1);
+      return p;
+    }
+
+    test('a IA com o povo baixo encomenda alimentos, paga acima da Bolsa e '
+        'separa o dinheiro', () {
+      final p = comPressa();
+      final x = p.bolsa.encomendas.single;
+      expect([x.de, x.recurso, x.qtd], [1, ali, NumerosBolsa.gastoAlimentos]);
+      expect(
+        x.paga,
+        (p.bolsa.preco(ali) * x.qtd * (1 + NumerosBolsa.premioEncomenda))
+            .ceil(),
+      );
+      expect(p.eco!.dinheiro[1], closeTo(150 - x.paga, 1e-9));
+      expect(p.ganhoDaEncomenda(x), greaterThan(0));
+      p.bolsaIAParaTeste(1);
+      expect(p.bolsa.encomendas, hasLength(1), reason: 'uma por IA');
+    });
+
+    test('minérios: encomenda um lote, para mais de uma evolução', () {
+      final p = nova();
+      p.avancar(p.eco!.p.inicioPropostasIA);
+      p.eco!.dinheiro[1] = NumerosBolsa.caixaParaMinerios + 200;
+      p.bolsa.estoque[1].fillRange(0, 3, 0);
+      p.bolsaIAParaTeste(1);
+      final x = p.bolsa.encomendas.single;
+      expect([x.recurso, x.qtd], [mine, NumerosBolsa.lote]);
+      p.bolsa.estoque[kJogador][mine.index] = 10;
+      expect(p.entregar(x), ok);
+      expect(p.bolsa.desconto[1], isTrue);
+      expect(
+        p.estoqueDe(1, mine),
+        NumerosBolsa.lote - NumerosBolsa.gastoMinerios,
+      );
+    });
+
+    test('entregar: precisa ter, recebe o dinheiro, e a IA usa o recurso', () {
+      final p = comPressa();
+      final e = p.eco!, x = p.bolsa.encomendas.single;
+      expect(p.entregar(x), RespostaBolsa.semEstoque);
+      e.dinheiro[kJogador] = 500;
+      expect(p.comprarRecurso(kJogador, ali), ok);
+      expect(p.comprarRecurso(kJogador, ali), ok);
+      final antes = e.dinheiro[kJogador];
+      final ia = paisDa(p, 1), povo = e.povo[ia];
+      expect(p.entregar(x), ok);
+      expect(e.dinheiro[kJogador], closeTo(antes + x.paga, 1e-9));
+      expect(p.estoqueDe(kJogador, ali), 0);
+      expect(e.povo[ia], greaterThan(povo));
+      expect(p.bolsa.encomendas, isEmpty);
+      // comprou na Bolsa e entregou: o lucro é o que sobrou no bolso
+      expect(p.bolsa.lucro, closeTo(e.dinheiro[kJogador] - 500, 1e-6));
+      expect(p.bolsa.lucro, greaterThan(0));
+      expect(p.entregar(x), isNot(ok), reason: 'uma vez só');
+    });
+
+    test('sem entrega no prazo, ou com guerra, sai da mesa e o dinheiro '
+        'volta', () {
+      for (final guerra in [false, true]) {
+        final p = comPressa();
+        if (guerra) {
+          p.declararGuerra(kJogador, 1);
+          p.avancar(0.1);
+        } else {
+          p.avancar(NumerosBolsa.prazoEncomenda - 1);
+          expect(p.bolsa.encomendas, hasLength(1));
+          p.avancar(1.1);
+        }
+        expect(p.bolsa.encomendas, isEmpty);
+        expect(p.eco!.dinheiro[1], closeTo(150, 1e-6));
+      }
+    });
   });
 
   test(
@@ -247,7 +457,13 @@ void main() {
     p.estado[sau].dono = 1;
     p.recontarParaTeste();
     expect(p.recursoPrincipal(1), pet);
+    p.eco!.dinheiro[kJogador] = 0;
+    expect(p.fecharAcordo(1), RespostaBolsa.semDinheiro);
+    p.eco!.dinheiro[kJogador] = 100;
+    final custo = p.custoDoAcordo(1);
     expect(p.fecharAcordo(1), ok);
+    expect(p.eco!.dinheiro[kJogador], closeTo(100 - custo, 1e-9));
+    expect(p.bolsa.lucro, closeTo(-custo, 1e-9), reason: 'rende depois');
     expect(p.temAcordo(1, kJogador), isTrue);
     final j = p.eco!.dinheiro[kJogador], d = p.eco!.dinheiro[1];
     passar(p, 1);
@@ -258,6 +474,47 @@ void main() {
     expect(p.bolsa.acordos, isEmpty);
     expect(p.bolsa.noticias.last.tipo, TipoNoticia.acordoRompido);
     expect(p.fecharAcordo(1), isNot(ok));
+  });
+
+  test('acordo: só acaba com ataque lançado contra o parceiro, não com aviões '
+      'cujo alvo mudou de dono no caminho', () {
+    Partida comAcordo() {
+      final p = nova();
+      p.estado[paisDa(p, 1)].dono = kNeutro;
+      p.estado[sau].dono = 1;
+      p.recontarParaTeste();
+      p.eco!.dinheiro[kJogador] = 100;
+      expect(p.fecharAcordo(1), ok);
+      return p;
+    }
+
+    final p = comAcordo();
+    final livre = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro);
+    p.estado[sau].tropas = 40;
+    p.enviar([sau], livre, 1);
+    p.estado[livre].dono = kJogador; // você chegou antes
+    p.recontarParaTeste();
+    passar(p, 1);
+    expect(p.temAcordo(kJogador, 1), isTrue);
+    p.estado[sau].tropas = 40;
+    p.enviar([sau], bra, 1);
+    expect(p.temAcordo(kJogador, 1), isFalse, reason: 'ela atacou você');
+    expect(p.bolsa.noticias.last.tipo, TipoNoticia.acordoRompido);
+    expect(p.bolsa.noticias.last.valor, 2);
+
+    final q = comAcordo();
+    q.estado[bra].tropas = 40;
+    q.enviar([bra], sau, kJogador);
+    expect(q.temAcordo(kJogador, 1), isFalse);
+    expect(q.bolsa.noticias.last.valor, 1, reason: 'você atacou');
+
+    // o parceiro saiu do jogo: a notícia não pode dizer que houve guerra
+    final r = comAcordo();
+    r.estado[sau].dono = 2;
+    r.recontarParaTeste();
+    passar(r, 0.2);
+    expect(r.temAcordo(kJogador, 1), isFalse);
+    expect(r.bolsa.noticias.last.valor, 3);
   });
 
   test('acordo com quem produz o mesmo que você não sai', () {
@@ -276,11 +533,27 @@ void main() {
     p.eco!.dinheiro[kJogador] = 900;
     p.comprarRecurso(kJogador, pet);
     p.comprarTitulo(1);
+    p.bolsa.estoque[kJogador][ali.index] = 40;
+    expect(p.usarRecurso(kJogador, ali), ok);
     passar(p, 5);
+    p.bolsa.encomendas.add(Encomenda(2, mine, 5, 60, p.tempo + 30));
     final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
     final q = Partida.deJson(mundo, j)!;
     expect(jsonEncode(q.bolsa.toJson()), jsonEncode(p.bolsa.toJson()));
-    ((j['eco'] as Map<String, dynamic>)).remove('bolsa');
+    expect(q.bolsa.encomendas.single.recurso, mine);
+    // salvo pela v0.34.0: sem o comprado, os alimentos usados e as encomendas
+    final eco = j['eco'] as Map<String, dynamic>;
+    final velha = eco['bolsa'] as Map<String, dynamic>;
+    for (final k in ['cp', 'ali', 'enc', 'espE']) {
+      expect(velha.remove(k), isNotNull, reason: k);
+    }
+    final m = Partida.deJson(mundo, j)!;
+    expect(m.estoqueDe(kJogador, pet), 10);
+    expect(m.bolsa.encomendas, isEmpty);
+    expect(m.podeUsar(kJogador, ali), ok);
+    passar(m, 1);
+    // de antes da Bolsa
+    eco.remove('bolsa');
     final v = Partida.deJson(mundo, j)!;
     expect(v.estoqueDe(kJogador, pet), 0);
     expect(v.bolsa.indice(pet), 1);

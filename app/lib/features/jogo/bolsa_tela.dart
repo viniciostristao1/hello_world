@@ -3,11 +3,14 @@ part of 'jogo_screen.dart';
 // A Bolsa na tela (v0.34.0; regras em `game/bolsa.dart`): a janela do Mercado com três abas (Bolsa,
 // Trocas, Investir) e a faixa de preços e notícias em cima do mapa.
 
-/// Para que serve gastar o recurso.
-String _efeitoDe(Recurso r) => switch (r) {
+/// Para que serve gastar o recurso. Os alimentos dizem quanto rendem, para comparar com vender.
+String _efeitoDe(Partida p, Recurso r) => switch (r) {
   Recurso.petroleo =>
     'aviões +${_pct(NumerosBolsa.fatorCombustivel - 1)} por ${NumerosBolsa.segundosCombustivel.round()} s',
-  Recurso.alimentos => 'povo +${_pct(NumerosBolsa.povoPorUso)}',
+  Recurso.alimentos =>
+    'povo +${_pct(NumerosBolsa.povoPorUso)}, renda '
+        '${p.restaDoUso(kJogador, r) > 0 ? '+${_pct(NumerosBolsa.rendaAlimento)}' : '+${_dinheiro(p.rendaDe(kJogador) * NumerosBolsa.rendaAlimento * NumerosBolsa.segundosAlimento)}'}'
+        ' em ${NumerosBolsa.segundosAlimento.round()} s',
   Recurso.minerios => 'evolução −${_pct(NumerosBolsa.descontoMinerios)}',
 };
 
@@ -49,11 +52,19 @@ String textoDaNoticia(Partida p, Noticia n) {
     case TipoNoticia.calote:
       return '${nomeDe(n.faccao!)} fora do jogo: seus títulos (${_dinheiro(n.valor)}) se perderam';
     case TipoNoticia.acordoRompido:
-      return 'Acabou a paz: o acordo comercial com ${nomeDe(n.faccao!)} foi rompido';
+      final quem = nomeDe(n.faccao!);
+      return switch (n.valor) {
+        1 => 'Você atacou $quem: o acordo comercial acabou',
+        2 => '$quem atacaram você: o acordo comercial acabou',
+        3 => '$quem fora do jogo: o acordo comercial acabou',
+        _ => 'Guerra com $quem: o acordo comercial acabou',
+      };
   }
 }
 
-/// Em cima do mapa: a notícia por 7 s e, no resto do tempo, os três preços. O toque abre o Mercado.
+/// Em cima do mapa: a notícia por 7 s e, no resto do tempo, os três preços, quanto vale o seu armazém e o
+/// que está valendo (petróleo e alimentos usados). O toque abre a Bolsa. Ao lado, a encomenda na mesa (a que você já
+/// pode entregar primeiro); o toque nela abre as Trocas.
 class _FaixaBolsa extends StatelessWidget {
   const _FaixaBolsa({
     required this.partida,
@@ -65,72 +76,134 @@ class _FaixaBolsa extends StatelessWidget {
   final Partida partida;
   final Listenable repaint;
   final double Function() velocidade;
-  final VoidCallback? aoTocar;
+  final void Function(_Aba) aoTocar;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: kHudFundo,
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: repaint,
+    builder: (context, _) {
+      final e = partida.bolsa.encomendas;
+      final x =
+          e
+              .where((x) => partida.podeEntregar(x) == RespostaBolsa.feito)
+              .firstOrNull ??
+          e.firstOrNull;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _pilula(
+            const Key('faixa_bolsa'),
+            kHudFundo,
+            () => aoTocar(_Aba.bolsa),
+            _precosOuNoticia(),
+          ),
+          if (x != null) ...[
+            const SizedBox(width: 6),
+            _pilula(
+              const Key('faixa_encomenda'),
+              partida.podeEntregar(x) == RespostaBolsa.feito
+                  ? const Color(0xE61E7A48)
+                  : const Color(0xE67A5600),
+              () => aoTocar(_Aba.trocas),
+              [
+                Icon(
+                  iconeRecurso[x.recurso],
+                  size: 16,
+                  color: corRecurso[x.recurso],
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${nomeDe(x.de)} pagam \$${x.paga} por ${x.qtd}',
+                  style: estiloJogo(12.5),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    },
+  );
+
+  Widget _pilula(
+    Key chave,
+    Color cor,
+    VoidCallback aoTocar,
+    List<Widget> dentro,
+  ) => Material(
+    color: cor,
     shape: const StadiumBorder(side: BorderSide(color: kB24, width: 1.5)),
     child: InkWell(
-      key: const Key('faixa_bolsa'),
+      key: chave,
       customBorder: const StadiumBorder(),
       onTap: aoTocar,
       child: Container(
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: AnimatedBuilder(
-          animation: repaint,
-          builder: (context, _) {
-            final b = partida.bolsa;
-            final n = b.noticias.lastOrNull;
-            if (n != null && (partida.tempo - n.em) / velocidade() < 7) {
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    n.recurso == null
-                        ? Icons.campaign
-                        : iconeRecurso[n.recurso],
-                    size: 17,
-                    color: n.recurso == null
-                        ? kVermelho
-                        : corRecurso[n.recurso],
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    textoDaNoticia(partida, n),
-                    key: const Key('noticia'),
-                    style: estiloJogo(12.5, peso: FontWeight.w800),
-                  ),
-                ],
-              );
-            }
-            final resta = b.combustivelAte[kJogador] - partida.tempo;
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final r in Recurso.values) ...[
-                  if (r.index > 0) const SizedBox(width: 12),
-                  Icon(iconeRecurso[r], size: 16, color: corRecurso[r]),
-                  const SizedBox(width: 4),
-                  Text(
-                    _centavos(b.preco(r)),
-                    style: estiloJogo(12.5, cor: _corVariacao(b.indice(r))),
-                  ),
-                ],
-                if (resta > 0) ...[
-                  const SizedBox(width: 12),
-                  const Icon(Icons.speed, size: 16, color: kLaranja),
-                  const SizedBox(width: 3),
-                  Text(_mmss(resta), style: estiloJogo(12.5)),
-                ],
-              ],
-            );
-          },
-        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: dentro),
       ),
     ),
   );
+
+  List<Widget> _precosOuNoticia() {
+    final b = partida.bolsa;
+    final n = b.noticias.lastOrNull;
+    // quem tem o recurso vê logo que é com ele
+    final tem = n?.recurso == null
+        ? 0
+        : partida.estoqueDe(kJogador, n!.recurso!);
+    // "voltou ao normal" só interessa a quem tem (na aba Bolsa, aparece sempre)
+    if (n != null &&
+        (partida.tempo - n.em) / velocidade() < 7 &&
+        (n.tipo != TipoNoticia.normalizou || tem >= NumerosBolsa.lote)) {
+      return [
+        Icon(
+          n.recurso == null ? Icons.campaign : iconeRecurso[n.recurso],
+          size: 17,
+          color: n.recurso == null ? kVermelho : corRecurso[n.recurso],
+        ),
+        const SizedBox(width: 6),
+        Text(
+          textoDaNoticia(partida, n),
+          key: const Key('noticia'),
+          style: estiloJogo(12.5, peso: FontWeight.w800),
+        ),
+        if (tem >= NumerosBolsa.lote) ...[
+          const SizedBox(width: 8),
+          Text('você tem $tem', style: estiloJogo(12.5, cor: kLaranja)),
+        ],
+      ];
+    }
+    return [
+      for (final r in Recurso.values) ...[
+        if (r.index > 0) const SizedBox(width: 12),
+        Icon(iconeRecurso[r], size: 16, color: corRecurso[r]),
+        const SizedBox(width: 4),
+        Text(
+          _centavos(b.preco(r)),
+          style: estiloJogo(12.5, cor: _corVariacao(b.indice(r))),
+        ),
+      ],
+      // o que o seu armazém vale agora: dinheiro parado até você vender ou usar
+      const SizedBox(width: 12),
+      const Icon(Icons.inventory_2, size: 15, color: kB70),
+      const SizedBox(width: 4),
+      Text(
+        _dinheiro(partida.valorDoArmazem(kJogador)),
+        key: const Key('faixa_armazem'),
+        style: estiloJogo(12.5),
+      ),
+      for (final (icone, ate) in [
+        (Icons.speed, b.combustivelAte[kJogador]),
+        (Icons.groups, b.alimentoAte[kJogador]),
+      ])
+        if (ate > partida.tempo) ...[
+          const SizedBox(width: 12),
+          Icon(icone, size: 16, color: kLaranja),
+          const SizedBox(width: 3),
+          Text(_mmss(ate - partida.tempo), style: estiloJogo(12.5)),
+        ],
+    ];
+  }
 }
 
 enum _Aba { bolsa, trocas, investir }
@@ -138,9 +211,16 @@ enum _Aba { bolsa, trocas, investir }
 /// O Mercado do Economia: Bolsa (recursos), Trocas (as propostas de sempre) e Investir (títulos de
 /// outras potências e acordos comerciais).
 class _MercadoDialog extends StatefulWidget {
-  const _MercadoDialog({required this.partida, this.guia = false});
+  const _MercadoDialog({
+    required this.partida,
+    this.guia = false,
+    this.aba = _Aba.bolsa,
+  });
 
   final Partida partida;
+
+  /// A aba em que abre.
+  final _Aba aba;
 
   /// Primeira compra guiada: ainda não comprou nada neste aparelho.
   final bool guia;
@@ -150,15 +230,23 @@ class _MercadoDialog extends StatefulWidget {
 }
 
 class _MercadoDialogState extends State<_MercadoDialog> {
-  _Aba _aba = _Aba.bolsa;
+  late _Aba _aba = widget.aba;
+
+  /// Lotes por toque: 1, 5 ou todos os que der.
+  int _lotes = 1;
+  static const _todos = 999;
   String? _mensagem;
   bool _ok = true;
 
   Partida get p => widget.partida;
 
-  void _fazer(RespostaBolsa r, String feito) => setState(() {
+  void _fazer(RespostaBolsa r, String feito, {String? falta}) => setState(() {
     _ok = r == RespostaBolsa.feito;
-    _mensagem = _ok ? feito : _motivo(r);
+    _mensagem = _ok
+        ? feito
+        : r == RespostaBolsa.semEstoque && falta != null
+        ? falta
+        : _motivo(r);
   });
 
   static String _motivo(RespostaBolsa r) => switch (r) {
@@ -167,13 +255,11 @@ class _MercadoDialogState extends State<_MercadoDialog> {
       'Armazém cheio: venda, use ou conquiste mais países.',
     RespostaBolsa.semEstoque => 'Você não tem o bastante.',
     RespostaBolsa.jaAtivo => 'Já está valendo.',
-    RespostaBolsa.semEfeito => 'O povo já está cheio em todos os seus países.',
     RespostaBolsa.maximo => 'Você já chegou ao limite.',
     RespostaBolsa.emGuerra => 'Vocês estão em guerra: nada se negocia.',
     RespostaBolsa.mesmoRecurso =>
       'Vocês produzem mais a mesma coisa: não há o que trocar.',
-    RespostaBolsa.aguarde =>
-      'O último acordo acabou há pouco. Espere um pouco.',
+    RespostaBolsa.aguarde => 'Você fez isso há pouco: espere um pouco.',
     RespostaBolsa.atacando => 'Há aviões de ataque entre vocês.',
     RespostaBolsa.acabou || RespostaBolsa.feito => 'Não dá para fazer agora.',
   };
@@ -246,10 +332,10 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           child: Text(
             _mensagem ??
                 (_aba == _Aba.investir
-                    ? 'Título vale mais se a potência cresce e menos se ela encolhe. Ela eliminada, você perde tudo.'
+                    ? 'Título vale mais se a potência cresce; ela eliminada, você perde tudo. Acordo rende em paz, e a potência evita atacar você.'
                     : guia
                     ? 'Primeira compra: toque em Comprar. Se a guerra atingir um país que produz isso, o preço sobe; se atingir os outros, cai.'
-                    : 'A guerra num país sobe o preço do que ele produz e derruba o dos outros. Dá para ganhar e para perder.'),
+                    : 'Guerra num produtor sobe o recurso dele e derruba os outros dois.'),
             key: const Key('bolsa_msg'),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -277,7 +363,9 @@ class _MercadoDialogState extends State<_MercadoDialog> {
   // ---- Bolsa ----
 
   Widget _bolsa() {
-    final noticias = p.bolsa.noticias.reversed.take(3);
+    // celular pequeno deitado: gráfico mais baixo, para o "Por toque" não ficar cortado
+    final baixa = MediaQuery.sizeOf(context).height < 380;
+    final noticias = p.bolsa.noticias.reversed.take(baixa ? 1 : 2);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -285,28 +373,66 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           children: [
             for (final r in Recurso.values) ...[
               if (r.index > 0) const SizedBox(width: 8),
-              Expanded(child: _cartao(r)),
+              Expanded(child: _cartao(r, baixa ? 26 : 40)),
             ],
           ],
         ),
-        for (final n in noticias)
-          Padding(
-            padding: const EdgeInsets.only(top: 6, left: 4),
-            child: Text(
-              '${_mmss(p.tempo - n.em)} atrás · ${textoDaNoticia(p, n)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: estiloJogo(12, cor: kB70, peso: FontWeight.w600),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final n in noticias)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5, left: 4),
+                      child: Text(
+                        '${_mmss(p.tempo - n.em)} atrás · ${textoDaNoticia(p, n)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: estiloJogo(12, cor: kB70, peso: FontWeight.w600),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(width: 10),
+            Text('Por toque', style: estiloJogo(12, cor: kB70)),
+            for (final (lotes, texto) in [
+              (1, '${NumerosBolsa.lote}'),
+              (5, '${5 * NumerosBolsa.lote}'),
+              (_todos, 'Máx.'),
+            ]) ...[
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 58,
+                child: PilulaJogo(
+                  key: Key('lotes_$lotes'),
+                  texto: texto,
+                  escolhida: _lotes == lotes,
+                  aoTocar: () => setState(() => _lotes = lotes),
+                ),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }
 
-  Widget _cartao(Recurso r) {
+  Widget _cartao(Recurso r, double alturaGrafico) {
     final b = p.bolsa, i = b.indice(r), tem = p.estoqueDe(kJogador, r);
     final cor = corRecurso[r]!;
     const lote = NumerosBolsa.lote;
+    // o botão mostra o que vai acontecer: até a quantidade escolhida, o que der agora
+    final venda = p.contaDaVenda(kJogador, r, _lotes);
+    final compra = p.contaDaCompra(kJogador, r, _lotes);
+    final qv = math.max(1, venda.lotes) * lote;
+    final qc = math.max(1, compra.lotes) * lote;
+    final nome = r.nome.toLowerCase();
+    final resta = p.restaDoUso(kJogador, r);
+    final espera = p.esperaDoUso(kJogador, r);
     return Container(
       key: Key('recurso_${r.name}'),
       padding: const EdgeInsets.all(8),
@@ -335,7 +461,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           ),
           const SizedBox(height: 4),
           SizedBox(
-            height: 40,
+            height: alturaGrafico,
             child: CustomPaint(
               painter: GraficoPreco(b.historico[r.index], cor),
             ),
@@ -351,22 +477,25 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             ),
           ),
           const SizedBox(height: 2),
-          _seu(r, tem),
+          _seu(r),
           const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
                 child: _acao(
                   'vender_${r.name}',
-                  'Vender $lote',
-                  _dinheiro(p.valorDoLote(r)),
+                  'Vender $qv',
+                  _dinheiro(venda.lotes == 0 ? p.valorDoLote(r) : venda.valor),
                   kLaranja,
-                  tem >= lote,
+                  venda.lotes > 0,
                   () {
-                    final v = _dinheiro(p.valorDoLote(r));
+                    var x = p.venderRecurso(kJogador, r);
+                    for (var k = 1; k < venda.lotes; k++) {
+                      x = p.venderRecurso(kJogador, r);
+                    }
                     _fazer(
-                      p.venderRecurso(kJogador, r),
-                      'Vendeu $lote de ${r.nome.toLowerCase()} por $v.',
+                      x,
+                      'Vendeu $qv de $nome por ${_dinheiro(venda.valor)}.',
                     );
                   },
                 ),
@@ -375,14 +504,23 @@ class _MercadoDialogState extends State<_MercadoDialog> {
               Expanded(
                 child: _acao(
                   'comprar_${r.name}',
-                  'Comprar $lote',
-                  _dinheiro(p.custoDoLote(r).ceilToDouble()),
-                  kVerde,
-                  p.podeComprar(kJogador, r) == RespostaBolsa.feito,
-                  () => _fazer(
-                    p.comprarRecurso(kJogador, r),
-                    'Comprou $lote de ${r.nome.toLowerCase()}. O preço pode subir ou cair.',
+                  'Comprar $qc',
+                  _dinheiro(
+                    (compra.lotes == 0 ? p.custoDoLote(r) : compra.valor)
+                        .ceilToDouble(),
                   ),
+                  kVerde,
+                  compra.lotes > 0,
+                  () {
+                    var x = p.comprarRecurso(kJogador, r);
+                    for (var k = 1; k < compra.lotes; k++) {
+                      x = p.comprarRecurso(kJogador, r);
+                    }
+                    _fazer(
+                      x,
+                      'Comprou $qc de $nome. O preço pode subir ou cair.',
+                    );
+                  },
                 ),
               ),
             ],
@@ -390,16 +528,28 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           const SizedBox(height: 6),
           _acao(
             'usar_${r.name}',
-            'Usar ${NumerosBolsa.gasto(r)}',
-            _efeitoDe(r),
+            resta > 0
+                ? 'Valendo por ${_mmss(resta)}'
+                : espera > 0
+                ? 'De novo em ${_mmss(espera)}'
+                : p.bolsa.desconto[kJogador] && r == Recurso.minerios
+                ? 'Valendo na próxima'
+                : 'Usar ${p.gastoDe(kJogador, r)}',
+            _efeitoDe(p, r),
             kAzul,
             p.podeUsar(kJogador, r) == RespostaBolsa.feito,
-            () => _fazer(p.usarRecurso(kJogador, r), switch (r) {
-              Recurso.petroleo =>
-                'Os aviões que saírem nos próximos ${NumerosBolsa.segundosCombustivel.round()} s voam mais rápido.',
-              Recurso.alimentos => 'O povo cresceu em todos os seus países.',
-              Recurso.minerios => 'A sua próxima evolução sai mais barata.',
-            }),
+            () => _fazer(
+              p.usarRecurso(kJogador, r),
+              falta:
+                  'Usar gasta ${p.gastoDe(kJogador, r)}, e você tem $tem: compre mais.',
+              switch (r) {
+                Recurso.petroleo =>
+                  'Os aviões que saírem nos próximos ${NumerosBolsa.segundosCombustivel.round()} s voam mais rápido.',
+                Recurso.alimentos =>
+                  'O povo cresceu, e os seus países rendem mais dinheiro por ${NumerosBolsa.segundosAlimento.round()} s.',
+                Recurso.minerios => 'A sua próxima evolução sai mais barata.',
+              },
+            ),
           ),
         ],
       ),
@@ -407,20 +557,22 @@ class _MercadoDialogState extends State<_MercadoDialog> {
   }
 
   /// Quanto custou o que você tem e o que daria vender agora: lucro em verde, prejuízo em vermelho.
-  Widget _seu(Recurso r, int tem) {
+  Widget _seu(Recurso r) {
     final b = p.bolsa, custo = b.custoMedio[r.index];
-    final g = ((b.preco(r) * (1 - NumerosBolsa.taxa) - custo) * tem).round();
+    final comprou = b.comprado[r.index], tem = p.estoqueDe(kJogador, r);
+    final g = ((b.preco(r) * (1 - NumerosBolsa.taxa) - custo) * comprou)
+        .round();
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Text(
-        tem == 0
-            ? 'nada no armazém'
+        comprou < 0.5
+            ? (tem == 0 ? 'nada no armazém' : 'produção dos seus países')
             : 'custou ${_centavos(custo)} · ${g < 0 ? 'perdendo' : 'ganhando'} \$${g.abs()}',
         key: Key('resultado_${r.name}'),
         style: estiloJogo(
           12,
-          cor: tem == 0
+          cor: comprou < 0.5
               ? kB54
               : g < 0
               ? const Color(0xFFFF8A80)
@@ -540,7 +692,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           ),
           const SizedBox(width: 6),
           SizedBox(
-            width: 92,
+            width: 88,
             child: _acao(
               'vender_titulo_$f',
               'Vender título',
@@ -552,26 +704,28 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           ),
           const SizedBox(width: 6),
           SizedBox(
-            width: 92,
+            width: 104,
             child: _acao(
               'comprar_titulo_$f',
               'Comprar título',
-              _dinheiro(p.valorDoTitulo(f).ceilToDouble()),
+              '${_dinheiro(p.valorDoTitulo(f).ceilToDouble())}, +${_dinheiro(p.rendaDoTitulo(f) * 60)}/min',
               kVerde,
               p.podeInvestir(f) == RespostaBolsa.feito,
               () => _fazer(
                 p.comprarTitulo(f),
-                'Título comprado: ele vale mais quanto mais países ${nomeDe(f)} tiverem.',
+                'Título comprado: ele vale mais quanto mais países os ${nomeDe(f)} tiverem.',
               ),
             ),
           ),
           const SizedBox(width: 6),
           SizedBox(
-            width: 116,
+            width: 128,
             child: _acao(
               'acordo_$f',
               acordo ? 'Encerrar acordo' : 'Fechar acordo',
-              '+${_dinheiro(p.rendaDoAcordo(f) * 60)}/min cada',
+              acordo
+                  ? '+${_dinheiro(p.rendaDoAcordo(f) * 60)}/min'
+                  : 'custa ${_dinheiro(p.custoDoAcordo(f).ceilToDouble())}, +${_dinheiro(p.rendaDoAcordo(f) * 60)}/min',
               acordo ? kAzulAlianca : kAzul,
               acordo || p.podeAcordo(f) == RespostaBolsa.feito,
               () {
@@ -581,7 +735,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                 } else {
                   _fazer(
                     p.fecharAcordo(f),
-                    'Acordo fechado: os dois ganham enquanto houver paz.',
+                    'Acordo fechado: os dois ganham enquanto houver paz. Se ela acabar antes de ${_mmss(NumerosBolsa.segundosAcordo)}, você perde parte do que pagou.',
                   );
                 }
               },

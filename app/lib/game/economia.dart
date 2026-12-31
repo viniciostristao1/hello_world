@@ -69,7 +69,16 @@ class ParametrosEconomia {
     this.retiradaMercado = 0.3,
     this.esperaRevenda = 60,
     this.bolsaAtiva = true,
+    this.descontoPressa = 0.2,
+    this.caixaBaixo = 100,
   });
+
+  /// A IA apertada (dívida, ou ataque com o caixa vazio) vende um nível abaixo do preço de mercado, mas
+  /// nunca abaixo do que ele vale para ela (v0.35.0).
+  final double descontoPressa;
+
+  /// Abaixo disto, a IA atacada vende um nível com pressa.
+  final double caixaBaixo;
 
   /// Bolsa de recursos ligada (`bolsa.dart`, v0.34.0); desligada só na simulação, para comparar.
   final bool bolsaAtiva;
@@ -500,7 +509,11 @@ extension RegrasEconomia on Partida {
             _eco.povo[i] *
             (1 + p.rendaPorEducacao * _eco.educacaoEfetiva[i]) +
         p.rendaPorFabrica * _eco.nivel(Evolucao.fabrica, i);
-    return base * _producaoDe(d);
+    // alimentos usados: o povo rende mais (v0.35.0)
+    final comida = tempo < _eco.bolsa.alimentoAte[d]
+        ? 1 + NumerosBolsa.rendaAlimento
+        : 1.0;
+    return base * comida * _producaoDe(d);
   }
 
   /// Renda total da facção [f] por segundo.
@@ -697,6 +710,10 @@ extension RegrasEconomia on Partida {
     };
     return d.vence - tempo <= janela ? d.devido : 0;
   }
+
+  /// Simulação: a mesma escolha de evolução da IA, para o jogador robô.
+  @visibleForTesting
+  bool investirParaTeste(int f) => _investirIA(f);
 
   /// A IA [f] escolhe uma evolução pela estratégia dela e compra (pegando empréstimo se precisa e
   /// pode). Devolve se comprou.

@@ -8,7 +8,7 @@ app/assets/mundo.json        territórios: id ISO, nome pt, continente, jogável
 app/assets/fundo_menu.jpg    arte de fundo do menu (enviada pelo dono em 13/12/2026)
 app/lib/models/mundo.dart    Territorio (geometria, `contem`) e Mundo (carrega, `ondeToca`, `indiceDe`, `vistas`)
 app/lib/game/partida.dart    Partida: estado, produção, voo, chegada, IA, diplomacia, fim de jogo, jogo salvo (sem tela)
-app/lib/game/{economia,mercado,bolsa}.dart  modo Economia, em `part` da Partida: dinheiro e dívida; trocas entre potências; recursos com preço movido pela guerra, notícias, títulos e acordos
+app/lib/game/{economia,mercado,bolsa}.dart  modo Economia, em `part` da Partida: dinheiro e dívida; trocas entre potências; recursos com preço movido pela guerra, notícias, encomendas, títulos e acordos
 app/lib/game/tipos.dart      Modo (Simples/Realista), TipoTerritorio (Potência/Comum/Remoto) e Melhoria
 app/lib/game/campanha.dart   as 7 missões (kMissoes), configDaMissao e estrelas
 app/lib/game/pontuacao.dart  calcularPontos
@@ -26,7 +26,7 @@ app/lib/theme/cores.dart     todas as cores, emblemas e nomes das 15 identidades
 - Território com dono produz 1 avião/s até o limite de 99 (150 com Depósito); neutro não produz. A IA produz a fração do nível dela; a velocidade dos aviões novos (botão no topo) multiplica a produção de todos.
 - Arrastar de um país seu para outro envia todas as tropas inteiras, em aviões; vários países seus no mesmo arrasto atacam juntos. Tocar no seu país o marca e tocar no destino manda; tocar de novo no seu país antes do destino manda só 50% (o 3º toque desmarca; segurar 0,9 s só marca). Com o **modo automático** ligado (botão do topo), tocar no seu país divide os aviões dele entre os 2 seus com menos (`Partida.distribuir`).
 - Chegada: no país próprio ou de aliado soma; no alheio subtrai, e só conquista quem passa da defesa (empate mantém o dono); o que sobra vira a guarnição. No Realista a defesa multiplica a tropa de quem é atacado.
-- Os aviões voam em linha reta a 16,25 unidades/s (×1,5 com Aeroporto), por cima de tudo. Cada avião vale 1 e tem a própria posição (`Esquadrao.progressoDe`): saem em fila, um a cada 0,05 a 0,12 s (`passo`; a fila inteira em até 8 s), e cada um muda o número do destino em 1 ao chegar.
+- Os aviões voam em linha reta a 16,25 unidades/s (×1,5 com Aeroporto), por cima de tudo. Cada avião vale 1 e tem a própria posição (`Esquadrao.progressoDe`): saem em fila, um a cada 0,10 a 0,12 s (`passo`; 99 aviões em ~12 s), no máximo 5 lado a lado (`colunasDaFileira`, pedido do dono), e cada um muda o número do destino em 1 ao chegar.
 - A velocidade do jogo (0,25× a 3×) multiplica o `dt` da partida: produção, voo e IA andam juntos.
 - **Territórios = países juntados.** País menor que a Bolívia (a régua do dono; 100 territórios, 37 jogáveis) vira parte do vizinho com quem mais divide fronteira (ilha: vizinho mais perto do mesmo continente, até 450 unidades). O grupo leva o id e o nome do maior membro; `Territorio.membros` lista todos, e `Mundo.indiceDe('LSO')` devolve o território da África do Sul.
 - **Fim do jogo livre:** vitória quando não resta inimigo vivo (só você e seus aliados têm território ou aviões em voo; neutros podem sobrar); derrota quando você fica sem território. Com limite de tempo, vence o grupo com mais mundo. **Missão:** só vale ter sozinho todos os países da missão; aliado não conta.

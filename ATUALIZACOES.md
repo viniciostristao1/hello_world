@@ -2,6 +2,18 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.35.0 — 2026-12-31
+- **O Mercado agora compensa, sem decidir a partida (modo Economia):** quem cuida dele vence um pouco mais do que quem só evolui, e quem compra sem olhar o preço perde dinheiro.
+- **Encomendas:** uma potência com pressa (povo baixo, sob ataque ou juntando para evoluir) paga 25% acima da Bolsa a quem entregar o recurso em 45 segundos. O aviso aparece no mapa, ao lado dos preços.
+- **Nove grandes produtores**, com o símbolo maior e um anel dourado no mapa, mexem mais no preço. Viu um ataque chegando num deles? O preço vai subir.
+- **Usar os recursos ficou mais forte e mais caro:** petróleo deixa os aviões 30% mais rápidos por 45 segundos; alimentos trazem o povo de volta e dão 30% mais dinheiro por 1 minuto; minérios (agora só 3) barateiam a próxima evolução. Petróleo e alimentos gastam mais quando você tem mais países, e só voltam a valer 90 segundos depois de acabar.
+- **Trocas, na cor do resto do jogo:** a aba já abre no melhor negócio do momento, o botão vira **Trocar agora** quando alguém aceita, a linha diz quanto sai mais barato que construir, e tocar no símbolo de uma potência põe o preço que ela aceita.
+- **Acordo comercial de verdade:** custa um pouco para abrir e só acaba com ataque ou guerra entre vocês (antes acabava quase sempre em menos de meio minuto, sem ninguém ter atacado). Os botões de títulos e acordos mostram quanto rendem por minuto.
+- **Quanto vale o seu armazém:** a caixinha ao lado dos preços, no mapa. Parado, ele não rende: venda na alta, use ou entregue numa encomenda.
+- **Comprar e vender mais depressa:** 10, 50 ou o máximo por toque.
+- **Gastar o dinheiro parado:** as setas na janela Evoluir passam para os seus outros países, os menos evoluídos primeiro, e os minérios se usam ali mesmo.
+- **No máximo 5 aviões lado a lado** em cada fila, em todos os modos: o mapa fica mais limpo. Com muitos aviões, a fila leva mais tempo para pousar (99 aviões: uns 12 segundos).
+
 ## v0.34.0 — 2026-12-31
 - **A guerra agora mexe nos preços (modo Economia):** cada país produz petróleo, alimentos ou minérios (o símbolo pequeno no mapa). Quando um produtor é atacado ou conquistado, o preço do que ele produz sobe na hora e o dos outros recursos cai; com a paz, voltam ao normal. Compre e venda na hora, sem esperar ninguém aceitar.
 - **Dá para ganhar e para perder:** se a guerra for para o outro lado, o que você comprou cai. Cada recurso mostra quanto você pagou e se está ganhando ou perdendo.

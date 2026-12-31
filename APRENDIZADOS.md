@@ -2,6 +2,16 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-31 — v0.35.0 (o Mercado passa a valer a pena; 5 aviões lado a lado)
+- **Causa:** o dono pediu simulações e uma análise honesta do Mercado ("o diferencial do jogo, mas não o determinante"), depois a revisão de "bolsas, investimentos, trocas, preços", e no máximo 5 aviões lado a lado por fila. Na v0.34.0, quem usava tudo não tinha vantagem que se medisse.
+- **Mudou:** encomendas das IAs, nove grandes produtores, uso por tamanho do império com 90 s de espera, alimentos dando dinheiro, minérios a 3, acordo pago que só acaba com ataque que decola (`_ataqueContra`), IA apertada vendendo nível até 20% mais barato, `fecharAgora`, vários lotes por toque, Trocas no estilo escuro abrindo no melhor negócio, valor do armazém na faixa, setas e minérios no painel de evoluir; `colunasDaFileira` até 5, `kPassoAviaoMin` 0,10 e `kFilaMax` 12. Regras: plano, capítulo 16; medidas: capítulo 17.
+- **Lição (a que mais custou):** medir o conjunto esconde a parte ruim. O investidor completo ganhava +9 pontos e eu ia publicar; sem os acordos, ele ganhava zero, porque usar minérios em evolução barata perdia dinheiro. Medir cada parte sozinha **e** o conjunto sem a parte mais forte.
+- **Lição:** recurso que vira avião decide a partida (+15% de produção = +41 pontos); dinheiro, não (+25% de renda = +6). Efeito novo começa pelo dinheiro.
+- **Lição:** o próprio robô engana: dar um acordo a ele muda quem ele ataca, e ~7 dos 9 pontos vinham disso. Comparar com o mesmo robô sem o benefício do jogo (`evitaParceiro` 0).
+- **Lição:** alvo que muda de dono com aviões no ar parece ataque; o fato que conta é a decolagem.
+- **Lição (VPS):** o vigia que procura "flutter" no texto dos processos se acha a si mesmo e espera para sempre; olhar o programa (`/proc/*/exe`).
+- **Conferido** por teste, simulação (320 partidas por jeito) e prévia em PNG (905×405 e 640×360), não em aparelho.
+
 ## 2026-12-31 — v0.34.0 (Bolsa: a guerra mexe nos preços)
 - **Causa:** o dono quer que se procure o Economia e o Mercado ("um mercado que reflita a realidade dos fatos"). O Mercado estava quase parado (IA normal ≤ 1 troca a cada 3 min) e o preço ignorava a guerra. Aprovou o plano de 3 etapas com "Pode executar tudo".
 - **Mudou:** `game/bolsa.dart` (`Recurso`, `NumerosBolsa`, `EstadoBolsa`, `RegrasBolsa`) e `features/jogo/bolsa_tela.dart`. Preço = base × (procura ÷ oferta)²: a oferta sai do povo, das evoluções e dos ataques nos países produtores; a procura, do mundo inteiro; sem sorteio. O diálogo antigo virou a aba Trocas (`_Trocas`).

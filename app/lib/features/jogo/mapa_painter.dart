@@ -215,7 +215,15 @@ class MapaPainter extends CustomPainter {
           partida.aliados(kJogador, e.dono)) {
         _sinalAliado(canvas, pos, r);
       }
-      if (partida.economia) _recurso(canvas, pos, r, partida.recursoDe(i));
+      if (partida.economia) {
+        _recurso(
+          canvas,
+          pos,
+          r,
+          partida.recursoDe(i),
+          partida.grandeProdutor(i),
+        );
+      }
       if (partida.numeroVisivel(i)) {
         final fonte = (r * 1.3).clamp(8.0, 18.0);
         final meu = e.dono != kNeutro && partida.aliados(kJogador, e.dono);
@@ -353,11 +361,22 @@ class MapaPainter extends CustomPainter {
   static final Map<int, TextPainter> _icones = {};
 
   /// O que o país produz (Economia, v0.34.0): bolinha escura com o ícone do recurso, no canto de cima
-  /// à esquerda do emblema (o de aliado fica à direita).
-  void _recurso(Canvas canvas, Offset pos, double r, Recurso rec) {
-    final rs = math.max(5.0, r * 0.62);
+  /// à esquerda do emblema (o de aliado fica à direita). O [grande] produtor é maior, com anel dourado
+  /// (v0.35.0).
+  void _recurso(Canvas canvas, Offset pos, double r, Recurso rec, bool grande) {
+    final rs = math.max(5.0, r * 0.62) * (grande ? 1.3 : 1);
     final c = pos + Offset(-r * 0.95, -r * 0.95);
     canvas.drawCircle(c, rs, Paint()..color = kNoite);
+    if (grande) {
+      canvas.drawCircle(
+        c,
+        rs,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.4, rs * 0.16)
+          ..color = kLaranja,
+      );
+    }
     final fonte = (rs * 1.45).roundToDouble();
     final icone = iconeRecurso[rec]!;
     final tp = _icones.putIfAbsent(
@@ -460,8 +479,8 @@ class MapaPainter extends CustomPainter {
       if (len < 1) continue;
       final u = v / len;
       final n = Offset(-u.dy, u.dx);
-      // com o mapa longe os aviões andam poucos pixels entre um pouso e outro: mais colunas e aviões
-      // um pouco menores, para se ver cada um em vez de um borrão
+      // com o mapa longe os aviões andam poucos pixels entre um pouso e outro: 5 colunas em vez de 3 e
+      // aviões um pouco menores, para se ver cada um em vez de um borrão
       final porAviao = s.passo * len / s.duracao;
       final colunas = colunasDaFileira(porAviao);
       final tam = (porAviao * colunas / 1.7).clamp(3.8, 5.5);

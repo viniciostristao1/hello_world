@@ -15,12 +15,15 @@ Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §
 - **Construir para vender ainda dá lucro** (o nível sai do país mais barato de quem vende e chega como o 2º ou o 3º de quem compra). Medido (plano §15.10, M-c): sem trava, de 2 a 4 vezes a renda de uma Educação a partir do minuto 5; com a espera de 60 s, perto dela até o minuto 10 e de 1,5 a 3 vezes depois (a v0.27.0 já dava de 3 a 3,5 vezes). Travar mais é **decisão do dono** (opções no §15.10).
 - **A IA decide pelo valor dela, nunca pela tendência do preço** (§15.5d): sem isso, as IAs entre si viram espiral.
 
-## 0.1 Bolsa (v0.34.0): recursos, notícias, títulos e acordos
-Regras e números: plano §16. Código: `game/bolsa.dart` (`NumerosBolsa`, `RegrasBolsa`), tela `features/jogo/bolsa_tela.dart`; testes `bolsa_test.dart` e `economia_tela_test.dart`; simular com os grupos `B`, `BP` e `BR`. Ao mexer:
-- **nenhum sorteio:** preço e notícia só saem de fato da partida;
+## 0.1 Bolsa (v0.34.0; revista na v0.35.0): recursos, notícias, encomendas, títulos e acordos
+Regras e números: plano §16; o que cada coisa vale e por que os números são esses: plano §17. Código: `game/bolsa.dart` (`NumerosBolsa`, `RegrasBolsa`), tela `features/jogo/bolsa_tela.dart`; testes `bolsa_test.dart` e `economia_tela_test.dart`. Ao mexer:
+- **"o diferencial do jogo, mas não o determinante" (decisão 23 do dono).** Portão: `test/sim/mercado_valor_sim.dart` (robô que ataca igual e só muda o que faz com o dinheiro; 160 partidas por jeito, ~30 s cada), em pontos contra quem só evolui: `completo` de +5 a +15, `casual` positivo, `cego` no zero ou abaixo, `avioes` abaixo de zero. Passou de +15, virou determinante. Comparar sempre com o erro ao lado (±) e **medir cada parte sem os acordos** (a paz sozinha dá ~7 pontos ao robô e esconde uma parte que não rende: foi assim com os minérios);
+- **avião é a alavanca, dinheiro não:** renda +25% vale ~6 pontos; petróleo (voo) ou alimentos (produção) ligados sem parar valeram de 25 a 53. Efeito de recurso que vira avião só fraco, mais caro para quem tem mais países e com a espera de 90 s; medir com ele usado sem parar (`petroleo`, `alimentos`);
+- **nenhum sorteio:** preço, notícia e encomenda só saem de fato da partida;
 - a taxa das duas pontas tem de passar do empurrão dos lotes (teste "comprar e vender em seguida sempre perde");
-- **risco é regra do dono (decisão 21):** no grupo `BR`, comprar às cegas tem de dar média negativa e comprar na baixa, média positiva com perdas;
-- notícia demais cansa: ficar perto de 40 a 60 em 15 min;
+- **risco é regra do dono (decisão 22):** no grupo `BR` do `economia_sim.dart`, comprar às cegas tem de dar média negativa e comprar na baixa, média positiva com perdas;
+- **acordo só acaba com ataque que decola** contra o parceiro, guerra ou eliminação: aviões que já voavam quando o alvo mudou de dono não contam (era assim que ele durava ~25 s);
+- notícia demais cansa: ficar perto de 3 a 4 por minuto (a linha do `mercado_valor_sim` conta);
 - número novo muda também o guia (`como_jogar_economia.dart` lê `NumerosBolsa`; o texto em volta é fixo).
 As seções abaixo tratam da aba **Trocas**.
 
@@ -49,7 +52,10 @@ As seções abaixo tratam da aba **Trocas**.
 | Mesa: publicar (com `aMercado` e `ganho0`), retirar, aceitar (`querPara` na venda "a preço de mercado"), ajustar, vencimento e retiradas automáticas (ataque, mercado 30% contra, dinheiro reservado levado pela dívida) | `publicarProposta`, `retirarProposta`, `podeAceitar`, `aceitarProposta`, `ajustarProposta`, `_mercadoAvancar`, `_tirarDoJogador`; `retiradaMercado` |
 | IA: aceita a 1ª proposta que lhe dá lucro (de quem for); põe até `propostasPorIA` (2) sem repetir itens, a mesa buscando `mesaIA` (3), só se alguém pode fechar | `_mercadoIA`, `_proporIA`, `_propostasDaIA`, `_alguemPode`, `_aindaVale` |
 | Preço da proposta do jogador (lado, justo = sugerido = mercado arredondado a favor do outro lado, teto) | `precoNoQuero`, `precoDaProposta`; tela `_ajustarPreco` |
-| Prévia ao montar (cada IA: aceita ou quanto pagaria/pediria) | `previaProposta`; tela `_conferencia`, `_quem`, `_quantoPedem`, `_detalhe` |
+| Prévia ao montar (cada IA: aceita ou quanto pagaria/pediria; tocar no símbolo põe esse preço) | `previaProposta`; tela `_conferencia`, `_quem`, `_quantoPedem`, `_detalhe`, `_precoDa`, `_nivelNaTroca` (contra construir ou refazer) |
+| Trocar agora: se uma IA aceita e a espera da dupla acabou, fecha na hora (v0.35.0) | `quemFecha`, `fecharAgora`; tela abre no melhor negócio de nível (`_abrirNaMelhor`) |
+| IA apertada (dívida, ou atacada com menos de $ 100 livres) vende nível até 20% abaixo do mercado de quem aceita, nunca abaixo do que vale para ela (v0.35.0) | `querPara`, `_alguemPode`, `_propostasDaIA`; `descontoPressa`, `caixaBaixo` |
+| Encomendas de recurso (v0.35.0), no alto da mesa | `_encomendar`, `podeEntregar`, `entregar`, `ganhoDaEncomenda` (`bolsa.dart`); tela `_encomenda` |
 | Jogo salvo (`prop` com `aMercado`/`ganho0` opcionais, `pid`, `merc`, `idx`, `nivEm`) e avisos (`EventoMercado`: aceita, nova, retirada, mercadoContra, semDinheiro) | `EstadoEconomia.toJson`/`carregar` |
 | Tela (layout A do dono, v0.21.4): topo com dinheiro livre, cadeado com a reserva (`mercado_reserva`), aviões que ainda dá para prometer; linha de preços com seta (`precos_mercado`); mesa com selo `ganho_N`, anel `prazo_N`, `ajustar_N`, `retirar_N`, `aceitar_N`, `linha2_N` (origem dos aviões, "reserva $X"); Dou e Quero; conferência (selo e detalhe quebram a linha); regras no ? | `jogo_screen.dart` |
 

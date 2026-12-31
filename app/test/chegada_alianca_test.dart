@@ -60,10 +60,13 @@ void main() {
       expect(p.estado[arg].tropas, closeTo(40, 1), reason: 'metade na metade');
     });
 
-    test('a fila inteira pousa em no máximo ~8 s, com qualquer tamanho', () {
+    test('a fila pousa em até 12 s com 120 aviões; maior que isso, 10 por segundo', () {
       for (final n in [1, 18, 66, 99, 150]) {
         final (_, s) = ataque(n, 60);
-        expect(s.fim - s.duracao, lessThanOrEqualTo(kFilaMax));
+        expect(
+          s.fim - s.duracao,
+          lessThanOrEqualTo(n > 120 ? n * kPassoAviaoMin : kFilaMax),
+        );
         expect(s.passo, inInclusiveRange(kPassoAviaoMin, kPassoAviao));
       }
     });
@@ -172,8 +175,8 @@ void main() {
         [
           for (final px in [0.0, 0.7, 1.4, 2.0, 10.0]) colunasDaFileira(px),
         ],
-        [9, 9, 7, 5, 3],
-        reason: 'mapa longe, mais colunas',
+        [5, 5, 5, 5, 3],
+        reason: 'nunca mais de 5 lado a lado',
       );
     });
   });

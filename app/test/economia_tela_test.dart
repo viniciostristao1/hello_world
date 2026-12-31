@@ -1,4 +1,5 @@
 import 'package:conquista_mundo/features/jogo/como_jogar_economia.dart';
+import 'package:conquista_mundo/features/jogo/estilo_jogo.dart';
 import 'package:conquista_mundo/features/jogo/jogo_screen.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:conquista_mundo/services/recordes.dart';
@@ -337,7 +338,7 @@ void main() {
     expect(texto(selo('ganho_proposta')), 'preço de mercado');
     expect(
       texto(find.byKey(const Key('detalhe_proposta'))),
-      'preço de mercado \$123 · vira o 1º nível de Fábrica em Brasil',
+      'vira o 1º nível de Fábrica em Brasil: \$21 a menos que construir',
     );
     expect(
       tester
@@ -364,7 +365,7 @@ void main() {
     expect(texto(selo('ganho_proposta')), '\$132 melhor que o mercado');
     expect(
       texto(find.byKey(const Key('detalhe_proposta'))),
-      'preço de mercado \$245 · vira o 2º nível de Fábrica em Brasil',
+      'preço de mercado \$245 · vira o 2º nível de Fábrica em Brasil: \$175 a menos que construir',
     );
     await tester.tap(find.byKey(const Key('da_mais')));
     await tester.pump();
@@ -392,11 +393,13 @@ void main() {
       ),
       findsOneWidget,
     );
-    for (var k = 0; k < 5; k++) {
-      await tester.tap(find.byKey(const Key('da_mais')));
-      await tester.pump();
-    }
-    expect(find.text('\$173'), findsOneWidget);
+    // o toque nela põe o preço dela; o botão passa a trocar na hora (v0.35.0)
+    expect(find.text('Pôr na mesa'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('ia_1')));
+    await tester.tap(find.byKey(const Key('ia_1')));
+    await tester.pump();
+    expect(texto(find.byKey(const Key('da_qtd'))), '\$166');
+    expect(find.text('Trocar agora'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const Key('ia_1')),
@@ -405,6 +408,8 @@ void main() {
       findsOneWidget,
     );
     eco.niveis[Evolucao.fabrica]![ia] = 0;
+    await tester.ensureVisible(find.byKey(const Key('da_avioes')));
+    await tester.pump();
     await tester.tap(find.byKey(const Key('quer_avioes')));
     await tester.pump();
     expect(find.textContaining('Só um aliado faz essa troca'), findsOneWidget);
@@ -477,7 +482,7 @@ void main() {
     expect(texto(selo('ganho_proposta')), 'preço de mercado');
     expect(
       texto(find.byKey(const Key('detalhe_proposta'))),
-      'preço de mercado \$40 · saem de Brasil 20',
+      'saem de Brasil 20',
     );
     await tester.tap(find.byKey(const Key('da_mais')));
     await tester.pump();
@@ -508,7 +513,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(Key('linha2_${y.id}')),
-        matching: find.text('Brasil 20'),
+        matching: find.textContaining('Brasil 20'),
       ),
       findsOneWidget,
     );
@@ -550,9 +555,9 @@ void main() {
         findsWidgets,
         reason: 'número no botão do Mercado',
       );
-      // ela vende "a preço de mercado": para você, o 3º nível, 384 × 0,85 = $326,40 → $327
+      // ela tem pressa: para você, o 3º nível, 384 × 0,85 × 0,8 = $261,12 → $262
       expect(x.aMercado, isTrue);
-      expect(p.querPara(x, kJogador).qtd, 327);
+      expect(p.querPara(x, kJogador).qtd, 262);
       await tester.tap(find.byKey(const Key('mercado')));
       await bomba(tester);
       await tester.tap(find.byKey(const Key('aba_trocas')));
@@ -560,17 +565,22 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(Key('ganho_${x.id}')),
-          matching: find.text('preço de mercado'),
+          matching: find.text('\$64 melhor que o mercado'),
         ),
         findsOneWidget,
       );
-      expect(find.text('\$327'), findsWidgets);
+      expect(find.text('\$262'), findsWidgets);
+      // a linha de baixo diz a vantagem de verdade: 384 − 262
+      expect(
+        find.textContaining('\$122 a menos que construir'),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(Key('aceitar_${x.id}')));
       await bomba(tester);
       expect(eco.nivel(Evolucao.infra, bra), 3);
       expect(eco.nivel(Evolucao.infra, ia), 1);
       // + a renda dos poucos quadros antes do Mercado pausar
-      expect(eco.dinheiro[kJogador], closeTo(1000 - 327, 1));
+      expect(eco.dinheiro[kJogador], closeTo(1000 - 262, 1));
       // o mínimo dela: o 2º nível que perde ($192) × 1,15 = $220,80
       expect(x.quer.qtd, 221);
       expect(find.textContaining('Troca feita'), findsOneWidget);
@@ -651,7 +661,7 @@ void main() {
                       .decoration!
                   as BoxDecoration)
               .color)!;
-      const verde = Color(0xFFD7F5DD);
+      const verde = kCaixaVerde;
       expect(
         find.text('\$123'),
         findsOneWidget,
@@ -744,6 +754,132 @@ void main() {
       expect(sp.getBool('bolsa_guiada_v1'), isTrue);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('Bolsa (v0.35.0): vários lotes por toque; o que foi usado mostra quanto falta, e a '
+      'mensagem diz o que falta para usar', (tester) async {
+    final s = await comecar(tester);
+    final p = s.partida;
+    p.eco!.dinheiro[kJogador] = 100;
+    await tester.tap(find.byKey(const Key('mercado')));
+    await bomba(tester);
+    // 5 lotes pedidos, mas o dinheiro só paga 1: o botão já diz
+    await tester.tap(find.byKey(const Key('lotes_5')));
+    await bomba(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('comprar_petroleo')),
+        matching: find.text('Comprar 10'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('comprar_petroleo')));
+    await bomba(tester);
+    expect(p.estoqueDe(kJogador, Recurso.petroleo), 10);
+    await tester.tap(find.byKey(const Key('usar_petroleo')));
+    await bomba(tester);
+    expect(
+      find.textContaining('Usar gasta ${NumerosBolsa.gastoPetroleo}, e você tem 10'),
+      findsOneWidget,
+    );
+    p.eco!.dinheiro[kJogador] = 1000;
+    await tester.tap(find.byKey(const Key('lotes_999')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('comprar_petroleo')));
+    await bomba(tester);
+    expect(p.estoqueDe(kJogador, Recurso.petroleo), 50, reason: 'o armazém');
+    await tester.tap(find.byKey(const Key('usar_petroleo')));
+    await bomba(tester);
+    expect(find.textContaining('Valendo por'), findsOneWidget);
+    p.bolsa.combustivelAte[kJogador] = 0; // o efeito acabou no começo da partida
+    await tester.tap(find.byKey(const Key('usar_petroleo')));
+    await bomba(tester);
+    expect(find.textContaining('De novo em'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('vender_petroleo')));
+    await bomba(tester);
+    expect(p.estoqueDe(kJogador, Recurso.petroleo), lessThan(10));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Encomenda (v0.35.0): aparece em cima do mapa, o toque abre as Trocas, sem estoque '
+      'explica o que falta e com estoque entrega', (tester) async {
+    for (final tela in const [Size(1280, 720), Size(1600, 800)]) {
+      final s = await comecar(tester, tela: tela);
+      final p = s.partida;
+      expect(find.byKey(const Key('faixa_encomenda')), findsNothing);
+      p.bolsa.encomendas.add(
+        Encomenda(1, Recurso.alimentos, 20, 120, p.tempo + 40),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('pagam \$120 por 20'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('faixa_encomenda')));
+      await bomba(tester);
+      expect(tester.takeException(), isNull, reason: '$tela');
+      expect(find.byKey(const Key('encomenda_1')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('entregar_1')));
+      await bomba(tester);
+      expect(find.textContaining('Faltam 20 de alimentos'), findsOneWidget);
+      p.bolsa.estoque[kJogador][Recurso.alimentos.index] = 25;
+      final antes = p.eco!.dinheiro[kJogador];
+      await tester.tap(find.byKey(const Key('entregar_1')));
+      await bomba(tester);
+      expect(p.eco!.dinheiro[kJogador], closeTo(antes + 120, 1e-6));
+      expect(find.byKey(const Key('encomenda_1')), findsNothing);
+      expect(find.textContaining('Entrega feita'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('Trocas (v0.35.0): abre no melhor negócio de agora e fecha na hora', (tester) async {
+    final s = await comecar(tester);
+    final p = s.partida, eco = p.eco!;
+    // você tem uma Fábrica, e a IA 1 também: o seu 1º nível seria o 2º dela ($288)
+    final ia = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
+    eco.niveis[Evolucao.fabrica]![bra] = 1;
+    eco.niveis[Evolucao.fabrica]![ia] = 1;
+    eco.dinheiro[kJogador] = 0;
+    eco.dinheiro[1] = 1000;
+    await tester.tap(find.byKey(const Key('mercado')));
+    await bomba(tester);
+    await tester.tap(find.byKey(const Key('aba_trocas')));
+    await bomba(tester);
+    expect(find.textContaining('a mais que refazer'), findsOneWidget);
+    expect(find.text('Trocar agora'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('publicar_proposta')));
+    await bomba(tester);
+    expect(find.textContaining('Troca feita com'), findsOneWidget);
+    expect(eco.propostas, isEmpty);
+    expect(eco.nivel(Evolucao.fabrica, bra), 0);
+    expect(eco.dinheiro[kJogador], greaterThan(144), reason: 'mais que refazer');
+  });
+
+  testWidgets('Evoluir (v0.35.0): as setas passam para outro país seu, e os minérios se usam ali '
+      'mesmo', (tester) async {
+    final s = await comecar(tester);
+    final p = s.partida;
+    final outro = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == kNeutro);
+    p.estado[outro].dono = kJogador;
+    p.recontarParaTeste();
+    p.bolsa.estoque[kJogador][Recurso.minerios.index] = 9;
+    await tester.tapAt(s.telaDe(bra));
+    await tester.pump(const Duration(milliseconds: 100));
+    s.abrirEvolucoes();
+    await bomba(tester);
+    expect(find.text('Evoluir Brasil'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('evoluir_proximo')));
+    await bomba(tester);
+    expect(
+      find.text('Evoluir ${p.mundo.territorios[outro].nome}'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('evoluir_minerios')));
+    await bomba(tester);
+    expect(p.bolsa.desconto[kJogador], isTrue);
+    expect(find.textContaining('Minérios usados'), findsWidgets);
+    await tester.tap(find.byKey(const Key('evoluir_proximo')));
+    await bomba(tester);
+    expect(find.text('Evoluir Brasil'), findsOneWidget, reason: 'dá a volta');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('no fim da partida aparece o lucro no Mercado', (tester) async {

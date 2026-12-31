@@ -8,11 +8,11 @@ void somarAviao(Path p, Offset c, Offset u, double tam) {
   p.addPolygon([c + f, cauda - l, c - f * 0.3, cauda + l], true);
 }
 
-/// Colunas da fileira (ímpar, 3 a 9) para que os aviões de uma mesma coluna fiquem a ~9 px um do
-/// outro, se o grupo anda [porAviao] px entre um avião e o seguinte.
+/// Colunas da fileira para que os aviões de uma mesma coluna fiquem a ~9 px um do outro, se o grupo anda
+/// [porAviao] px entre um avião e o seguinte: 3 ou 5. No máximo 5 lado a lado (pedido do dono,
+/// 31/12/2026: mais que isso polui o mapa).
 int colunasDaFileira(double porAviao) {
-  final c = (9 / math.max(porAviao, 0.01)).ceil().clamp(3, 9);
-  return c.isOdd ? c : c + 1;
+  return 3 * porAviao >= 9 ? 3 : 5;
 }
 
 /// Coluna do avião [k] numa fileira de [colunas]: 0 (centro), -1, 1, -2, 2…, para formar um V.
