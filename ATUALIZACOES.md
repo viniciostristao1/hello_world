@@ -2,6 +2,11 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.33.0 — 2026-12-31
+- **Cada avião conta 1, na hora em que chega:** agora aparece um avião para cada unidade enviada (antes eram no máximo 18 desenhados, e cada um valia vários). Eles saem em fila, voam em formação e, quando cada um toca o país, o número muda exatamente 1: desce no ataque, sobe no reforço. Nada mais despenca no fim.
+- **Grupos inimigos que se cruzam no ar** também se anulam avião por avião.
+- **O ataque grande demora um pouco mais para pousar inteiro** (até uns 8 segundos com 99 aviões), e o país atacado que tem dono continua produzindo enquanto isso.
+
 ## v0.32.0 — 2026-12-19
 - **Tela Evoluir em trilha de níveis:** a janela ficou escura, como o resto do jogo, com uma linha para cada evolução (Fábrica, Infraestrutura, Educação). Cada linha tem o ícone, o nível que você já tem, os 3 níveis ligados por uma trilha (com o ganho de cada um: +25%, +50%, +75%), o nível atual aceso e o preço do próximo com o botão EVOLUIR. Sem dinheiro, o botão mostra quanto falta; no nível máximo, o selo dourado. Seu dinheiro e o povo do país ficam no alto.
 

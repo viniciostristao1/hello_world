@@ -2,6 +2,14 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-31 — v0.33.0 (cada avião vale 1 e pousa sozinho)
+- **Causa:** o dono mandou um vídeo da v0.29.0 (18 aviões entrando no México com o número parado em 16, que no fim pula para 6) e pediu a solução de um jogo profissional. A v0.30.0 já descia aos poucos, mas em lotes: só 18 aviões desenhados para até 150 de verdade, tudo espremido em ~1,6 s.
+- **Mudou:** `Esquadrao` tem `total` (fixo) e `fora` (quantos da frente já pousaram ou caíram); `quantidade` virou conta. `passo` = 8 s ÷ total, entre 0,05 e 0,12 s; `duracao` = chegada do primeiro, `fim` = chegada do último, `restante` = até o próximo pouso (alerta e defesa da IA). `_cruzamentos` anula par a par, e quem não decolou é pego na origem (vale a regra "só o saldo ataca"). Compra do Mercado também pousa um a um; se o destino cai, `_desviaEntrega` leva o que ainda voa. Jogo salvo: `total` no fim da lista do esquadrão (salvo antigo abre). Desenho: um avião por unidade, um `Path` por grupo, colunas e tamanho pelo zoom (`colunasDaFileira`). `Efeitos.passo` segue a pelo menos 30 por segundo, senão o número atrasava em relação aos pousos.
+- **Lição:** desenho com teto (18) e regra com o total nunca batem; a posição do avião tem de sair da mesma conta (`progressoDe`) que o pouso.
+- **Lição:** teste que "avança até chegar" usa `fim`, não `duracao`; num passo único e grande o país produz tudo antes do primeiro pouso (desligar `producaoVivo` e `iaAtiva`).
+- **Medido (só IAs, Simples, 6 IAs, 12 sementes, sem diplomacia, antes = v0.32.0):** mediana da partida no normal de ~17 para ~18 min e no difícil de ~9 para ~11 min; neutros aos 5 min de ~7 para ~10 (normal). O ataque termina mais tarde, então a expansão é um pouco mais lenta. Amostra pequena.
+- **Conferido** por teste e prévia em PNG (904×407, 35 e 99 aviões), não em aparelho.
+
 ## 2026-12-19 — v0.32.0 (tela Evoluir em trilha de níveis)
 - **Causa:** o dono achou a janela de evoluções sem graça e escolheu o layout B (trilha) entre 3 mockups em imagem (A cartões, B trilha, C painel do país).
 - **Mudou:** `_EvolucoesDialog` agora usa `JanelaJogo` (escura) com `_linha`, `_trilha` e `_botaoEvoluir`; o ganho de cada nível vem dos parâmetros (`producaoPorFabrica`, `velocidadePorInfra`, `rendaPorEducacao`, acumulado por nível). Chaves de teste mantidas (`evolucao_*`, `nivel_*`, `preco_*`, `confirmado_*`, `evolucao_topo`, `evolucao_msg`); nova `evolucao_povo`.

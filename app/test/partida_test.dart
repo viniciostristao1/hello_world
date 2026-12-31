@@ -126,7 +126,7 @@ void main() {
       ateChegar(p);
       expect(p.estado[arg].dono, kJogador);
       // os aviões chegam em fila e o país já produz para o novo dono até o último pousar
-      expect(p.estado[arg].tropas, closeTo(20, 1.6));
+      expect(p.estado[arg].tropas, closeTo(20, 2.6));
     },
   );
 
@@ -176,7 +176,7 @@ void main() {
     final voo = p
         .esquadroes
         .single
-        .duracao; // o território de destino também produz durante o voo
+        .fim; // o território de destino também produz até o último avião pousar
     ateChegar(p);
     expect(p.estado[arg].tropas, closeTo(29 + voo, 0.1));
   });
@@ -275,7 +275,7 @@ void main() {
           ..dono = kNeutro
           ..tropas = 20;
         p.enviar([bra], arg, kJogador);
-        p.avancar(p.esquadroes.first.duracao + 0.01);
+        p.avancar(p.esquadroes.first.fim + 0.01);
         expect(p.estado[arg].dono, kJogador);
         expect(p.estado[arg].inteiras, closeTo(10, 1));
         expect(p.estado[arg].tropas, lessThan(12));
@@ -289,7 +289,7 @@ void main() {
         ..dono = kNeutro
         ..tropas = 30;
       p.enviar([bra], arg, kJogador);
-      p.avancar(p.esquadroes.first.duracao + 0.01);
+      p.avancar(p.esquadroes.first.fim + 0.01);
       expect(p.estado[arg].dono, kNeutro);
       expect(p.estado[arg].tropas, closeTo(10, 1));
     });
@@ -476,13 +476,15 @@ void main() {
         final dele = p.mundo.jogaveis.firstWhere((i) => p.estado[i].dono == 1);
         p.estado[dele].tropas = 10;
         p.enviar([bra], dele, kJogador);
-        final voo = p
-            .esquadroes
-            .single
-            .duracao; // o território do aliado também produz durante o voo
+        final s = p.esquadroes.single;
         ateChegar(p);
         expect(p.estado[dele].dono, 1);
-        expect(p.estado[dele].tropas, closeTo(100 + voo * Dificuldade.normal.producao, 1));
+        // o território do aliado também produz, até passar do teto no meio dos pousos
+        final prod = Dificuldade.normal.producao;
+        expect(
+          p.estado[dele].tropas,
+          inInclusiveRange(100 + s.duracao * prod - 1, 100 + s.fim * prod + 1),
+        );
       },
     );
 

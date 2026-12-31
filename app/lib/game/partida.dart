@@ -307,18 +307,29 @@ class EstadoTerritorio {
   int get inteiras => tropas.floor();
 }
 
-/// Um grupo de aviões em voo entre dois territórios.
+/// Intervalo (s) entre um avião e o seguinte do mesmo grupo: 0,12 s, menor nos grupos grandes para a
+/// fila inteira caber em [kFilaMax] s (99 aviões: 0,08 s), nunca abaixo de 0,05 s.
+const double kPassoAviao = 0.12;
+const double kPassoAviaoMin = 0.05;
+const double kFilaMax = 8;
+
+/// Um grupo de aviões em voo entre dois territórios. Cada avião vale 1 e tem a sua posição: saem em
+/// fila, um a cada [passo] segundos, voam todos à mesma velocidade e chegam um a um (v0.33.0).
 class Esquadrao {
   Esquadrao({
     required this.origem,
     required this.destino,
     required this.dono,
-    required this.quantidade,
+    required int quantidade,
     required this.de,
     required this.para,
     this.velocidade = kVelocidadeAviao,
     this.entrega,
-  }) : duracao = math.max(0.7, (para - de).distance / velocidade);
+    int? total,
+  }) : total = math.max(total ?? quantidade, quantidade),
+       duracao = math.max(0.7, (para - de).distance / velocidade) {
+    fora = this.total - quantidade;
+  }
 
   final int origem;
   final int destino;
@@ -328,61 +339,44 @@ class Esquadrao {
   /// destino não é mais dela na chegada, seguem para outro país dela.
   final int? entrega;
 
-  /// Quantos aviões ainda voam (cai quando cruzam com os do inimigo no sentido contrário).
-  int quantidade;
+  /// Aviões que o grupo tinha ao sair (não muda).
+  final int total;
+
+  /// Quantos já saíram do grupo, sempre os da frente: pousaram ou caíram no cruzamento. O avião [k]
+  /// ainda voa se `k >= fora`.
+  late int fora;
+
+  /// Quantos aviões ainda voam.
+  int get quantidade => total - fora;
+
   final Offset de;
   final Offset para;
   final double velocidade;
+
+  /// Tempo de voo (s) de um avião: é quando o primeiro do grupo chega.
   final double duracao;
   double decorrido = 0;
 
-  double get progresso => (decorrido / duracao).clamp(0.0, 1.0);
+  /// Segundos entre um avião e o seguinte.
+  late final double passo = (kFilaMax / total).clamp(
+    kPassoAviaoMin,
+    kPassoAviao,
+  );
 
-  // Chegada ao vivo (v0.30.0): os aviões não pousam todos juntos; no trecho final (a "janela") eles
-  // vão chegando em fila e cada um já derruba a defesa, então o número do país desce aos poucos.
-  double? _janelaFixa;
-  int _aPousar = 0;
+  /// Instante (s) em que o último avião do grupo chega.
+  double get fim => duracao + (total - 1) * passo;
 
-  /// Quantos já pousaram.
-  int pousados = 0;
+  /// Segundos até o próximo avião do grupo chegar.
+  double get restante => math.max(0, duracao + fora * passo - decorrido);
 
-  /// Duração (s) da chegada em fila. Compras do Mercado (com [entrega]) chegam todas de uma vez.
-  double get janela {
-    if (entrega != null) return 0;
-    return _janelaFixa ?? math.min(_calcJanela(quantidade), duracao * 0.4);
-  }
+  /// Fração do caminho feita pelo avião [k]: negativa antes de decolar, 1 ao chegar.
+  double progressoDe(int k) => (decorrido - k * passo) / duracao;
 
-  static double _calcJanela(int q) => 0.3 + 0.07 * math.min(q, 18);
-
-  /// A chegada em fila já começou (a partir daí o esquadrão não cruza mais com outro).
-  bool get pousando => _janelaFixa != null;
-
-  /// Quantos aviões aparecem no desenho (no máximo 18; fixo depois que a chegada começa).
-  int get visiveis => math.min(pousando ? _aPousar : quantidade, 18);
-
-  /// Instante (s de voo) em que a fila [r] de 3 aviões chega ao destino, de [linhas] filas.
-  double chegadaDaLinha(int r, int linhas) {
-    final j = entrega != null
-        ? 0.0
-        : _janelaFixa ?? math.min(_calcJanela(quantidade), duracao * 0.4);
-    return (duracao - j) + (linhas > 1 ? j * r / (linhas - 1) : 0);
-  }
-
-  /// Quantos aviões pousam agora (além dos que já pousaram). Chamar depois de somar o tempo.
+  /// Quantos aviões chegaram ao destino e ainda não foram contados. Chamar depois de somar o tempo.
   int pousoPendente() {
-    if (entrega != null) return decorrido >= duracao ? quantidade : 0;
-    if (_janelaFixa == null) {
-      final j = math.min(_calcJanela(quantidade), duracao * 0.4);
-      if (decorrido < duracao - j) return 0;
-      _janelaFixa = j;
-      _aPousar = quantidade;
-    }
-    final j = _janelaFixa!;
-    final alvo = decorrido >= duracao
-        ? _aPousar
-        : (_aPousar * ((decorrido - (duracao - j)) / j).clamp(0.0, 1.0))
-              .floor();
-    return math.max(0, alvo - pousados);
+    if (decorrido < duracao) return 0;
+    final chegaram = ((decorrido - duracao) / passo + 1e-9).floor() + 1;
+    return math.max(0, math.min(chegaram, total) - fora);
   }
 }
 
@@ -786,27 +780,27 @@ class Partida {
   }
 
   /// Dois esquadrões inimigos indo em sentidos contrários entre os mesmos dois países se encontram no
-  /// ar e se anulam: o menor some e o maior segue com o saldo. Assim, dois países que mandam tudo um
-  /// contra o outro não trocam de dono: só o saldo ataca (pedido do dono, 14/12/2026).
+  /// ar e se anulam avião por avião, a partir dos da frente; quem ainda não decolou é pego na origem.
+  /// Assim, dois países que mandam tudo um contra o outro não trocam de dono: só o saldo ataca
+  /// (pedido do dono, 14/12/2026).
   void _cruzamentos() {
-    for (final a in List.of(esquadroes)) {
-      if (!esquadroes.contains(a)) continue;
-      for (final b in List.of(esquadroes)) {
-        if (identical(a, b) || !esquadroes.contains(b)) continue;
+    for (var i = 0; i < esquadroes.length; i++) {
+      final a = esquadroes[i];
+      for (var j = i + 1; j < esquadroes.length; j++) {
+        final b = esquadroes[j];
         if (a.origem != b.destino || a.destino != b.origem) continue;
         if (aliados(a.dono, b.dono)) continue;
-        if (a.progresso + b.progresso < 1) continue;
-        if (a.pousando || b.pousando) continue;
-        final m = math.min(a.quantidade, b.quantidade);
-        a.quantidade -= m;
-        b.quantidade -= m;
-        if (b.quantidade <= 0) esquadroes.remove(b);
-        if (a.quantidade <= 0) {
-          esquadroes.remove(a);
-          break;
+        while (a.quantidade > 0 &&
+            b.quantidade > 0 &&
+            math.max(0, a.progressoDe(a.fora)) +
+                    math.max(0, b.progressoDe(b.fora)) >=
+                1) {
+          a.fora++;
+          b.fora++;
         }
       }
     }
+    esquadroes.removeWhere((s) => s.quantidade <= 0);
   }
 
   void avancar(double dt) {
@@ -837,13 +831,12 @@ class Partida {
     }
     _cruzamentos();
     for (final s in List.of(esquadroes)) {
-      final n = math.min(s.pousoPendente(), s.quantidade);
-      if (n > 0) {
-        s.pousados += n;
-        _chegada(s, n);
-        s.quantidade -= n;
-      }
-      if (s.decorrido >= s.duracao) esquadroes.remove(s);
+      final n = s.pousoPendente();
+      if (n == 0) continue;
+      if (_desviaEntrega(s)) continue;
+      s.fora += n;
+      _chegada(s, n);
+      if (s.quantidade <= 0) esquadroes.remove(s);
     }
     if (economia) _economiaAvancar(dt);
     for (var f = 1; iaAtiva && f < faccoes; f++) {
@@ -874,29 +867,36 @@ class Partida {
     _recontar();
   }
 
+  /// Compra do Mercado cujo país de destino caiu no caminho: o que ainda voa segue para outro país de
+  /// quem comprou, o que mais precisa (se ele não tem mais país, volta para quem vendeu). Devolve se
+  /// desviou.
+  bool _desviaEntrega(Esquadrao s) {
+    final r = s.entrega;
+    if (r == null || estado[s.destino].dono == r || !aliados(r, s.dono)) {
+      return false;
+    }
+    final novo = destinoDeReforco(r) ?? destinoDeReforco(s.dono);
+    if (novo == null || novo == s.destino) return false;
+    esquadroes
+      ..remove(s)
+      ..add(
+        Esquadrao(
+          origem: s.destino,
+          destino: novo,
+          dono: s.dono,
+          quantidade: s.quantidade,
+          de: mundo.territorios[s.destino].ancora,
+          para: mundo.territorios[novo].ancora,
+          velocidade: s.velocidade,
+          entrega: estado[novo].dono == r ? r : null,
+        ),
+      );
+    return true;
+  }
+
+  /// [n] aviões de [s] tocam o destino: cada um soma 1 (seu ou de aliado) ou derruba 1 da defesa.
   void _chegada(Esquadrao s, int n) {
     final e = estado[s.destino];
-    final r = s.entrega;
-    if (r != null && e.dono != r && aliados(r, s.dono)) {
-      // compra do Mercado: o país de quem comprou caiu no caminho; a entrega segue para outro país
-      // dele, o que mais precisa (se ele não tem mais país, os aviões voltam para quem vendeu)
-      final novo = destinoDeReforco(r) ?? destinoDeReforco(s.dono);
-      if (novo != null && novo != s.destino) {
-        esquadroes.add(
-          Esquadrao(
-            origem: s.destino,
-            destino: novo,
-            dono: s.dono,
-            quantidade: n,
-            de: mundo.territorios[s.destino].ancora,
-            para: mundo.territorios[novo].ancora,
-            velocidade: s.velocidade,
-            entrega: estado[novo].dono == r ? r : null,
-          ),
-        );
-        return;
-      }
-    }
     if (e.dono != kNeutro && aliados(e.dono, s.dono)) {
       e.tropas += n;
       return;
@@ -928,7 +928,7 @@ class Partida {
     final por = <int, ({int quantidade, double restante})>{};
     for (final e in esquadroes) {
       if (estado[e.destino].dono != dono || aliados(dono, e.dono)) continue;
-      final falta = e.duracao - e.decorrido;
+      final falta = e.restante;
       final a = por[e.destino];
       por[e.destino] = (
         quantidade: (a?.quantidade ?? 0) + e.quantidade,
@@ -1339,7 +1339,7 @@ class Partida {
     double? m;
     for (final e in esquadroes) {
       if (e.destino != i || aliados(f, e.dono)) continue;
-      final falta = e.duracao - e.decorrido;
+      final falta = e.restante;
       if (m == null || falta < m) m = falta;
     }
     return m;
@@ -1597,7 +1597,8 @@ class Partida {
           s.quantidade,
           s.decorrido,
           s.velocidade,
-          if (s.entrega != null) s.entrega,
+          s.entrega,
+          s.total,
         ],
     ],
     'aliancas': [for (final a in aliancas) a.toList()],
@@ -1654,7 +1655,8 @@ class Partida {
             velocidade: e.length > 5
                 ? (e[5] as num).toDouble()
                 : kVelocidadeAviao,
-            entrega: e.length > 6 ? e[6] as int : null,
+            entrega: e.length > 6 ? e[6] as int? : null,
+            total: e.length > 7 ? e[7] as int : null,
           )..decorrido = (e[4] as num).toDouble(),
         );
       }

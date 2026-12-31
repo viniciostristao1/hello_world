@@ -45,7 +45,7 @@ class Efeitos {
     return _destaques.entries;
   }
 
-  /// Número exibido em [i]: segue o valor real em passos de 1, ~10 a 40 por segundo, para que
+  /// Número exibido em [i]: segue o valor real em passos de 1, pelo menos 30 por segundo, para que
   /// "10 → 9 → 8 …" apareça enquanto os aviões chegam. Se o dono muda, conta até 0 antes de trocar.
   ///
   /// [defesa] multiplica o número (modo realista, alvos que não são seus nem de aliados): mostra o
@@ -86,7 +86,7 @@ class Efeitos {
         _mostrado[i] = alvo; // produção de 1/s: acompanha direto
         continue;
       }
-      final vel = math.max(10.0, d.abs() * 3); // passos por segundo
+      final vel = math.max(30.0, d.abs() * 4); // passos por segundo
       final dm = vel * dt;
       _mostrado[i] = d.abs() <= dm ? alvo : m + d.sign * dm;
     }
@@ -182,7 +182,7 @@ class MapaPainter extends CustomPainter {
     efeitos.passo(partida);
     _emblemasETropas(canvas, size);
     _selecionados(canvas);
-    _avioes(canvas);
+    _avioes(canvas, size);
     _seta(canvas);
   }
 
@@ -419,7 +419,10 @@ class MapaPainter extends CustomPainter {
     }
   }
 
-  void _avioes(Canvas canvas) {
+  /// Um avião desenhado para cada avião em voo (v0.33.0), em fileiras em V; some ao tocar o emblema,
+  /// que é quando o número do país muda. Cada grupo é um caminho só: 1 desenho por grupo, não por avião.
+  void _avioes(Canvas canvas, Size size) {
+    final tela = (Offset.zero & size).inflate(12);
     for (final s in partida.esquadroes) {
       final de = camera.paraTela(s.de), para = camera.paraTela(s.para);
       final v = para - de;
@@ -427,23 +430,34 @@ class MapaPainter extends CustomPainter {
       if (len < 1) continue;
       final u = v / len;
       final n = Offset(-u.dy, u.dx);
-      final ang = math.atan2(v.dy, v.dx);
-      final qtd = s.visiveis;
-      final linhas = (qtd - 1) ~/ 3 + 1;
-      final p = Paint()..color = Cores.emblema(s.dono);
-      for (var k = 0; k < qtd; k++) {
-        // cada fila sai um pouco depois da anterior e chega ao destino em seguida: os aviões entram
-        // um a um (e é quando o número do país desce)
-        final r = k ~/ 3;
-        final sai = math.min(r * 0.06, 0.3);
-        final chega = s.chegadaDaLinha(r, linhas);
-        final tk = ((s.decorrido - sai) / (chega - sai)).clamp(-1.0, 1.0);
-        if (tk < 0 || tk >= 1) continue;
-        final lateral = ((k % 3) - 1) * 7.0;
-        desenharAviao(canvas, de + v * tk + n * lateral, ang, 5.5, p);
+      // com o mapa longe os aviões andam poucos pixels entre um pouso e outro: mais colunas e aviões
+      // um pouco menores, para se ver cada um em vez de um borrão
+      final porAviao = s.passo * len / s.duracao;
+      final colunas = colunasDaFileira(porAviao);
+      final tam = (porAviao * colunas / 1.7).clamp(3.8, 5.5);
+      final largura = tam * 1.5;
+      final funil = math.max(18.0, largura * colunas / 2);
+      final path = Path();
+      for (var k = s.fora; k < s.total; k++) {
+        final t = s.progressoDe(k);
+        if (t < 0) break; // os de trás ainda não decolaram
+        if (t >= 1) continue;
+        // a fileira abre ao sair e fecha ao chegar: todos partem do emblema e tocam o emblema
+        final abre = math.min(1.0, math.min(t, 1 - t) * len / funil);
+        final c = de + v * t + n * (colunaDoAviao(k, colunas) * largura * abre);
+        if (!tela.contains(c)) continue;
+        somarAviao(path, c, u, tam);
       }
+      canvas.drawPath(path, _contornoAviao);
+      canvas.drawPath(path, Paint()..color = Cores.emblema(s.dono));
     }
   }
+
+  static final Paint _contornoAviao = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round
+    ..strokeWidth = 1
+    ..color = const Color(0xB3FFFFFF);
 
   void _seta(Canvas canvas) {
     final g = gesto();

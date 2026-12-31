@@ -92,7 +92,7 @@ void main() {
         p.estado[forte].tropas = 20; // defesa efetiva 28
         p.estado[bra].tropas = 40;
         p.enviar([bra], forte, kJogador);
-        p.avancar(p.esquadroes.first.duracao + 0.01);
+        p.avancar(p.esquadroes.first.fim + 0.01);
         expect(p.estado[forte].dono, kJogador);
         expect(p.estado[forte].tropas, closeTo(12, 1.5), reason: '40 − 28');
       },
@@ -109,7 +109,7 @@ void main() {
         p.estado[forte].tropas = 20; // 28 efetivos
         p.estado[bra].tropas = 15;
         p.enviar([bra], forte, kJogador);
-        p.avancar(p.esquadroes.first.duracao + 0.01);
+        p.avancar(p.esquadroes.first.fim + 0.01);
         expect(p.estado[forte].dono, kNeutro);
         expect(
           p.estado[forte].tropas,
@@ -127,7 +127,7 @@ void main() {
       p.estado[alvo].tropas = 20;
       p.estado[bra].tropas = 30;
       p.enviar([bra], alvo, kJogador);
-      p.avancar(p.esquadroes.first.duracao + 0.01);
+      p.avancar(p.esquadroes.first.fim + 0.01);
       expect(p.estado[alvo].tropas, closeTo(10, 1.2));
     });
   });
@@ -193,7 +193,7 @@ void main() {
         final antes = p.estado[remoto].tropas;
         p.estado[bra].tropas = 10;
         p.enviar([bra], remoto, kJogador);
-        p.avancar(p.esquadroes.first.duracao + 0.01);
+        p.avancar(p.esquadroes.first.fim + 0.01);
         expect(p.estado[remoto].tropas, closeTo(antes + 10, 2));
       },
     );
@@ -383,8 +383,11 @@ void main() {
         final ia = 1;
         final origem = mundo.jogaveis.firstWhere((i) => q.estado[i].dono == ia);
         q.estado[origem].tropas = 99;
+        q
+          ..producaoVivo = 0
+          ..iaAtiva = false; // só o ataque, sem a IA comprar melhoria depois
         q.enviar([origem], bra, ia);
-        q.avancar(q.esquadroes.first.duracao + 0.01);
+        q.avancar(q.esquadroes.first.fim + 0.01);
         expect(d, greaterThan(1.4));
         expect(q.estado[bra].dono, ia);
         expect(q.estado[bra].melhorias, 0);

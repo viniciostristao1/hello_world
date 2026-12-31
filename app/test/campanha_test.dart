@@ -636,7 +636,7 @@ void main() {
         final origem = mundo.jogaveis.firstWhere((i) => p.estado[i].dono == ia);
         p.estado[origem].tropas = 15; // 15 > 10, mas a guarda soma 50
         p.enviar([origem], bra, ia);
-        final voo = p.esquadroes.first.duracao;
+        final voo = p.esquadroes.first.fim;
         p.avancar(voo + 0.01);
         expect(p.estado[bra].dono, kJogador);
         // a guarda levou os 15 (e se refez durante o voo, até o máximo)
@@ -660,7 +660,7 @@ void main() {
       p.estado[origem].tropas = 99;
       p.estado[bra].tropas = 30; // 30 + 50 de guarda = 80 < 99
       p.enviar([origem], bra, ia);
-      p.avancar(p.esquadroes.first.duracao + 0.01);
+      p.avancar(p.esquadroes.first.fim + 0.01);
       expect(p.estado[bra].dono, ia);
       expect(p.estado[bra].tropas, closeTo(99 - 80, 0.1));
     });

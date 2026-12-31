@@ -1,11 +1,15 @@
+import 'dart:convert';
+
+import 'package:conquista_mundo/features/jogo/desenho.dart';
 import 'package:conquista_mundo/features/jogo/jogadores_panel.dart';
+import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
 import 'package:conquista_mundo/game/partida.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'ajuda.dart';
 
-/// v0.30.0: aviões chegam em fila (o número do país desce aos poucos) e aba Alianças do painel.
+/// Aviões que pousam um a um (v0.33.0) e aba Alianças do painel (v0.30.0).
 void main() {
   final mundo = carregarMundoDeTeste();
   final bra = idx(mundo, 'BRA'), arg = idx(mundo, 'ARG');
@@ -18,71 +22,159 @@ void main() {
     return p;
   }
 
-  group('chegada ao vivo', () {
-    test('a defesa desce aos poucos, sem pausa, enquanto os aviões chegam', () {
+  group('chegada avião por avião (v0.33.0)', () {
+    /// [n] aviões do Brasil contra a Argentina com [defesa].
+    (Partida, Esquadrao) ataque(int n, double defesa) {
       final p = nova();
-      p.estado[arg].tropas = 60;
-      p.estado[bra].tropas = 40;
+      p.estado[arg].tropas = defesa;
+      p.estado[bra].tropas = n.toDouble();
       p.enviar([bra], arg, kJogador);
-      final s = p.esquadroes.single;
-      final antes = <double>[];
-      // vai até o começo da fila de chegada
-      while (!s.pousando) {
-        p.avancar(0.02);
+      return (p, p.esquadroes.single);
+    }
+
+    test('cada avião que pousa tira exatamente 1, um de cada vez', () {
+      for (final n in [5, 40, 99]) {
+        final (p, s) = ataque(n, 120);
+        var antes = 120.0, quedas = 0;
+        while (p.esquadroes.isNotEmpty) {
+          p.avancar(1 / 60);
+          final caiu = antes - p.estado[arg].tropas;
+          expect(caiu, anyOf(0, 1), reason: '$n aviões');
+          if (caiu == 1) quedas++;
+          antes = p.estado[arg].tropas;
+          // o número acompanha os aviões que faltam, sem sobra para o fim
+          expect(antes, 120 - n + s.quantidade);
+        }
+        expect(quedas, n);
+        expect(p.estado[arg].tropas, 120 - n);
       }
-      var anterior = p.estado[arg].tropas;
-      var passosComQueda = 0;
-      var subiu = false;
-      while (p.esquadroes.contains(s)) {
-        p.avancar(0.02);
-        final t = p.estado[arg].tropas;
-        if (t < anterior - 1e-9) passosComQueda++;
-        if (t > anterior + 0.2) subiu = true;
-        anterior = t;
-        antes.add(t);
-      }
-      expect(passosComQueda, greaterThan(8), reason: 'cai em vários passos');
-      expect(subiu, isFalse);
-      // 40 aviões contra 60 (+ produção): não conquista, só desgasta
-      expect(p.estado[arg].dono, kNeutro);
     });
 
-    test('o resultado final é o mesmo da chegada de uma vez só', () {
-      final p = nova();
-      p.estado[arg].tropas = 5;
-      p.estado[bra].tropas = 30;
-      p.enviar([bra], arg, kJogador);
-      final s = p.esquadroes.single;
-      var pousados = 0;
-      while (p.esquadroes.contains(s)) {
-        p.avancar(0.05);
-        pousados = s.pousados;
-      }
-      expect(p.estado[arg].dono, kJogador);
-      expect(pousados, lessThanOrEqualTo(30));
-      expect(p.estado[arg].tropas, greaterThan(20));
+    test('nada cai antes de o primeiro avião chegar; a queda é uniforme', () {
+      final (p, s) = ataque(40, 60);
+      p.avancar(s.duracao - 0.01);
+      expect(p.estado[arg].tropas, 60);
+      p.avancar(0.02);
+      expect(p.estado[arg].tropas, 59);
+      p.avancar((s.fim - s.duracao) / 2);
+      expect(p.estado[arg].tropas, closeTo(40, 1), reason: 'metade na metade');
     });
 
-    test('passo grande de tempo também termina de pousar tudo', () {
-      final p = nova();
-      p.estado[arg].tropas = 5;
-      p.estado[bra].tropas = 30;
-      p.enviar([bra], arg, kJogador);
-      p.avancar(p.esquadroes.single.duracao + 0.01);
+    test('a fila inteira pousa em no máximo ~8 s, com qualquer tamanho', () {
+      for (final n in [1, 18, 66, 99, 150]) {
+        final (_, s) = ataque(n, 60);
+        expect(s.fim - s.duracao, lessThanOrEqualTo(kFilaMax));
+        expect(s.passo, inInclusiveRange(kPassoAviaoMin, kPassoAviao));
+      }
+    });
+
+    test('conquista no avião que passa da defesa; os seguintes somam', () {
+      final (p, s) = ataque(30, 5);
+      p.producaoVivo = 0;
+      while (p.estado[arg].dono != kJogador) {
+        p.avancar(1 / 60);
+      }
+      expect(s.fora, 6);
+      expect(p.estado[arg].tropas, 1);
+      while (p.esquadroes.isNotEmpty) {
+        p.avancar(1 / 60);
+      }
+      expect(p.estado[arg].tropas, 25);
+    });
+
+    test('passo grande de tempo dá o mesmo resultado', () {
+      final (p, s) = ataque(30, 5);
+      p.producaoVivo = 0;
+      p.avancar(s.fim + 0.01);
       expect(p.esquadroes, isEmpty);
       expect(p.estado[arg].dono, kJogador);
+      expect(p.estado[arg].tropas, 25);
     });
 
-    test('esquadrão em fila de chegada não cruza com o outro', () {
-      final p = nova();
-      p.estado[bra].tropas = 30;
-      p.enviar([bra], arg, kJogador);
-      final s = p.esquadroes.single;
-      while (!s.pousando) {
-        p.avancar(0.02);
-      }
-      expect(s.visiveis, 18);
-      expect(s.janela, greaterThan(0.3));
+    test(
+      'grupos que se cruzam se anulam avião por avião, e só o saldo pousa',
+      () {
+        final p = nova();
+        p.producaoVivo = 0;
+        p.estado[bra].tropas = 40;
+        p.estado[arg]
+          ..dono = 1
+          ..tropas = 25;
+        p.enviar([bra], arg, kJogador);
+        p.enviar([arg], bra, 1);
+        final a = p.esquadroes.first, b = p.esquadroes.last;
+        var maior = 0;
+        while (p.esquadroes.contains(b)) {
+          final antes = b.quantidade;
+          p.avancar(1 / 60);
+          maior = maior > antes - b.quantidade ? maior : antes - b.quantidade;
+          expect(40 - a.quantidade, 25 - b.quantidade);
+        }
+        expect(maior, 1, reason: 'um par por vez');
+        expect(p.estado[bra].tropas, 0, reason: 'nenhum dos 25 pousou');
+        while (p.esquadroes.isNotEmpty) {
+          p.avancar(1 / 60);
+        }
+        expect(p.estado[arg].dono, kJogador);
+        expect(p.estado[arg].tropas, 15);
+      },
+    );
+
+    test('jogo salvo no meio do pouso continua do mesmo avião', () {
+      final (p, s) = ataque(40, 60);
+      p.avancar(s.duracao + 1);
+      final q = Partida.deJson(
+        mundo,
+        jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>,
+      )!;
+      final t = q.esquadroes.single;
+      expect((t.total, t.fora, t.passo), (s.total, s.fora, s.passo));
+      expect(t.fora, greaterThan(0));
+      q.iaAtiva = q.diplomaciaAtiva = false;
+      q.avancar(20);
+      expect(q.estado[arg].tropas, 20);
+    });
+
+    test('jogo salvo da v0.32.0 (sem o total) abre', () {
+      final (p, s) = ataque(40, 60);
+      p.avancar(1);
+      final j = jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;
+      (j['esq'] as List)[0] = ((j['esq'] as List)[0] as List).sublist(0, 6);
+      final t = Partida.deJson(mundo, j)!.esquadroes.single;
+      expect((t.total, t.fora, t.decorrido), (40, 0, s.decorrido));
+    });
+
+    test(
+      'o número na tela acompanha os pousos, sem atraso acumulado',
+      () async {
+        final (p, s) = ataque(99, 120);
+        final ef = Efeitos()..numero(p, arg);
+        p.avancar(s.duracao - 0.01);
+        while (p.esquadroes.isNotEmpty) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          p.avancar(0.016);
+          ef.passo(p);
+          expect(
+            ef.numero(p, arg) - p.estado[arg].tropas,
+            inInclusiveRange(0, 2),
+          );
+        }
+      },
+    );
+
+    test('as fileiras abrem do centro para os lados', () {
+      expect(
+        [for (var k = 0; k < 5; k++) colunaDoAviao(k, 5)],
+        [0, -1, 1, -2, 2],
+      );
+      expect([for (var k = 0; k < 3; k++) colunaDoAviao(k, 3)], [0, -1, 1]);
+      expect(
+        [
+          for (final px in [0.0, 0.7, 1.4, 2.0, 10.0]) colunasDaFileira(px),
+        ],
+        [9, 9, 7, 5, 3],
+        reason: 'mapa longe, mais colunas',
+      );
     });
   });
 
