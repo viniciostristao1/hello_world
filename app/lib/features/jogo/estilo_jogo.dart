@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../game/partida.dart';
+
 /// Cores e peças do estilo escuro das janelas do jogo (v0.24.0), o mesmo do menu novo (layout B):
 /// azul-noite, laranja na escolha e verde na ação. Escolhido pelo dono em 15/12/2026 (V-A, B-B, J-B).
 const Color kNoite = Color(0xFF0B1F3A);
@@ -19,6 +21,19 @@ const Color kB54 = Color(0x8AFFFFFF);
 const Color kB24 = Color(0x3DFFFFFF);
 const Color kB12 = Color(0x1FFFFFFF);
 const Color kB08 = Color(0x14FFFFFF);
+
+/// Ícone e cor de cada recurso da Bolsa (Economia), na janela, na faixa e no mapa.
+const Map<Recurso, IconData> iconeRecurso = {
+  Recurso.petroleo: Icons.local_gas_station,
+  Recurso.alimentos: Icons.agriculture,
+  Recurso.minerios: Icons.diamond,
+};
+
+const Map<Recurso, Color> corRecurso = {
+  Recurso.petroleo: Color(0xFFFF8A3D),
+  Recurso.alimentos: Color(0xFF7CE38B),
+  Recurso.minerios: Color(0xFF3DD6E0),
+};
 
 TextStyle estiloJogo(
   double tamanho, {
@@ -181,6 +196,8 @@ class JanelaJogo extends StatelessWidget {
     this.extra,
     this.largura = 640,
     this.rodape,
+    this.rolar = true,
+    this.chaveFechar,
   });
 
   final IconData icone;
@@ -194,6 +211,10 @@ class JanelaJogo extends StatelessWidget {
 
   /// Fica sempre à vista, embaixo do corpo (que rola).
   final Widget? rodape;
+
+  /// Falso quando o [corpo] cuida da própria rolagem.
+  final bool rolar;
+  final Key? chaveFechar;
 
   @override
   Widget build(BuildContext context) => Dialog(
@@ -226,6 +247,7 @@ class JanelaJogo extends StatelessWidget {
                 ] else
                   const Spacer(),
                 IconButton(
+                  key: chaveFechar,
                   onPressed: () => Navigator.of(context).pop(),
                   style: IconButton.styleFrom(
                     backgroundColor: kB12,
@@ -237,7 +259,9 @@ class JanelaJogo extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Flexible(child: SingleChildScrollView(child: corpo)),
+            Flexible(
+              child: rolar ? SingleChildScrollView(child: corpo) : corpo,
+            ),
             if (rodape != null) ...[const SizedBox(height: 10), rodape!],
           ],
         ),

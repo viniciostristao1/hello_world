@@ -13,7 +13,8 @@ import '../ajuda.dart';
 /// partida "acaba" quando sobra uma IA viva. Duelo: 2 IAs, posições trocadas a cada semente, vence
 /// quem tem mais mundo no fim.
 void main() {
-  final mundo = carregarMundoDeTeste();
+  // o mapa do modo Economia (44 países); até a v0.33.0 as medidas saíram do mapa de 37
+  final mundo = carregarMundoEconomiaDeTeste();
   final grl = idx(mundo, 'GRL');
   const passo = 0.1;
   const marcos = [300, 600, 900, 1200, 1800];
@@ -190,6 +191,82 @@ void main() {
   const j = 24;
   const n = EstrategiaIA.nada;
   const eq = EstrategiaIA.equilibrada;
+
+  // B: Bolsa de recursos (v0.34.0, plano §16): duração com e sem ela, e como o preço anda. Um jogador
+  // que só compra abaixo de 0,95 e vende acima de 1,15 mede se vale a pena.
+  for (final ligada in [false, true]) {
+    test('B Bolsa ${ligada ? 'ligada' : 'desligada'}', () {
+      final par = ParametrosEconomia(bolsaAtiva: ligada);
+      bateria('B bolsa $ligada', ias: 5, jogos: 16, par: par);
+    });
+  }
+
+  // BR: risco. Compra um lote de cada recurso a cada 20 s, sem olhar o preço, e vende 60 s depois.
+  test('BR Bolsa: compras às cegas que dão prejuízo', () {
+    for (final (nome, teto) in [('às cegas', 9.0), ('só abaixo de 0,90', 0.90)]) {
+      var n = 0, perdas = 0, soma = 0.0, pior = 0.0, melhor = 0.0;
+      for (var s = 1; s <= 8; s++) {
+        final p = montar(ias: 5, semente: s);
+        final abertas = <(double, Recurso, double)>[];
+        var prox = 30.0;
+        for (var t = 0.0; t < 900 && (t < 31 || vivas(p) > 1); t += passo) {
+          p.avancar(passo);
+          if (t >= prox) {
+            prox += 20;
+            for (final r in Recurso.values) {
+              if (p.bolsa.indice(r) < teto) {
+                abertas.add((t, r, p.custoDoLote(r)));
+              }
+            }
+          }
+          while (abertas.isNotEmpty && t - abertas.first.$1 >= 60) {
+            final (_, r, c) = abertas.removeAt(0);
+            final g = p.valorDoLote(r) / c - 1;
+            n++;
+            soma += g;
+            if (g < 0) perdas++;
+            if (g < pior) pior = g;
+            if (g > melhor) melhor = g;
+          }
+        }
+      }
+      String pc(double v) => '${(v * 100).round()}%';
+      // ignore: avoid_print
+      print('SIM|BR|$nome|$n compras|com prejuízo ${pc(perdas / n)}|média ${pc(soma / n)}'
+          '|pior ${pc(pior)}|melhor ${pc(melhor)}');
+    }
+  });
+
+  test('BP Bolsa: preços, notícias e lucro', () {
+    for (var s = 1; s <= 8; s++) {
+      final p = montar(ias: 5, semente: s);
+      final e = p.eco!;
+      final lo = List.filled(3, 9.0), hi = List.filled(3, 0.0);
+      var not = 0, extra = 0.0;
+      e.dinheiro[kJogador] = 300;
+      Noticia? ultima;
+      for (var t = 0.0; t < 900 && (t < 31 || vivas(p) > 1); t += passo) {
+        p.avancar(passo);
+        for (final r in Recurso.values) {
+          final v = e.bolsa.indice(r);
+          if (v < lo[r.index]) lo[r.index] = v;
+          if (v > hi[r.index]) hi[r.index] = v;
+          if (v < 1.02) p.comprarRecurso(kJogador, r);
+          if (v > 1.2) p.venderRecurso(kJogador, r);
+        }
+        if (e.bolsa.noticias.isNotEmpty && e.bolsa.noticias.last != ultima) {
+          ultima = e.bolsa.noticias.last;
+          not++;
+        }
+        extra = e.bolsa.lucro;
+      }
+      String l(List<double> x) => x.map((v) => v.toStringAsFixed(2)).join('/');
+      // ignore: avoid_print
+      print('SIM|BP|semente $s|fim ${min(p.tempo)}|menor ${l(lo)}|maior ${l(hi)}'
+          '|notícias $not|lucro ${extra.round()}|vendas ${e.bolsa.vendasDoJogador}'
+          '|negócios das IAs ${e.bolsa.negociosDasIAs}');
+    }
+  });
 
   test('E1 duração: Realista de hoje x Economia, por nível', () {
     for (final ias in [3, 5, 14]) {

@@ -11,6 +11,7 @@ export 'tipos.dart';
 
 part 'economia.dart';
 part 'mercado.dart';
+part 'bolsa.dart';
 
 /// Dono de um território sem facção.
 const int kNeutro = -1;
@@ -430,6 +431,11 @@ class Partida {
   bool get _herdaTipos => realista || economia;
 
   /// Economia da partida (nula fora do modo Economia).
+  /// O que cada território produz (Economia).
+  late final List<Recurso> _recursos = [
+    for (final t in mundo.territorios) recursoPorId(t.id),
+  ];
+
   late final EstadoEconomia? eco = economia
       ? EstadoEconomia(faccoes, estado.length)
       : null;
@@ -901,6 +907,7 @@ class Partida {
       e.tropas += n;
       return;
     }
+    if (economia) _atingido(s.destino);
     // cada atacante derruba 1/defesa defensor (defesa = 1 fora do modo realista); no último território
     // do dono, a guarda cai primeiro
     final m = defesaDe(s.destino);
@@ -913,7 +920,10 @@ class Partida {
         ..tropas = n - defesa
         ..melhorias = 0
         ..mudouEm = tempo;
-      if (economia) eco!.revolta(s.destino);
+      if (economia) {
+        eco!.revolta(s.destino);
+        if (eco!.p.bolsaAtiva) _noticiaDeConquista(s.destino);
+      }
     } else {
       final mortos = n / m;
       final daGuarda = math.min(g, mortos);
@@ -952,6 +962,9 @@ class Partida {
   static const double kIntervaloHistorico = 5;
 
   bool viva(int f) => contagem[f] > 0 || esquadroes.any((s) => s.dono == f);
+
+  @visibleForTesting
+  void recontarParaTeste() => _recontar();
 
   void _recontar() {
     final c = List.filled(faccoes, 0);
@@ -1396,6 +1409,8 @@ class Partida {
           pts -= 8;
         }
         if (n.defende && _agrideDe(dono, f)) pts -= 12; // retalia quem a ataca
+        // quem lucra com um acordo comercial prefere outro alvo (v0.34.0)
+        if (economia && temAcordo(f, dono)) pts += 15;
       }
       if (pts < melhor) {
         melhor = pts;
@@ -1469,6 +1484,7 @@ class Partida {
     }
     if (economia) {
       if (_rng.nextDouble() < n.chanceMelhorar) _investirIA(f);
+      _bolsaIA(f);
       _mercadoIA(f);
     }
     final plano = planoDaIA(f);

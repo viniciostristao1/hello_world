@@ -15,6 +15,15 @@ Fonte da verdade: [`docs/ECONOMIA_PLANO.md`](../../../docs/ECONOMIA_PLANO.md) §
 - **Construir para vender ainda dá lucro** (o nível sai do país mais barato de quem vende e chega como o 2º ou o 3º de quem compra). Medido (plano §15.10, M-c): sem trava, de 2 a 4 vezes a renda de uma Educação a partir do minuto 5; com a espera de 60 s, perto dela até o minuto 10 e de 1,5 a 3 vezes depois (a v0.27.0 já dava de 3 a 3,5 vezes). Travar mais é **decisão do dono** (opções no §15.10).
 - **A IA decide pelo valor dela, nunca pela tendência do preço** (§15.5d): sem isso, as IAs entre si viram espiral.
 
+## 0.1 Bolsa (v0.34.0): recursos, notícias, títulos e acordos
+Regras e números: plano §16. Código: `game/bolsa.dart` (`NumerosBolsa`, `RegrasBolsa`), tela `features/jogo/bolsa_tela.dart`; testes `bolsa_test.dart` e `economia_tela_test.dart`; simular com os grupos `B`, `BP` e `BR`. Ao mexer:
+- **nenhum sorteio:** preço e notícia só saem de fato da partida;
+- a taxa das duas pontas tem de passar do empurrão dos lotes (teste "comprar e vender em seguida sempre perde");
+- **risco é regra do dono (decisão 21):** no grupo `BR`, comprar às cegas tem de dar média negativa e comprar na baixa, média positiva com perdas;
+- notícia demais cansa: ficar perto de 40 a 60 em 15 min;
+- número novo muda também o guia (`como_jogar_economia.dart` lê `NumerosBolsa`; o texto em volta é fixo).
+As seções abaixo tratam da aba **Trocas**.
+
 ## 1. Regras (decisões do dono, 15/12/2026)
 | Com quem | O que se negocia |
 |---|---|

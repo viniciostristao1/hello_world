@@ -221,7 +221,49 @@ class ComoJogarEconomia extends StatelessWidget {
                   ],
                 ),
                 _Secao(
-                  titulo: 'Mercado',
+                  titulo: 'Bolsa: a guerra mexe nos preços',
+                  icone: Icons.show_chart,
+                  filhos: [
+                    const _P(
+                      'Cada país produz petróleo, alimentos ou minérios: é o símbolo pequeno ao lado '
+                      'do emblema, no mapa. Quando um produtor é atacado ou conquistado, o mundo '
+                      'recebe menos dele e o preço sobe na hora; os outros dois recursos caem, porque o '
+                      'mundo consome menos. Quando o povo volta, tudo volta. '
+                      'Nada é sorteado: toda notícia aconteceu na partida.',
+                    ),
+                    _P(
+                      'Toque na faixa de preços (embaixo do dinheiro) ou na loja. Compre na baixa e '
+                      'venda na alta: cada operação é de ${NumerosBolsa.lote} unidades e a bolsa cobra '
+                      '${pct(NumerosBolsa.taxa)}. Os seus países também enchem o seu armazém; o que '
+                      'não couber é vendido sozinho. É aposta: se a guerra for para o outro lado, o que você '
+                      'comprou cai e você perde. Comprar sem olhar o preço dá mais prejuízo que lucro.',
+                    ),
+                    _Item(
+                      'Usar em vez de vender',
+                      'Petróleo (${NumerosBolsa.gastoPetroleo}): os aviões que saírem em '
+                          '${NumerosBolsa.segundosCombustivel.round()} s voam '
+                          '${pct(NumerosBolsa.fatorCombustivel - 1)} mais rápido. Alimentos '
+                          '(${NumerosBolsa.gastoAlimentos}): +${pct(NumerosBolsa.povoPorUso)} do povo em '
+                          'todos os seus países, bom depois de conquistar. Minérios '
+                          '(${NumerosBolsa.gastoMinerios}): a próxima evolução sai '
+                          '${pct(NumerosBolsa.descontoMinerios)} mais barata.',
+                    ),
+                    const _Item(
+                      'Títulos (aba Investir)',
+                      'você compra um pedaço de outra potência. Rende um pouco por segundo e vale '
+                          'mais quanto mais países ela tiver; se ela encolher, vale menos. Em guerra com '
+                          'ela, para tudo; se ela for eliminada, você perde o que pôs. Venda antes do fim.',
+                    ),
+                    const _Item(
+                      'Acordo comercial (aba Investir)',
+                      'você e uma potência que produz outra coisa ganham dinheiro por segundo '
+                          'enquanto houver paz, e ela evita atacar você. Um ataque ou uma guerra '
+                          'entre vocês rompe o acordo.',
+                    ),
+                  ],
+                ),
+                _Secao(
+                  titulo: 'Trocas com as outras potências',
                   icone: Icons.storefront,
                   filhos: [
                     const _P(

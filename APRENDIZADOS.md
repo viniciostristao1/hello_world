@@ -2,6 +2,15 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2026-12-31 — v0.34.0 (Bolsa: a guerra mexe nos preços)
+- **Causa:** o dono quer que se procure o Economia e o Mercado ("um mercado que reflita a realidade dos fatos"). O Mercado estava quase parado (IA normal ≤ 1 troca a cada 3 min) e o preço ignorava a guerra. Aprovou o plano de 3 etapas com "Pode executar tudo".
+- **Mudou:** `game/bolsa.dart` (`Recurso`, `NumerosBolsa`, `EstadoBolsa`, `RegrasBolsa`) e `features/jogo/bolsa_tela.dart`. Preço = base × (procura ÷ oferta)²: a oferta sai do povo, das evoluções e dos ataques nos países produtores; a procura, do mundo inteiro; sem sorteio. O diálogo antigo virou a aba Trocas (`_Trocas`).
+- **Medido (6 jogadores, normal, só IAs, mapa de 44, 16 sementes):** com e sem a Bolsa a partida mal muda (acabam até 30 min: 7 de 16 nos dois). Comprar às cegas e vender 60 s depois dá prejuízo em 66% das vezes (média −4%); só na baixa, em 45% (média +4%).
+- **Lição:** a 1ª versão dava ~200 notícias por partida e batia no teto de preço; com o expoente 2 e uma notícia por recurso a cada 25 s ficaram ~50. Contar os avisos na simulação antes de olhar a tela.
+- **Lição:** só com a oferta o preço quase nunca caía abaixo do normal, e comprar era lucro quase certo (o dono pediu risco). A procura do mundo no numerador faz cada conquista subir um recurso e baixar os outros. Medir o prejuízo de quem compra sem pensar, não só o lucro de quem joga bem.
+- **Lição:** a taxa (3% em cada ponta) tem de ser maior que o empurrão de um lote (0,5%), senão comprar e vender em seguida vira bomba de dinheiro.
+- **Conferido** por teste e prévia em PNG (905×405 e 640×360), não em aparelho.
+
 ## 2026-12-31 — v0.33.0 (cada avião vale 1 e pousa sozinho)
 - **Causa:** o dono mandou um vídeo da v0.29.0 (18 aviões entrando no México com o número parado em 16, que no fim pula para 6) e pediu a solução de um jogo profissional. A v0.30.0 já descia aos poucos, mas em lotes: só 18 aviões desenhados para até 150 de verdade, tudo espremido em ~1,6 s.
 - **Mudou:** `Esquadrao` tem `total` (fixo) e `fora` (quantos da frente já pousaram ou caíram); `quantidade` virou conta. `passo` = 8 s ÷ total, entre 0,05 e 0,12 s; `duracao` = chegada do primeiro, `fim` = chegada do último, `restante` = até o próximo pouso (alerta e defesa da IA). `_cruzamentos` anula par a par, e quem não decolou é pego na origem (vale a regra "só o saldo ataca"). Compra do Mercado também pousa um a um; se o destino cai, `_desviaEntrega` leva o que ainda voa. Jogo salvo: `total` no fim da lista do esquadrão (salvo antigo abre). Desenho: um avião por unidade, um `Path` por grupo, colunas e tamanho pelo zoom (`colunasDaFileira`). `Efeitos.passo` segue a pelo menos 30 por segundo, senão o número atrasava em relação aos pousos.

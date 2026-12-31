@@ -178,6 +178,12 @@ class _MenuScreenState extends State<MenuScreen> {
       _validarSalvo();
     });
     _recarregarSalvo();
+    // quem já terminou uma partida encontra o Economia marcado; o estreante começa no Simples
+    Recordes.carregar().then((r) {
+      if (r.isNotEmpty && mounted && _passo == 0) {
+        setState(() => _modo = Modo.economia);
+      }
+    });
     VelocidadeSalva.carregar(kVelocidades).then((v) {
       if (v != null && mounted) setState(() => _velocidade = v);
     });
@@ -781,8 +787,7 @@ class _MenuScreenState extends State<MenuScreen> {
       Modo.economia,
       _ouro,
       Icons.attach_money,
-      'Com dinheiro: Fábrica, Infraestrutura e Educação, empréstimo e Mercado. Mapa com 44 países '
-          '(os grandes divididos). Sem limite de tempo.',
+      'A guerra mexe nos preços: compre na baixa, venda na alta, evolua países e conquiste.',
     ),
   ];
 
@@ -804,6 +809,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   icone: icone,
                   nome: _nomesModo[m]!,
                   descricao: texto,
+                  destaque: m == Modo.economia ? 'O MAIS COMPLETO' : null,
                   marcado: _modo == m,
                   aoTocar: () => setState(() => _modo = m),
                 ),
@@ -1528,8 +1534,11 @@ class _CartazModo extends StatelessWidget {
     required this.descricao,
     required this.marcado,
     required this.aoTocar,
+    this.destaque,
   });
 
+  /// Selo no alto do cartaz.
+  final String? destaque;
   final Color cor;
   final IconData icone;
   final String nome;
@@ -1581,6 +1590,22 @@ class _CartazModo extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (destaque != null)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xCC081830),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(destaque!, style: _est(10)),
+                        ),
+                      ),
                     if (marcado)
                       Positioned(
                         top: 8,

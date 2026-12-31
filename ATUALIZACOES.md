@@ -2,6 +2,15 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.34.0 — 2026-12-31
+- **A guerra agora mexe nos preços (modo Economia):** cada país produz petróleo, alimentos ou minérios (o símbolo pequeno no mapa). Quando um produtor é atacado ou conquistado, o preço do que ele produz sobe na hora e o dos outros recursos cai; com a paz, voltam ao normal. Compre e venda na hora, sem esperar ninguém aceitar.
+- **Dá para ganhar e para perder:** se a guerra for para o outro lado, o que você comprou cai. Cada recurso mostra quanto você pagou e se está ganhando ou perdendo.
+- **Notícias no mapa:** uma faixa mostra os três preços e o que acabou de mexer neles ("Marrons tomaram Arábia Saudita: petróleo +24%"). O toque abre o Mercado, com o gráfico de cada recurso.
+- **Recursos também se usam:** petróleo deixa os aviões mais rápidos por 30 segundos, alimentos trazem o povo de volta, minérios barateiam a próxima evolução.
+- **Investir:** títulos de outras potências (rendem, valem mais se ela cresce, menos se encolhe, e se perdem se ela é eliminada) e acordos comerciais (os dois ganham enquanto houver paz).
+- **Mercado em três abas:** Bolsa, Trocas (as propostas de antes) e Investir. No fim da partida aparece o seu lucro ou prejuízo no Mercado.
+- **Economia em destaque no menu:** para quem já terminou alguma partida, o modo já vem marcado. Na primeira vez, o jogo chama você para a primeira compra.
+
 ## v0.33.0 — 2026-12-31
 - **Cada avião conta 1, na hora em que chega:** agora aparece um avião para cada unidade enviada (antes eram no máximo 18 desenhados, e cada um valia vários). Eles saem em fila, voam em formação e, quando cada um toca o país, o número muda exatamente 1: desce no ataque, sobe no reforço. Nada mais despenca no fim.
 - **Grupos inimigos que se cruzam no ar** também se anulam avião por avião.

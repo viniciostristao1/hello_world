@@ -68,7 +68,11 @@ class ParametrosEconomia {
     this.mesaIA = 3,
     this.retiradaMercado = 0.3,
     this.esperaRevenda = 60,
+    this.bolsaAtiva = true,
   });
+
+  /// Bolsa de recursos ligada (`bolsa.dart`, v0.34.0); desligada só na simulação, para comparar.
+  final bool bolsaAtiva;
 
   /// Cada nível de Infraestrutura deixa os aviões que saem do país tanto mais rápidos (0,25 = +25%).
   /// Não há alcance: o dono tirou (15/12/2026) porque travava a partida (plano §14).
@@ -271,11 +275,15 @@ class EstadoEconomia {
       emprestimos = List.filled(faccoes, 0),
       trocas = List.filled(faccoes, 0),
       faltasTotais = List.filled(faccoes, 0),
-      faliuEm = List.filled(faccoes, null);
+      faliuEm = List.filled(faccoes, null),
+      bolsa = EstadoBolsa(faccoes, territorios);
 
   ParametrosEconomia p = const ParametrosEconomia();
 
   final List<double> dinheiro;
+
+  /// Recursos, títulos, acordos e notícias (`bolsa.dart`).
+  final EstadoBolsa bolsa;
 
   /// O 1º empréstimo aberto de cada facção.
   final List<Divida?> divida;
@@ -371,6 +379,7 @@ class EstadoEconomia {
         ],
     ],
     'idx': indice,
+    'bolsa': bolsa.toJson(),
     'pid': proximaProposta,
     'merc': {for (final e in mercadoAte.entries) '${e.key}': e.value},
     'nivEm': [
@@ -438,6 +447,9 @@ class EstadoEconomia {
         indice[k] = (idx[k] as num).toDouble();
       }
     }
+    // Bolsa (v0.34.0): salvo antigo não tem; abre com o armazém vazio e os preços normais
+    final bo = j['bolsa'] as Map<String, dynamic>?;
+    if (bo != null) bolsa.carregar(bo);
     proximaProposta = (j['pid'] as int?) ?? proximaProposta;
     mercadoAte.clear();
     for (final e in ((j['merc'] as Map?) ?? const {}).entries) {
@@ -500,9 +512,12 @@ extension RegrasEconomia on Partida {
     return s;
   }
 
-  /// Fator da Infraestrutura na velocidade dos aviões que saem de [i].
+  /// Fator da Infraestrutura e do petróleo na velocidade dos aviões que saem de [i].
   double _fatorVoo(int i) =>
-      1 + _eco.p.velocidadePorInfra * _eco.nivel(Evolucao.infra, i);
+      (1 + _eco.p.velocidadePorInfra * _eco.nivel(Evolucao.infra, i)) *
+      (tempo < _eco.bolsa.combustivelAte[estado[i].dono]
+          ? NumerosBolsa.fatorCombustivel
+          : 1);
 
   /// Fator da Fábrica e da Educação (que chega aos poucos) na produção de aviões de [i].
   double _fatorProducao(int i) =>
@@ -513,12 +528,13 @@ extension RegrasEconomia on Partida {
   /// Compra o próximo nível de [e] em [i] para [f]. Devolve se comprou.
   bool evoluir(int i, Evolucao e, int f) {
     if (!economia || !iniciada || acabou || estado[i].dono != f) return false;
-    final c = _eco.custo(e, i);
+    final c = custoPara(f, e, i);
     // o dinheiro reservado nas propostas da mesa não se gasta (v0.28.0, plano §15.5b)
     if (c == null || dinheiroLivre(f) < c) return false;
     _eco.dinheiro[f] -= c;
     _eco.niveis[e]![i]++;
     _eco.nivelEm[e]![i] = tempo;
+    _eco.bolsa.desconto[f] = false;
     _eco.gasto[f] += c;
     _eco.compras[f][e] = _eco.compras[f][e]! + 1;
     return true;
@@ -642,6 +658,7 @@ extension RegrasEconomia on Partida {
         }
       }
     }
+    _bolsaAvancar(dt);
     _mercadoAvancar(dt);
   }
 
@@ -694,7 +711,7 @@ extension RegrasEconomia on Partida {
     final escolha = _escolhaIA(f, est, meus);
     if (escolha == null) return false;
     final (i, ev) = escolha;
-    final c = _eco.custo(ev, i)!;
+    final c = custoPara(f, ev, i)!;
     final livre = _eco.dinheiro[f] - _reservaDivida(f);
     if (livre < c) {
       // prudência: só pega com 3 países ou mais e sem ataque a caminho (perder país depois de

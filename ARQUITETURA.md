@@ -8,6 +8,7 @@ app/assets/mundo.json        territórios: id ISO, nome pt, continente, jogável
 app/assets/fundo_menu.jpg    arte de fundo do menu (enviada pelo dono em 13/12/2026)
 app/lib/models/mundo.dart    Territorio (geometria, `contem`) e Mundo (carrega, `ondeToca`, `indiceDe`, `vistas`)
 app/lib/game/partida.dart    Partida: estado, produção, voo, chegada, IA, diplomacia, fim de jogo, jogo salvo (sem tela)
+app/lib/game/{economia,mercado,bolsa}.dart  modo Economia, em `part` da Partida: dinheiro e dívida; trocas entre potências; recursos com preço movido pela guerra, notícias, títulos e acordos
 app/lib/game/tipos.dart      Modo (Simples/Realista), TipoTerritorio (Potência/Comum/Remoto) e Melhoria
 app/lib/game/campanha.dart   as 7 missões (kMissoes), configDaMissao e estrelas
 app/lib/game/pontuacao.dart  calcularPontos

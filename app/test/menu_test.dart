@@ -201,7 +201,7 @@ void main() {
       await tester.tap(find.byKey(const Key('modo_economia')));
       await tester.pump();
       expect(
-        find.textContaining('Fábrica, Infraestrutura e Educação'),
+        find.textContaining('A guerra mexe nos preços'),
         findsOneWidget,
       );
       await irAoPasso(tester, 4);
@@ -620,4 +620,38 @@ void main() {
       expect(mapaDoJogo({...salvo(m44), 'sig': 'outro'}, [m37, m44]), isNull);
     },
   );
+
+  testWidgets('quem já terminou uma partida abre o NOVO JOGO com o Economia marcado; o '
+      'estreante, com o Simples', (tester) async {
+    for (final jogou in [false, true]) {
+      SharedPreferences.setMockInitialValues({});
+      if (jogou) {
+        await tester.runAsync(
+          () => Recordes.registrar(
+            Recorde(
+              pontos: 10,
+              data: DateTime(2026),
+              vitoria: true,
+              nivel: 'normal',
+              jogadores: 4,
+              modo: 'classico',
+              segundos: 60,
+            ),
+          ),
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+      await abrir(tester);
+      await tester.tap(find.byKey(const Key('novo_jogo')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('O MAIS COMPLETO'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(Key(jogou ? 'modo_economia' : 'modo_classico')),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
 }

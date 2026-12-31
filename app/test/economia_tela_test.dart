@@ -324,6 +324,8 @@ void main() {
     eco.dinheiro[kJogador] = 500;
     await tester.tap(find.byKey(const Key('mercado')));
     await bomba(tester);
+    await tester.tap(find.byKey(const Key('aba_trocas')));
+    await bomba(tester);
     expect(s.pausado, isTrue);
     expect(find.textContaining('Nenhuma proposta agora'), findsOneWidget);
     Finder selo(String k) =>
@@ -553,6 +555,8 @@ void main() {
       expect(p.querPara(x, kJogador).qtd, 327);
       await tester.tap(find.byKey(const Key('mercado')));
       await bomba(tester);
+      await tester.tap(find.byKey(const Key('aba_trocas')));
+      await bomba(tester);
       expect(
         find.descendant(
           of: find.byKey(Key('ganho_${x.id}')),
@@ -639,6 +643,8 @@ void main() {
       eco.niveis[Evolucao.fabrica]![ia1] = 1;
       await tester.tap(find.byKey(const Key('mercado')));
       await bomba(tester);
+      await tester.tap(find.byKey(const Key('aba_trocas')));
+      await bomba(tester);
       Color cor() =>
           ((tester
                       .widget<Container>(find.byKey(const Key('conferencia')))
@@ -679,4 +685,73 @@ void main() {
       expect(cor(), verde);
     },
   );
+
+  testWidgets('Bolsa (v0.34.0): a faixa mostra os preços e a notícia, o toque abre o Mercado, comprar '
+      'e vender funcionam e o botão apagado diz por quê', (tester) async {
+    for (final tela in const [Size(1280, 720), Size(1810, 810), Size(1600, 800)]) {
+      SharedPreferences.setMockInitialValues({});
+      final s = await comecar(tester, tela: tela);
+      final p = s.partida;
+      p.eco!.dinheiro[kJogador] = 500;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('\$6,00'), findsOneWidget);
+      expect(find.byKey(const Key('dica')), findsOneWidget);
+      p.bolsa.noticias.add(
+        Noticia(
+          TipoNoticia.conquista,
+          p.tempo,
+          recurso: Recurso.petroleo,
+          territorio: idx(mundo, 'SAU'),
+          faccao: 1,
+          valor: 0.18,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.textContaining('tomaram Arábia Saudita: petróleo +18%'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('faixa_bolsa')));
+      await bomba(tester);
+      expect(tester.takeException(), isNull, reason: '$tela');
+      expect(s.pausado, isTrue);
+      expect(find.textContaining('Primeira compra'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('comprar_petroleo')));
+      await bomba(tester);
+      expect(p.estoqueDe(kJogador, Recurso.petroleo), 10);
+      expect(find.textContaining('Comprou 10 de petróleo'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vender_minerios')));
+      await bomba(tester);
+      expect(find.text('Você não tem o bastante.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vender_petroleo')));
+      await bomba(tester);
+      expect(p.bolsa.vendasDoJogador, 1);
+
+      await tester.tap(find.byKey(const Key('aba_investir')));
+      await bomba(tester);
+      expect(tester.takeException(), isNull, reason: '$tela');
+      await tester.tap(find.byKey(const Key('comprar_titulo_1')));
+      await bomba(tester);
+      expect(p.bolsa.titulos[1], 1);
+      expect(find.textContaining('1 título ·'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('aba_trocas')));
+      await bomba(tester);
+      expect(tester.takeException(), isNull, reason: '$tela');
+      expect(find.byKey(const Key('publicar_proposta')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('fechar_mercado')));
+      await bomba(tester);
+      final sp = await SharedPreferences.getInstance();
+      expect(sp.getBool('bolsa_guiada_v1'), isTrue);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('no fim da partida aparece o lucro no Mercado', (tester) async {
+    final s = await comecar(tester);
+    s.partida.bolsa.lucro = 230;
+    s.partida.resultado = Resultado.vitoria;
+    await tester.pump(const Duration(milliseconds: 100));
+    await bomba(tester);
+    expect(find.text('Mercado: lucro de \$230'), findsOneWidget);
+  });
 }

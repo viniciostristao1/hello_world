@@ -7,6 +7,7 @@ import '../../models/mundo.dart';
 import '../../theme/cores.dart';
 import 'camera.dart';
 import 'desenho.dart';
+import 'estilo_jogo.dart';
 
 /// Arrasto em andamento: de onde saem os aviões e para onde apontam.
 class GestoSeta {
@@ -214,6 +215,7 @@ class MapaPainter extends CustomPainter {
           partida.aliados(kJogador, e.dono)) {
         _sinalAliado(canvas, pos, r);
       }
+      if (partida.economia) _recurso(canvas, pos, r, partida.recursoDe(i));
       if (partida.numeroVisivel(i)) {
         final fonte = (r * 1.3).clamp(8.0, 18.0);
         final meu = e.dono != kNeutro && partida.aliados(kJogador, e.dono);
@@ -346,6 +348,34 @@ class MapaPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, Offset(x + w + 2, y + (h - tp.height) / 2));
+  }
+
+  static final Map<int, TextPainter> _icones = {};
+
+  /// O que o país produz (Economia, v0.34.0): bolinha escura com o ícone do recurso, no canto de cima
+  /// à esquerda do emblema (o de aliado fica à direita).
+  void _recurso(Canvas canvas, Offset pos, double r, Recurso rec) {
+    final rs = math.max(5.0, r * 0.62);
+    final c = pos + Offset(-r * 0.95, -r * 0.95);
+    canvas.drawCircle(c, rs, Paint()..color = kNoite);
+    final fonte = (rs * 1.45).roundToDouble();
+    final icone = iconeRecurso[rec]!;
+    final tp = _icones.putIfAbsent(
+      fonte.round() * 10 + rec.index,
+      () => TextPainter(
+        text: TextSpan(
+          text: String.fromCharCode(icone.codePoint),
+          style: TextStyle(
+            fontFamily: icone.fontFamily,
+            fontSize: fonte,
+            height: 1,
+            color: corRecurso[rec],
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(),
+    );
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
   }
 
   /// Sinal de aliado: bolinha azul com um visto, no canto do emblema (só nos países de aliados).

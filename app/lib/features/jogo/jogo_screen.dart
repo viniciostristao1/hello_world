@@ -13,6 +13,7 @@ import '../../models/mundo.dart';
 import '../../game/pontuacao.dart';
 import '../../services/jogo_salvo.dart';
 import '../../services/jogos_salvos.dart';
+import '../../services/primeira_compra.dart';
 import '../../services/progresso_campanha.dart';
 import '../../services/recordes.dart';
 import '../../services/som.dart';
@@ -25,6 +26,8 @@ import 'jogadores_panel.dart';
 import 'mapa_painter.dart';
 import 'estilo_jogo.dart';
 import 'relogio_sessao.dart';
+
+part 'bolsa_tela.dart';
 
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
 const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
@@ -170,6 +173,31 @@ class JogoScreenState extends State<JogoScreen>
     _pausado = widget.retomada != null;
     WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_aCadaQuadro)..start();
+    if (partida.economia) {
+      PrimeiraCompra.feita().then((v) {
+        if (mounted) setState(() => _guia = !v);
+      });
+    }
+  }
+
+  /// Ainda não comprou nada na Bolsa neste aparelho: quando o dinheiro der para o recurso mais
+  /// barato, a loja acende e a dica chama uma vez.
+  bool _guia = false;
+  bool _chamou = false;
+
+  void _chamarParaABolsa() {
+    if (!_guia || _chamou || !mounted || partida.acabou || !partida.iniciada) {
+      return;
+    }
+    if (partida.podeComprar(kJogador, Recurso.alimentos) !=
+        RespostaBolsa.feito) {
+      return;
+    }
+    _chamou = true;
+    _mostrarDica(
+      'Você já pode comprar na Bolsa: toque na loja, no alto',
+      segundos: 8,
+    );
   }
 
   @override
@@ -237,6 +265,7 @@ class JogoScreenState extends State<JogoScreen>
     if (!_pausado) {
       partida.avancar(dt * velocidade);
       _sons();
+      _chamarParaABolsa();
       if (partida.pedido != null && mounted) {
         // convite de aliança: o jogo para até o jogador responder
         _pausado = true;
@@ -555,8 +584,12 @@ class JogoScreenState extends State<JogoScreen>
     setState(() => _pausado = true);
     await showDialog<void>(
       context: context,
-      builder: (_) => _MercadoDialog(partida: partida),
+      builder: (_) => _MercadoDialog(partida: partida, guia: _guia),
     );
+    if (_guia && partida.bolsa.comprasDoJogador > 0) {
+      _guia = false;
+      unawaited(PrimeiraCompra.marcar());
+    }
     if (mounted) setState(() {});
   }
 
@@ -582,7 +615,7 @@ class JogoScreenState extends State<JogoScreen>
             textColor: kTinta,
             child: IconButton.filled(
               key: const Key('mercado'),
-              style: estiloBotaoTopo(),
+              style: estiloBotaoTopo(ativo: _guia && _chamou),
               onPressed: partida.acabou ? null : abrirMercado,
               icon: const Icon(Icons.storefront),
               tooltip: 'Mercado',
@@ -591,6 +624,22 @@ class JogoScreenState extends State<JogoScreen>
         },
       ),
     ],
+  );
+
+  /// Encolhe se a notícia for comprida; o espaço que sobra ao lado deixa o toque passar ao mapa.
+  Widget _faixaBolsa() => Align(
+    alignment: Alignment.centerLeft,
+    heightFactor: 1,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: _FaixaBolsa(
+        partida: partida,
+        repaint: _quadro,
+        velocidade: () => velocidade,
+        aoTocar: abrirMercado,
+      ),
+    ),
   );
 
   /// Economia: abre o guia "Como jogar o Economia" e pausa o jogo.
@@ -707,6 +756,7 @@ class JogoScreenState extends State<JogoScreen>
     _contagemAnterior = null;
     _ataquesAnteriores = 0;
     _eventosEco = 0;
+    _chamou = false;
     _ultimoAlerta = -10;
     _avisoAuto = 0; // o modo automático em si fica como o jogador deixou
     _efeitos = Efeitos();
@@ -977,7 +1027,20 @@ class JogoScreenState extends State<JogoScreen>
               ),
               // celular pequeno deitado: dinheiro e Mercado numa 2ª linha, embaixo do voltar
               if (economia && !ecoNoTopo)
-                Positioned(top: 64, left: 8, child: _bancoEMercado()),
+                Positioned(
+                  top: 64,
+                  left: 8,
+                  right: 8,
+                  child: Row(
+                    children: [
+                      _bancoEMercado(),
+                      if (!partida.acabou) ...[
+                        const SizedBox(width: 8),
+                        Expanded(child: _faixaBolsa()),
+                      ],
+                    ],
+                  ),
+                ),
               // canto de baixo à esquerda, fora das funções do jogo: o guia do Economia (pedido do
               // dono, v0.21.1) e, ao lado, o disquete (v0.22.0), apagado no desafio do dia (tocado,
               // explica) e no fim da partida
@@ -1020,10 +1083,24 @@ class JogoScreenState extends State<JogoScreen>
                     ],
                   ),
                 ),
+              // Economia: preços e notícias da Bolsa, embaixo da linha do topo (em celular pequeno, na
+              // 2ª linha, ao lado do dinheiro)
+              if (ecoNoTopo && !partida.acabou)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 62, 8, 0),
+                      child: _faixaBolsa(),
+                    ),
+                  ),
+                ),
               // avisos só informam: o toque passa (embaixo deles fica o mapa e, no Economia de
               // celular pequeno, a 2ª linha do topo, que eles não cobrem)
               Positioned(
-                top: economia && !ecoNoTopo ? 120 : 72,
+                top: economia ? (ecoNoTopo ? 100 : 120) : 72,
                 left: 0,
                 right: 0,
                 child: IgnorePointer(
@@ -1180,6 +1257,9 @@ class JogoScreenState extends State<JogoScreen>
                   historico: [...partida.historico, partida.contagem],
                   faccoes: partida.faccoes,
                   duracao: partida.tempo,
+                  lucroMercado: partida.economia
+                      ? partida.resultadoNoMercado()
+                      : null,
                 ),
             ],
           );
@@ -1232,7 +1312,11 @@ class _FimDeJogo extends StatelessWidget {
     required this.historico,
     required this.faccoes,
     required this.duracao,
+    this.lucroMercado,
   });
+
+  /// Economia: o que o jogador ganhou (ou perdeu) com recursos, títulos e acordos.
+  final double? lucroMercado;
 
   final bool venceu;
 
@@ -1322,6 +1406,18 @@ class _FimDeJogo extends StatelessWidget {
           key: const Key('resumo_texto'),
           style: const TextStyle(color: Colors.white70, fontSize: 14),
         ),
+        if (lucroMercado != null)
+          Text(
+            lucroMercado! < -0.5
+                ? 'Mercado: prejuízo de \$${(-lucroMercado!).round()}'
+                : 'Mercado: lucro de \$${lucroMercado!.abs().round()}',
+            key: const Key('resumo_mercado'),
+            style: TextStyle(
+              color: lucroMercado! < -0.5 ? kLaranja : kVerdeClaro,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         const SizedBox(height: 10),
         FilledButton(onPressed: aoJogar, child: const Text('Jogar de novo')),
         TextButton(
@@ -2133,7 +2229,8 @@ class _Caixa extends StatelessWidget {
                         children: [
                           TextSpan(text: _dinheiro(e.dinheiro[kJogador])),
                           TextSpan(
-                            text: '  +${_umaCasa(partida.rendaDe(kJogador))}/s',
+                            text:
+                                '  +${_umaCasa(partida.rendaDe(kJogador) + partida.rendaDoMercado())}/s',
                             style: estiloJogo(13, cor: kVerdeClaro),
                           ),
                         ],
@@ -2198,7 +2295,7 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
 
   void _comprar(Evolucao ev) => setState(() {
     final p = widget.partida, i = widget.territorio, e = p.eco!;
-    final custo = e.custo(ev, i);
+    final custo = widget.partida.custoPara(kJogador, ev, i);
     if (p.evoluir(i, ev, kJogador)) {
       _mensagem = '${ev.nome} nível ${e.nivel(ev, i)} comprada!';
       _avisar(ev, 'Confirmado: ${e.nivel(ev, i)}º nível', true);
@@ -2281,7 +2378,9 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
             child: Text(
-              'Cada nível soma o mesmo ganho. Conquistado, o país perde as evoluções e 60% do povo (a revolta).',
+              p.bolsa.desconto[kJogador]
+                  ? 'Minérios usados: a próxima evolução sai ${_pct(NumerosBolsa.descontoMinerios)} mais barata.'
+                  : 'Cada nível soma o mesmo ganho. Conquistado, o país perde as evoluções e 60% do povo (a revolta).',
               style: estiloJogo(11.5, cor: kB54, peso: FontWeight.w600),
             ),
           ),
@@ -2318,7 +2417,7 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
   /// quanto falta (botão fixo, nunca some).
   Widget _linha(Evolucao ev) {
     final e = widget.partida.eco!, i = widget.territorio;
-    final custo = e.custo(ev, i);
+    final custo = widget.partida.custoPara(kJogador, ev, i);
     final nivel = e.nivel(ev, i);
     final cor = _cores[ev]!;
     final semDinheiro =
@@ -3335,20 +3434,20 @@ Widget _seloGanho(double g, {double fonte = 13, Key? key}) {
 String _textoOrigens(Partida p, List<(int, int)> o) =>
     o.map((x) => '${p.mundo.territorios[x.$1].nome} ${x.$2}').join(' · ');
 
-/// Economia: o Mercado mundial (layout A do dono, v0.21.4). À esquerda, a mesa: uma linha por
+/// Economia: a aba Trocas do Mercado (layout A do dono, v0.21.4; aba desde a v0.34.0). À esquerda, a mesa: uma linha por
 /// proposta (símbolo de quem propõe, o que dá ⇄ o que quer, o seu ganho, o tempo que falta e
 /// Aceitar); à direita, montar a sua: Dou e Quero pelos ícones, o seu ganho e quais IAs aceitariam.
 /// Regras do dono: aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada; Educação nunca.
-class _MercadoDialog extends StatefulWidget {
-  const _MercadoDialog({required this.partida});
+class _Trocas extends StatefulWidget {
+  const _Trocas({required this.partida});
 
   final Partida partida;
 
   @override
-  State<_MercadoDialog> createState() => _MercadoDialogState();
+  State<_Trocas> createState() => _TrocasState();
 }
 
-class _MercadoDialogState extends State<_MercadoDialog> {
+class _TrocasState extends State<_Trocas> {
   String? _mensagem;
   // padrão: dinheiro por 1 nível de Fábrica, com o preço posto sozinho (`_ajustarPreco`)
   ItemMercado _da = ItemMercado.dinheiro, _quer = ItemMercado.fabrica;
@@ -3389,10 +3488,11 @@ class _MercadoDialogState extends State<_MercadoDialog> {
   @override
   Widget build(BuildContext context) {
     final p = widget.partida;
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900),
+    return Material(
+      color: const Color(0xFFFFFBF2),
+      borderRadius: BorderRadius.circular(16),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Cores.texto),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
           child: Column(
@@ -3401,13 +3501,6 @@ class _MercadoDialogState extends State<_MercadoDialog> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.storefront, size: 22),
-                  const SizedBox(width: 6),
-                  const Text(
-                    'Mercado',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(width: 10),
                   _chip(
                     'mercado_dinheiro',
                     'Seu dinheiro livre (o reservado nas suas propostas não conta)',
@@ -3441,22 +3534,16 @@ class _MercadoDialogState extends State<_MercadoDialog> {
                     ItemMercado.avioes,
                     '${p.avioesParaTroca(kJogador) - p.avioesPrometidos(kJogador)}',
                   ),
-                  const Spacer(),
+                  Expanded(child: _precos(p)),
                   IconButton(
                     key: const Key('regras_mercado'),
                     tooltip: 'Como funciona',
+                    visualDensity: VisualDensity.compact,
                     onPressed: () => _regras(context, p),
                     icon: const Icon(Icons.help_outline),
                   ),
-                  IconButton(
-                    key: const Key('fechar_mercado'),
-                    tooltip: 'Fechar',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
                 ],
               ),
-              _precos(p),
               Flexible(
                 child: LayoutBuilder(
                   builder: (context, c) {
@@ -3569,7 +3656,7 @@ class _MercadoDialogState extends State<_MercadoDialog> {
           ],
         ),
         key: const Key('precos_mercado'),
-        maxLines: 1,
+        maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
       ),

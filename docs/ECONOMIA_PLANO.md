@@ -801,3 +801,31 @@ antes das fronteiras novas.
   30 min, como antes; com 6, 11 de 24 acabam em até 20 min (antes 8).
 - **Não medido:** contra humano. Parado na Groenlândia, o jogador não é atacado; no jogo de verdade a guarda dele também
   pesa, e as IAs que começam pelos neutros demoram mais a chegar até ele.
+
+## 16. Bolsa de recursos, notícias e investimentos (v0.34.0, 31/12/2026)
+**Decisão 20 do dono (31/12/2026):** aprovou o plano em três etapas com "Pode executar tudo": bolsa movida pela guerra com notícias; Economia em destaque e primeira compra guiada; títulos e acordos comerciais. **Decisão 21 (mesmo dia):** "cuidar para a pessoa não apenas ganhar dinheiro investindo, mas também correr o risco de comprar e depois o preço cair"; daí a procura na conta do preço. Os números abaixo são do Claude, livres para acertar por simulação. Código: `game/bolsa.dart` (`NumerosBolsa`) e `features/jogo/bolsa_tela.dart`.
+
+### 16.1 Regras
+- **Recurso de cada país:** listas `kProduzPetroleo` e `kProduzMinerios`; os demais dão alimentos. Inspirado no mundo real.
+- **Preço:** base ($6 petróleo, $4 alimentos, $8 minérios) × (procura ÷ oferta)², entre 0,5 e 2,5 vezes. Procura = a força do mundo inteiro (a mesma conta, com todos os países): a guerra num produtor sobe o recurso dele e **derruba os outros dois**. Oferta = soma dos produtores (peso do tipo × povo × (1 + 10% por Fábrica + 5% por Educação); atingido por aviões inimigos, 60% por 10 s) ÷ a soma com tudo normal. O preço segue a oferta em ~1,5 s; na conquista, na hora.
+- **Nada é sorteado:** toda notícia é um fato (conquista que mexeu 7% ou mais, volta ao normal, procura menor, calote, acordo rompido). No máximo uma por recurso a cada 25 s.
+- **Comprar e vender:** lotes de 10, imediatos, taxa de 3% em cada ponta; cada lote empurra o preço 0,5% (some com meia-vida de 60 s). Armazém: 40 + 10 por país, de cada recurso.
+- **Produção:** 0,05 unidade por segundo num Comum; armazém cheio, a sobra é vendida sozinha.
+- **Usar:** petróleo 10 (aviões que saem voam +25% por 30 s), alimentos 20 (+25% do povo em todos os países), minérios 10 (próxima evolução −30%).
+- **Títulos (só o jogador):** valor $30 × √países; renda de 0,1% do valor por segundo; até 5 por potência; 5% na venda; em guerra, congelam; potência eliminada, perdem-se.
+- **Acordos (só entre jogador e IA):** recursos principais diferentes e paz; cada um ganha 10% da renda do menor dos dois (de $0,2 a $2 por segundo); até 2; a IA evita atacar o parceiro; ataque ou guerra rompe e só se refaz depois de 60 s.
+- **IAs:** vendem acima de 1,2, compram abaixo de 0,85 com dinheiro sobrando e usam os recursos; sem sorteio.
+- **Neblina:** as notícias e os preços revelam conquistas distantes, de propósito (é o noticiário).
+
+### 16.2 Medido (grupos `B` e `BP` do `economia_sim.dart`; 6 jogadores, normal, só IAs)
+| Medida | Sem Bolsa | Com Bolsa |
+|---|---|---|
+| Acabam até 15 / 30 min (16 sementes) | 1 / 7 | 1 / 7 |
+| IAs vivas aos 5/10/15/20 min | 5,0/4,6/4,0/3,6 | 5,0/4,6/4,5/3,4 |
+| Gasto em evoluções por IA | $8130 | $7492 |
+
+Em 8 sementes de 15 min: 42 a 59 notícias; preço de 0,61 a 2,37; de 33 a 103 negócios das IAs. Um jogador de um país só que compra abaixo de 1,02 e só vende acima de 1,2 realiza de $73 a $357 (não conta o que ficou encalhado).
+
+**Risco (grupo `BR`, comprar um lote e vender 60 s depois):** às cegas, 66% das compras dão prejuízo (984 compras; média −4%, pior −42%, melhor +82%); só abaixo de 0,90, 45% dão prejuízo (243 compras; média +4%, pior −26%). Portão: às cegas a média tem de ser negativa, e comprar na baixa, positiva com risco.
+
+O resultado mostrado na janela e no fim (`resultadoNoMercado`) conta também o estoque e os títulos ainda não vendidos. Como vencer elimina as outras potências, título não vendido antes do fim vale zero. **Não medido:** contra humano, títulos e acordos no longo prazo, outros números de jogadores e níveis.
