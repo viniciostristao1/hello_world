@@ -2,6 +2,13 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2027-01-01 — v0.38.2 (campanha com 4 jogadores, 2ª e 3ª missões destravadas)
+- **Causa:** o dono quis a 1ª missão com 4 jogadores (o mínimo dele desde a v0.38.0). Simulando antes de mudar, o 3º rival derrubava as vitórias de 92% para 12%. E a 2ª e a 3ª, com 4 países para 4 jogadores, davam 0% sem aliança desde a v0.29.0: todos começam no último país, com 50 de guarda mais 25 aviões, e nenhum ataque de um país só (teto 99) passa dessa conta.
+- **Mudou:** `Missao.bonus` (50, 50 e 70 nas três primeiras) e `Missao.avioesDosRivais` (0 nelas: só a guarda, que segue igual em todos os modos, decisão do dono de 18/12); 2ª e 3ª de 6 para 8 min (as 3 estrelas pediam 120 s, e a vitória mais rápida simulada leva uns 140); dica "Ataque logo". Robô comum, sem aliança, 300 partidas de cada: 98%, 87% e 72%.
+- **Lição:** regra nova "em todos os modos" tem de ser simulada também na campanha. Os testes dela conferiam as regras, não se dá para vencer. Agora o `campanha_test` joga 40 partidas de cada uma das três primeiras (`test/sim/robo_campanha.dart`) e cobra um mínimo de vitórias.
+- **Lição:** só dar mais aviões ao jogador não destrava (com +50, 0%): o rival cresce enquanto os aviões voam. O que resolve é a janela do começo, com ele ainda sem aviões.
+- **Conferido** por 384 testes, simulação e prévia em PNG (834×375), não em aparelho.
+
 ## 2027-01-01 — v0.38.1 (a trilha anda, abas da mesma altura)
 - **Causa:** o dono mandou duas telas: o "Confirmado" verde cobria a linha inteira da evolução, quando os ✓ da trilha já contavam tudo; e a aba Alianças vazia encolhia a janela (de 365 para 128 de altura).
 - **Mudou:** `_Trilha` (um `TweenAnimationBuilder` sem começo: abre já no nível e só anda na compra; a chave leva o país, para as setas não a fazerem andar) no lugar da faixa; `_negada` acende só o botão. No painel, o placar continua montado e invisível na aba Alianças (`Visibility` com `maintainSize`) e dá a altura; a lista vai por cima, em `Positioned.fill`.
@@ -110,11 +117,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Mudou:** `TipoEventoMercado.retirada` e `EstadoEconomia.jogadorSobAtaque` (não vai para o salvo) em `_mercadoAvancar`; `_conferencia` e `_quantoPedem` na tela; textos do guia, das regras do Mercado, do AGENTS §2 e da skill `mercado-mundial` (as IAs aceitam propostas umas das outras).
 - **Lição:** "retirar quando passou a estar sob ataque" pede o estado de antes, não só o de agora. Sem isso, a proposta publicada já sob ataque sumiria no segundo seguinte.
 - **Lição:** a simulação com diplomacia ligada mostrou trocas entre IAs (2,5 a 13 por partida) que todos os textos negavam. Frase do tipo "isso nunca acontece" no doc pede uma medição que a sustente.
-
-## 2026-12-16 — v0.25.0 (Mercado com preço, +20%, 2º empréstimo)
-- **Causa:** o dono mandou 5 prints: "dou 20 aviões ganho $60, dou 40 e ganho $20? Tem até valor negativo", "10 aviões por $100!?", o − e o + numa linha abaixo dos ícones; e pediu +20% nas compras e um 2º empréstimo "mais caro, mas calcule para não enriquecer fácil".
-- **Mudou:** `precoNoQuero`, `precoDaProposta` e `_valeParaOsDois` em `mercado.dart`; `segunda`, `proximoEhSegundo`, `jurosDoProximo` e `devidoTotal` em `economia.dart` (salvo com `div2`); na tela, `_ajustarPreco`, `_lado` numa linha só, selo com palavras e `_pegar`/`_divida` no banco; `BotaoJogo(justo:)`; o guia; a simulação `E9 preços`.
-- **Lição:** número sem unidade engana. O "+$60" era lucro sobre o valor justo, e o dono leu como o dinheiro que recebia. Selo de valor relativo leva a palavra ("lucro", "prejuízo") e a referência ("preço justo $40").
-- **Lição:** proposta de IA justa ao nascer pode deixar de ser, porque o `sobAtaque` muda o valor do avião a cada segundo. A mesa precisa ser reconferida enquanto a proposta vive, não só na hora de publicar.
-- **Lição:** o `FilledButton` do M3 reserva 48 px de altura (tapTargetSize padded) mesmo com `minimumSize` 32. Em linha apertada, `shrinkWrap` (`BotaoJogo(justo: true)`): só assim as duas dívidas couberam no banco na tela deitada.
-- **Lição (simulação):** +20% nos preços quase não muda quantas partidas de IAs acabam em 15 min (22 contra 23 de 48, com 4 jogadores), mas alonga as que se arrastam (mediana de 15,9 para 18,9 min). Com 24 sementes a mediana de 6 jogadores pulou 5 min; só com 48 a leitura ficou estável.

@@ -10,6 +10,8 @@ class Missao {
     required this.dificuldade,
     required this.limite,
     this.modo = Modo.classico,
+    this.bonus = 10,
+    this.avioesDosRivais = kTropasIniciais,
   });
 
   final String nome;
@@ -22,6 +24,14 @@ class Missao {
   /// Segundos de jogo para cumprir a missão.
   final double limite;
   final Modo modo;
+
+  /// Aviões a mais no país do jogador, no começo.
+  final int bonus;
+
+  /// Aviões com que cada IA começa, fora a guarda do último país ([kGuardaMax]). Nas três primeiras
+  /// missões é 0: com quase um país por jogador, todos começam no último país, e com 25 mais a guarda
+  /// ninguém conseguia atacar ninguém (travou da v0.29.0 à v0.38.1; ver a skill `campanha`).
+  final int avioesDosRivais;
 
   String get resumo {
     final alvo = paises.isEmpty ? 'o mundo todo' : '${paises.length} países';
@@ -40,23 +50,29 @@ const List<Missao> kMissoes = [
   Missao(
     nome: 'América do Sul',
     paises: ['ARG', 'BOL', 'BRA', 'COL', 'PER'],
-    adversarios: 2,
+    adversarios: 3,
     dificuldade: Dificuldade.facil,
     limite: 360,
+    bonus: 50,
+    avioesDosRivais: 0,
   ),
   Missao(
     nome: 'América do Norte',
     paises: ['CAN', 'GRL', 'MEX', 'USA'],
     adversarios: 3,
     dificuldade: Dificuldade.facil,
-    limite: 360,
+    limite: 480,
+    bonus: 50,
+    avioesDosRivais: 0,
   ),
   Missao(
     nome: 'Europa',
     paises: ['DEU', 'FRA', 'RUS', 'SWE'],
     adversarios: 3,
     dificuldade: Dificuldade.normal,
-    limite: 360,
+    limite: 480,
+    bonus: 70,
+    avioesDosRivais: 0,
   ),
   Missao(
     nome: 'África',
@@ -123,7 +139,7 @@ Config configDaMissao(int i) {
     limite: m.limite,
     modo: m.modo,
     semente: 7000 + i,
-    bonusAvioes: 10,
+    bonusAvioes: m.bonus,
     missao: i,
   );
 }

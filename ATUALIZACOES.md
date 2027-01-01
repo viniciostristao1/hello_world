@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.38.2 — 2027-01-01
+- **Campanha com pelo menos 4 jogadores:** a 1ª missão (América do Sul) passou de 2 para 3 rivais. Para continuar fácil, você começa com 50 aviões a mais, e os rivais, sem aviões: só com a guarda.
+- **2ª e 3ª missões destravadas:** América do Norte e Europa são 4 países para 4 jogadores, e desde a guarda do último país ninguém conseguia atacar ninguém. Agora os rivais também começam só com a guarda, você com 50 aviões a mais (70 na Europa), e o tempo foi de 6 para 8 minutos. Vale atacar logo, antes de eles produzirem.
+
 ## v0.38.1 — 2027-01-01
 - **Evoluir sem nada por cima (modo Economia):** comprou um nível, a trilha anda como num jogo: o ✓ entra, a ligação enche e o próximo nível acende. O "Confirmado" verde, que cobria a linha inteira, saiu. Sem dinheiro, só o botão acende em laranja, e embaixo aparece quanto falta.
 - **Painel Jogadores com um tamanho só:** trocar entre as abas Jogadores e Alianças não muda mais a altura da janela, com ou sem aliança.
@@ -87,8 +91,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 ## v0.26.0 — 2026-12-16
 - **Mercado mais honesto:** ao montar a sua proposta, a caixa só fica verde se alguma IA aceita agora e você não sai perdendo. Quando ninguém aceita o preço, a tela diz quanto pede a IA mais barata ("a IA mais barata pede $166") ou até quanto paga a que paga mais.
 - **Sua proposta de aviões sai sozinha no ataque:** se um ataque contra você começa, a sua proposta que dava aviões sai do Mercado, com aviso: a defesa vem primeiro. A que você publicar já sob ataque fica.
-
-## v0.25.0 — 2026-12-16
-- **Mercado corrigido:** ao montar a sua proposta, o preço se põe sozinho e acompanha o que você dá: 20 aviões pedem $40, 40 aviões pedem $80 (o preço justo, $2 por avião; se algum aliado paga mais, já vem o preço dele). O + do pedido para no máximo que uma IA pagaria: 10 aviões vão no máximo a $28, então "10 aviões por $100" não dá mais. O selo diz com palavras: "lucro $34", "prejuízo $10" ou "justo", e a linha mostra o preço justo. Proposta de IA que fica ruim para você (por exemplo, quando você passa a estar sob ataque e cada avião seu vale $3) sai da mesa. O − e o + ficam na mesma linha dos ícones.
-- **Evoluções 20% mais caras:** Fábrica $144, $288 e $576; Infraestrutura $96, $192 e $384; Educação $120, $240 e $480.
-- **2º empréstimo:** com o 1º aberto, o banco oferece mais (até 30 s da sua renda) a 40%, com prazo de 2 min. É caro de propósito: nenhuma evolução devolve 40% do preço em 2 min, então ele serve para a pressa, não para enriquecer. Com os dois abertos, cada um tem a sua linha com Pagar e Renovar, e o topo mostra o total.

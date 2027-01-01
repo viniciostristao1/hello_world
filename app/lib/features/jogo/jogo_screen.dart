@@ -611,6 +611,11 @@ class JogoScreenState extends State<JogoScreen>
         'Toque no dinheiro (banco), na loja (Mercado), no ⬆ com um país marcado (evoluir) e no ? (como jogar)',
         segundos: 9,
       );
+    } else if (partida.missao?.avioesDosRivais == 0) {
+      _mostrarDica(
+        'Ataque logo: os rivais começam sem aviões, só com a guarda',
+        segundos: 7,
+      );
     }
   }
 

@@ -683,6 +683,9 @@ class Partida {
       final i = candidatos[_rng.nextInt(math.min(5, candidatos.length))].$2;
       escolhidos.add(i);
       _tomar(i, f);
+      if (missao != null) {
+        estado[i].tropas = missao!.avioesDosRivais.toDouble();
+      }
       _relogioIA[f] = nivel(f).intervaloIA * (1 + _rng.nextDouble());
       _relogioDiplo[f] = _rng.nextDouble() * config.dificuldade.diploMax;
     }

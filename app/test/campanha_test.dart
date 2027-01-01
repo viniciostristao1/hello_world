@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ajuda.dart';
+import 'sim/robo_campanha.dart';
 
 void main() {
   final mundo = carregarMundoDeTeste();
@@ -86,6 +87,49 @@ void main() {
       expect(p.tempoEsgotado, isTrue);
     });
 
+    test('toda missão tem pelo menos 4 jogadores (pedido do dono)', () {
+      for (final m in kMissoes) {
+        expect(
+          m.adversarios + 1,
+          inInclusiveRange(4, kMaxAdversarios + 1),
+          reason: m.nome,
+        );
+      }
+    });
+
+    test(
+      'nas três primeiras, os rivais começam só com a guarda e o jogador com mais aviões',
+      () {
+        for (var m = 0; m < kMissoes.length; m++) {
+          final p = Partida.nova(mundo, configDaMissao(m));
+          final meu = p.alvos.first;
+          p.iniciar(meu);
+          expect(p.estado[meu].tropas, 25 + kMissoes[m].bonus);
+          for (final i in p.alvos) {
+            if (p.estado[i].dono <= 0) continue;
+            expect(p.estado[i].tropas, m < 3 ? 0 : 25, reason: '$m');
+            expect(p.guardaEm(i), kGuardaMax, reason: 'a regra é a mesma');
+          }
+        }
+      },
+    );
+
+    // da v0.29.0 (guarda do último país) à v0.38.1, a 2ª e a 3ª não se venciam sem aliança: 4 países
+    // para 4 jogadores, ninguém conseguia atacar ninguém, e nenhum teste avisou
+    test('as três primeiras missões se vencem sem aliança', () {
+      for (final (m, minimo) in const [(0, 32), (1, 28), (2, 22)]) {
+        var venceu = 0;
+        for (var k = 0; k < 40; k++) {
+          if (jogarMissao(mundo, m, k).venceu) venceu++;
+        }
+        expect(
+          venceu,
+          greaterThanOrEqualTo(minimo),
+          reason: '${kMissoes[m].nome}: venceu $venceu de 40',
+        );
+      }
+    });
+
     test('estrelas: 3 até 1/3 do tempo, 2 até 2/3, 1 depois', () {
       final m = kMissoes[0];
       expect(estrelasDaVitoria(m, 100), 3);
@@ -159,7 +203,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 600));
         final jogo = tester.widget<JogoScreen>(find.byType(JogoScreen));
         expect(jogo.config.missao, 0);
-        expect(jogo.config.adversarios, 2);
+        expect(jogo.config.adversarios, 3);
       },
     );
 
@@ -185,6 +229,12 @@ void main() {
         await tester.tap(find.byKey(const Key('comecar')));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.byKey(const Key('missao_progresso')), findsOneWidget);
+        // a dica do começo, na linha de mensagens, e depois ela sai
+        expect(find.textContaining('Ataque logo'), findsOneWidget);
+        for (var k = 0; k < 80; k++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.textContaining('Ataque logo'), findsNothing);
         // o progresso fica ao lado do disquete do canto, sem ficar embaixo dele
         expect(
           tester
