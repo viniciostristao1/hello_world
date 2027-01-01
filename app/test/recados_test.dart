@@ -218,11 +218,12 @@ void main() {
     setUp(() => SharedPreferences.setMockInitialValues({}));
     final bra = idx(mundo, 'BRA');
 
-    /// A tela do celular do dono: 857×385, com a câmera no meio da esquerda e 42 px de margem dela.
+    /// A tela do celular do dono: 834×375 (medida nas fotos dele), com a câmera no meio da esquerda e
+    /// 42 px de margem dela.
     Future<JogoScreenState> comecar(
       WidgetTester tester, {
-      Size tela = const Size(1714, 770),
-      Rect? furo = const Rect.fromLTRB(10, 172, 42, 214),
+      Size tela = const Size(1668, 750),
+      Rect? furo = const Rect.fromLTRB(10, 166, 42, 208),
     }) async {
       tester.view.physicalSize = tela;
       tester.view.devicePixelRatio = 2;
@@ -291,7 +292,7 @@ void main() {
         ];
         for (var i = 0; i < linha.length; i++) {
           expect(linha[i].center.dy, closeTo(linha.first.center.dy, 2));
-          expect(linha[i].right, lessThanOrEqualTo(857));
+          expect(linha[i].right, lessThanOrEqualTo(834));
           if (i > 0) {
             expect(linha[i].left, greaterThanOrEqualTo(linha[i - 1].right));
           }

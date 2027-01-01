@@ -2,6 +2,10 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.38.1 — 2027-01-01
+- **Evoluir sem nada por cima (modo Economia):** comprou um nível, a trilha anda como num jogo: o ✓ entra, a ligação enche e o próximo nível acende. O "Confirmado" verde, que cobria a linha inteira, saiu. Sem dinheiro, só o botão acende em laranja, e embaixo aparece quanto falta.
+- **Painel Jogadores com um tamanho só:** trocar entre as abas Jogadores e Alianças não muda mais a altura da janela, com ou sem aliança.
+
 ## v0.38.0 — 2026-12-31
 - **Ninguém mais concentra o mercado (modo Economia):** o mundo passou a ter uns mil de cada recurso à venda (eram 80), e cada 10 que alguém compra saem 6% mais caros que os 10 anteriores. Quem mais guarda um recurso tem hoje uns 7% dele (eram 30%).
 - **Descobertas:** de vez em quando um país acha um novo poço, uma nova lavoura ou uma nova mina. O mundo passa a ter um pouco mais daquele recurso, o preço cai uns 20% e volta aos poucos, e o país vira grande produtor (anel dourado). Quanto mais caro o recurso, mais depressa alguém acha.
@@ -88,7 +92,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Mercado corrigido:** ao montar a sua proposta, o preço se põe sozinho e acompanha o que você dá: 20 aviões pedem $40, 40 aviões pedem $80 (o preço justo, $2 por avião; se algum aliado paga mais, já vem o preço dele). O + do pedido para no máximo que uma IA pagaria: 10 aviões vão no máximo a $28, então "10 aviões por $100" não dá mais. O selo diz com palavras: "lucro $34", "prejuízo $10" ou "justo", e a linha mostra o preço justo. Proposta de IA que fica ruim para você (por exemplo, quando você passa a estar sob ataque e cada avião seu vale $3) sai da mesa. O − e o + ficam na mesma linha dos ícones.
 - **Evoluções 20% mais caras:** Fábrica $144, $288 e $576; Infraestrutura $96, $192 e $384; Educação $120, $240 e $480.
 - **2º empréstimo:** com o 1º aberto, o banco oferece mais (até 30 s da sua renda) a 40%, com prazo de 2 min. É caro de propósito: nenhuma evolução devolve 40% do preço em 2 min, então ele serve para a pressa, não para enriquecer. Com os dois abertos, cada um tem a sua linha com Pagar e Renovar, e o topo mostra o total.
-
-## v0.24.0 — 2026-12-15
-- **Janelas do jogo no estilo novo (as que você escolheu):** o topo do jogo ficou escuro. A velocidade do jogo e a dos aviões novos viraram um botão só, que abre o painel Ritmo com as duas em pílulas (V-A). O Banco tem o cartão dourado, a linha do prazo e corações para as chances (B-B). Os Jogadores viraram placar: você na lista, barra de territórios, aliança marcada na borda e botões redondos de aliar (ou reforços) e guerra (J-B).
-- **Coração no canto de baixo à direita:** mostra há quanto tempo você está jogando desde que abriu o jogo (pausas contam; abrir de novo zera). Tocando nele, você escolhe quanto quer jogar (5 a 60 min) e vê a hora de Brasília em que acaba. No último minuto aparece "Falta 1 minuto" com a contagem grande; no fim, só o aviso "Terminou seu tempo. Bom descanso!" (o jogo não para).

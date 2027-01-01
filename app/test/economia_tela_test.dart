@@ -106,7 +106,18 @@ void main() {
       await tester.tap(find.byKey(const Key('evolucao_fabrica')));
       await bomba(tester);
       expect(find.textContaining('Dinheiro insuficiente'), findsOneWidget);
-      expect(find.text('Faltam \$94'), findsOneWidget, reason: 'no cartão');
+      // nada cobre a linha (v0.38.1): o botão dela acende por 2 s
+      Color borda() {
+        final c = tester.widget<Container>(
+          find.byKey(const Key('botao_fabrica')),
+        );
+        return ((c.decoration! as BoxDecoration).border! as Border).top.color;
+      }
+
+      expect(find.text('faltam \$94'), findsOneWidget, reason: 'no botão');
+      expect(borda(), kLaranja);
+      await tester.pump(const Duration(milliseconds: 2100));
+      expect(borda(), isNot(kLaranja));
       expect(
         find.descendant(
           of: find.byKey(const Key('nivel_fabrica')),
@@ -122,8 +133,7 @@ void main() {
       expect(eco.dinheiro[kJogador], closeTo(500 - 144, 1e-9));
       expect(s.partida.estado[bra].tropas, tropas);
       expect(find.text('Fábrica nível 1 comprada!'), findsOneWidget);
-      // v0.21.2: o nível num círculo à direita, o preço diz de qual nível é, e o cartão confirma
-      // por 2 s
+      // v0.21.2: o nível num círculo à direita, e o preço diz de qual nível é
       expect(
         find.descendant(
           of: find.byKey(const Key('nivel_fabrica')),
@@ -135,10 +145,55 @@ void main() {
         find.textContaining('pelo 2º nível', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('Confirmado: 1º nível'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 2100));
-      expect(find.byKey(const Key('confirmado_fabrica')), findsNothing);
-      expect(find.byKey(const Key('evolucao_fabrica')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'comprado um nível, a trilha anda e nada cobre a linha (pedido do dono, 01/01/2027); trocar '
+    'de país com as setas não a faz andar',
+    (tester) async {
+      final s = await comecar(tester);
+      final p = s.partida;
+      final outro = p.mundo.jogaveis.firstWhere((i) => i != bra);
+      p.estado[outro].dono = kJogador;
+      p.recontarParaTeste();
+      p.eco!.dinheiro[kJogador] = 900;
+      await tester.tapAt(s.telaDe(bra));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byKey(const Key('melhorar')));
+      await bomba(tester);
+      Finder na(Type tipo) => find.descendant(
+        of: find.byKey(const Key('evolucao_fabrica')),
+        matching: find.byType(tipo),
+      );
+      // quanto cada uma das duas ligações está cheia, e quantos níveis têm ✓
+      List<double?> ligas() => [
+        for (final f in tester.widgetList<FractionallySizedBox>(
+          na(FractionallySizedBox),
+        ))
+          f.widthFactor,
+      ];
+      int feitos() => tester
+          .widgetList<Icon>(na(Icon))
+          .where((i) => i.icon == Icons.check)
+          .length;
+      expect(ligas(), [0, 0]);
+      expect(feitos(), 0);
+      await tester.tap(find.byKey(const Key('evolucao_fabrica')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(ligas().first, inExclusiveRange(0, 1), reason: 'no caminho');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(ligas(), [1, 0]);
+      expect(feitos(), 1);
+      expect(find.textContaining('Confirmado'), findsNothing);
+      expect(find.text('Fábrica nível 1 comprada!'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('evoluir_proximo')));
+      await tester.pump();
+      expect(ligas(), [0, 0], reason: 'já no nível do outro país');
+      await tester.tap(find.byKey(const Key('evoluir_proximo')));
+      await tester.pump();
+      expect(ligas(), [1, 0], reason: 'de volta');
     },
   );
 

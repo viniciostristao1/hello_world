@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:conquista_mundo/features/jogo/desenho.dart';
+import 'package:conquista_mundo/features/jogo/estilo_jogo.dart';
 import 'package:conquista_mundo/features/jogo/jogadores_panel.dart';
 import 'package:conquista_mundo/features/jogo/mapa_painter.dart';
 import 'package:conquista_mundo/game/partida.dart';
@@ -67,9 +68,7 @@ void main() {
           final (_, s) = ataque(n, 60);
           expect(
             s.fim - s.duracao,
-            lessThanOrEqualTo(
-              (n > 96 ? n * kPassoAviaoMin : kFilaMax) + 1e-9,
-            ),
+            lessThanOrEqualTo((n > 96 ? n * kPassoAviaoMin : kFilaMax) + 1e-9),
           );
           expect(s.passo, inInclusiveRange(kPassoAviaoMin, kPassoAviao));
         }
@@ -224,6 +223,48 @@ void main() {
       await t.tap(find.byKey(const Key('aba_aliancas')));
       await t.pump();
       expect(find.byKey(const Key('sem_aliancas')), findsOneWidget);
+    });
+
+    testWidgets('trocar de aba não muda a altura da janela, com ou sem aliança '
+        '(pedido do dono, 01/01/2027)', (t) async {
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      for (final tela in const [
+        Size(834, 375),
+        Size(640, 360),
+        Size(1600, 900),
+      ]) {
+        for (final rivais in const [3, kMaxAdversarios]) {
+          for (final aliado in const [false, true]) {
+            t.view.physicalSize = tela;
+            final p = Partida.nova(
+              mundo,
+              Config(adversarios: rivais, semente: 3),
+            )..iniciar(bra);
+            if (aliado) {
+              p.exigeAvioesForcado = 0;
+              expect(p.propor(kJogador, 1), RespostaAlianca.aceitou);
+            }
+            await t.pumpWidget(const SizedBox());
+            await t.pumpWidget(app(p));
+            final janela = find.descendant(
+              of: find.byType(JanelaJogo),
+              matching: find.byType(ConstrainedBox),
+            );
+            final placar = t.getRect(janela.first);
+            await t.tap(find.byKey(const Key('aba_aliancas')));
+            await t.pump();
+            final caso = '$tela, $rivais rivais, aliado: $aliado';
+            expect(t.getRect(janela.first), placar, reason: caso);
+            expect(
+              find.byKey(const Key('sem_aliancas')),
+              aliado ? findsNothing : findsOneWidget,
+              reason: caso,
+            );
+            expect(t.takeException(), isNull, reason: caso);
+          }
+        }
+      }
     });
   });
 }

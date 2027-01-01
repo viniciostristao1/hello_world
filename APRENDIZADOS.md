@@ -2,6 +2,15 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2027-01-01 — v0.38.1 (a trilha anda, abas da mesma altura)
+- **Causa:** o dono mandou duas telas: o "Confirmado" verde cobria a linha inteira da evolução, quando os ✓ da trilha já contavam tudo; e a aba Alianças vazia encolhia a janela (de 365 para 128 de altura).
+- **Mudou:** `_Trilha` (um `TweenAnimationBuilder` sem começo: abre já no nível e só anda na compra; a chave leva o país, para as setas não a fazerem andar) no lugar da faixa; `_negada` acende só o botão. No painel, o placar continua montado e invisível na aba Alianças (`Visibility` com `maintainSize`) e dá a altura; a lista vai por cima, em `Positioned.fill`.
+- **Lição:** faixa que confirma o que a tela já mostra atrapalha. Antes de cobrir algo com um aviso, ver se o próprio estado (nível, botão, número) já conta.
+- **Lição:** tirar uma camada mostra o que estava embaixo: sem o verde, o brilho cinza padrão do toque cobria a trilha andando. Só apareceu olhando os quadros da animação um a um (fotos a cada 160 ms).
+- **Lição:** o tamanho da tela do dono estava errado: é 834×375 (densidade 3,25), não 857×385. Mede-se numa foto dele por uma janela de largura conhecida (a Evoluir tem 760). As linhas baixas da Evoluir valem agora até 400 de altura: entre 380 e 399, o rodapé saía cortado.
+- **Lição:** `dart format` no `economia_tela_test.dart` refaz o arquivo inteiro, como no `partida_test.dart`, e no `jogo_screen.dart` mexe na aba Trocas: conferir o diff depois.
+- **Conferido** por 381 testes e prévia em PNG (834×375 e 640×360), não em aparelho.
+
 ## 2026-12-31 — v0.38.0 (ninguém concentra, descobertas, 3 aviões lado a lado, 4 a 18 jogadores)
 - **Causa:** o dono comprou 10 de minérios, viu "10/50" (a capacidade do armazém dele) e leu "já fico com 1/5 dos minérios?". Pediu mais oferta ou mais dificuldade, com descobertas, e que investir seja só "levemente recompensador". Pediu também 3 aviões lado a lado, o símbolo do produto no lugar da bola branca do mapa, botões da mesma altura e de 4 a 18 jogadores.
 - **Mudou:** `bolsa.dart`: uma conta só de preço, (normal ÷ à venda)^6, com mil à venda; `mundoNormal`, `busca`, `jazidas`, `_ondeDescobrir` e `_descobrir`; `maximoPorPais`, `maiorDono`; IAs olham o preço da ação, não o lucro. Jogo salvo da v0.37.0 abre com o mesmo preço. `mapa_painter.dart`: símbolo do produto no centro e emblema ao lado do número; `colunaDoAviao` fixa em 3. `PilulaBarra` em todas as pílulas das barras. 18 identidades em `cores.dart`. Regras: plano, 16.1; medidas: capítulo 19.
@@ -109,10 +118,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Lição:** proposta de IA justa ao nascer pode deixar de ser, porque o `sobAtaque` muda o valor do avião a cada segundo. A mesa precisa ser reconferida enquanto a proposta vive, não só na hora de publicar.
 - **Lição:** o `FilledButton` do M3 reserva 48 px de altura (tapTargetSize padded) mesmo com `minimumSize` 32. Em linha apertada, `shrinkWrap` (`BotaoJogo(justo: true)`): só assim as duas dívidas couberam no banco na tela deitada.
 - **Lição (simulação):** +20% nos preços quase não muda quantas partidas de IAs acabam em 15 min (22 contra 23 de 48, com 4 jogadores), mas alonga as que se arrastam (mediana de 15,9 para 18,9 min). Com 24 sementes a mediana de 6 jogadores pulou 5 min; só com 48 a leitura ficou estável.
-
-## 2026-12-15 — v0.24.0 (janelas escuras do jogo e cronômetro)
-- **Causa:** o dono escolheu V-A, B-B e J-B na galeria das janelas do jogo e pediu o cronômetro da sessão (coração com eletrocardiograma), com tempo de jogo programado, hora de Brasília e aviso sem encerrar.
-- **Mudou:** `estilo_jogo.dart` (peças das janelas escuras), `_PainelRitmo` e topo escuro em `jogo_screen.dart`, `_BancoDialog` reescrito, `jogadores_panel.dart` em placar, `services/tempo_sessao.dart` e `relogio_sessao.dart`. Testes do painel e da velocidade seguiram o layout novo; +11 testes.
-- **Lição:** `AppLifecycleListener` dá assert em salto de estado (paused → resumed sem inactive) e, guardado num serviço estático, derrubou um teste antigo que simula o salto. Para ouvir o ciclo do app fora de um widget, um `WidgetsBindingObserver` simples.
-- **Lição:** o `IconButton` do Material 3 tem tamanho mínimo de 40 a 48 px mesmo com `constraints`; botão redondo de 34 px pede `fixedSize`, `minimumSize` e `tapTargetSize: shrinkWrap` no `styleFrom` (a linha do placar estourou 24 px).
-- **Lição:** `elevation` num `Material` vira anel preto grosso no PNG headless (de novo, como o botão verde do menu); nas janelas escuras, elevação 0. E no `Stack` o que vem depois fica por cima: o aviso do canto tem de vir depois das faixas do meio de baixo.

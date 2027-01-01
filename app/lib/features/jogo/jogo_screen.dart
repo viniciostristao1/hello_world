@@ -2230,7 +2230,9 @@ class _EvolucoesDialog extends StatefulWidget {
 }
 
 class _EvolucoesDialogState extends State<_EvolucoesDialog> {
+  /// O resultado do último toque, no rodapé: verde se comprou, laranja se não deu.
   String? _mensagem;
+  bool _ok = true;
 
   /// O país à mostra e a fila das setas: o que abriu e, depois, os seus outros, os menos evoluídos
   /// primeiro (v0.35.0: gastar o dinheiro parado era abrir país por país).
@@ -2254,7 +2256,8 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
   }
 
   void _passar(int passo) => setState(() {
-    _aviso = null;
+    _negada = null;
+    _ok = false;
     if (_fila.length == 1) {
       _mensagem = 'Por enquanto, este é o seu único país.';
       return;
@@ -2263,22 +2266,24 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
     _i = _fila[(_fila.indexOf(_i) + passo) % _fila.length];
   });
 
-  /// Confirmação no próprio cartão tocado, por 2 s (pedido do dono, v0.21.2: "ao menos dizer algo
-  /// tipo confirmado por 2 s"): verde ao comprar, laranja quando falta dinheiro.
-  ({Evolucao ev, String texto, bool ok})? _aviso;
-  Timer? _fimAviso;
+  /// A evolução tocada sem dar para comprar: o botão dela acende por 2 s. Nada cobre a linha (pedido do
+  /// dono, 01/01/2027): comprada, quem confirma é a trilha, que anda um nível.
+  Evolucao? _negada;
+  Timer? _fimNegada;
 
   @override
   void dispose() {
-    _fimAviso?.cancel();
+    _fimNegada?.cancel();
     super.dispose();
   }
 
-  void _avisar(Evolucao ev, String texto, bool ok) {
-    _aviso = (ev: ev, texto: texto, ok: ok);
-    _fimAviso?.cancel();
-    _fimAviso = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _aviso = null);
+  void _negar(Evolucao ev, String porque) {
+    _ok = false;
+    _mensagem = porque;
+    _negada = ev;
+    _fimNegada?.cancel();
+    _fimNegada = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _negada = null);
     });
   }
 
@@ -2286,22 +2291,23 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
     final p = widget.partida, i = _i, e = p.eco!;
     final custo = widget.partida.custoPara(kJogador, ev, i);
     if (p.evoluir(i, ev, kJogador)) {
+      _ok = true;
       _mensagem = '${ev.nome} nível ${e.nivel(ev, i)} comprada!';
-      _avisar(ev, 'Confirmado: ${e.nivel(ev, i)}º nível', true);
+      _negada = null;
     } else if (p.estado[i].dono != kJogador) {
-      _mensagem = 'Este país não é mais seu.';
-      _avisar(ev, 'Não é mais seu', false);
+      _negar(ev, 'Este país não é mais seu.');
     } else if (custo == null) {
-      _mensagem = '${ev.nome} já está no máximo.';
-      _avisar(ev, 'Já no máximo', false);
+      _negar(ev, '${ev.nome} já está no máximo.');
     } else {
       final livre = p.dinheiroLivre(kJogador);
       final falta = _dinheiro((custo - livre).ceilToDouble());
       // o dinheiro reservado no Mercado não se gasta (v0.28.0)
-      _mensagem = livre < e.dinheiro[kJogador] - 0.5
-          ? 'Dinheiro insuficiente: faltam $falta (o resto está reservado no Mercado).'
-          : 'Dinheiro insuficiente: faltam $falta.';
-      _avisar(ev, 'Faltam $falta', false);
+      _negar(
+        ev,
+        livre < e.dinheiro[kJogador] - 0.5
+            ? 'Dinheiro insuficiente: faltam $falta (o resto está reservado no Mercado).'
+            : 'Dinheiro insuficiente: faltam $falta.',
+      );
     }
   });
 
@@ -2389,7 +2395,7 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
                           key: const Key('evolucao_msg'),
                           style: estiloJogo(
                             13,
-                            cor: kLaranja,
+                            cor: _ok ? kVerdeClaro : kLaranja,
                             peso: FontWeight.w800,
                           ),
                         )
@@ -2426,7 +2432,9 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
         key: const Key('evoluir_minerios'),
         borderRadius: BorderRadius.circular(12),
         onTap: () => setState(() {
-          _mensagem = switch (p.usarRecurso(kJogador, r)) {
+          final resposta = p.usarRecurso(kJogador, r);
+          _ok = resposta == RespostaBolsa.feito;
+          _mensagem = switch (resposta) {
             RespostaBolsa.feito => 'Minérios usados: escolha a evolução.',
             RespostaBolsa.jaAtivo => 'O desconto já está valendo.',
             _ =>
@@ -2475,9 +2483,8 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
     final cor = _cores[ev]!;
     final semDinheiro =
         custo != null && widget.partida.dinheiroLivre(kJogador) < custo;
-    final aviso = _aviso?.ev == ev ? _aviso : null;
     // celular pequeno deitado: linhas mais baixas, para o botão dos minérios caber na tela
-    final baixa = MediaQuery.sizeOf(context).height < 380;
+    final baixa = MediaQuery.sizeOf(context).height < 400;
     return Container(
       margin: EdgeInsets.only(bottom: baixa ? 5 : 8),
       decoration: BoxDecoration(
@@ -2494,163 +2501,144 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
         child: InkWell(
           key: Key('evolucao_${ev.name}'),
           onTap: () => _comprar(ev),
-          child: Stack(
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: baixa ? 5 : 10,
+          // brilho do toque leve e na cor dela: o cinza padrão cobria a trilha andando
+          splashFactory: InkRipple.splashFactory,
+          splashColor: cor.withValues(alpha: 0.14),
+          highlightColor: cor.withValues(alpha: 0.06),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: baixa ? 5 : 10,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: Color.lerp(kNoite, cor, 0.22),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(_icones[ev], color: cor, size: 34),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: Color.lerp(kNoite, cor, 0.22),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(_icones[ev], color: cor, size: 34),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  ev.nome,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: estiloJogo(17),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                key: Key('nivel_${ev.name}'),
-                                width: 24,
-                                height: 24,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: nivel > 0 ? cor : Colors.transparent,
-                                  border: Border.all(color: cor, width: 2),
-                                ),
-                                child: Text(
-                                  '$nivel',
-                                  style: estiloJogo(
-                                    12,
-                                    cor: nivel > 0
-                                        ? const Color(0xFF08180F)
-                                        : cor,
-                                    peso: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            ev.efeito,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: estiloJogo(
-                              11.5,
-                              cor: kB70,
-                              peso: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(width: 190, child: _trilha(ev, nivel, cor)),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      width: 128,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: custo == null
-                                        ? 'Máximo'
-                                        : _dinheiro(custo.toDouble()),
-                                    style: estiloJogo(
-                                      custo == null ? 16 : 22,
-                                      cor: custo == null
-                                          ? kLaranja
-                                          : semDinheiro
-                                          ? kB54
-                                          : kLaranja,
-                                      peso: FontWeight.w900,
-                                    ),
-                                  ),
-                                  if (custo != null)
-                                    TextSpan(
-                                      text: '  pelo ${nivel + 1}º nível',
-                                      style: estiloJogo(
-                                        11,
-                                        cor: kB54,
-                                        peso: FontWeight.w700,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              key: Key('preco_${ev.name}'),
+                          Flexible(
+                            child: Text(
+                              ev.nome,
                               maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: estiloJogo(17),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          _botaoEvoluir(custo, semDinheiro),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (aviso != null)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Container(
-                      key: Key('confirmado_${ev.name}'),
-                      alignment: Alignment.center,
-                      color: aviso.ok
-                          ? const Color(0xEE1F7A47)
-                          : const Color(0xEEC25A00),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            aviso.ok ? Icons.check_circle : Icons.info_outline,
-                            color: Colors.white,
-                            size: 26,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            aviso.texto,
-                            style: estiloJogo(17, cor: Colors.white),
+                          Container(
+                            key: Key('nivel_${ev.name}'),
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: nivel > 0 ? cor : Colors.transparent,
+                              border: Border.all(color: cor, width: 2),
+                            ),
+                            child: Text(
+                              '$nivel',
+                              style: estiloJogo(
+                                12,
+                                cor: nivel > 0 ? const Color(0xFF08180F) : cor,
+                                peso: FontWeight.w900,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        ev.efeito,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: estiloJogo(
+                          11.5,
+                          cor: kB70,
+                          peso: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-            ],
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 190,
+                  child: _Trilha(
+                    // outro país, outra trilha: as setas não a fazem andar
+                    key: ValueKey((i, ev)),
+                    nivel: nivel,
+                    cor: cor,
+                    ganhos: [for (var n = 1; n <= 3; n++) _ganho(ev, n)],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 128,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: custo == null
+                                    ? 'Máximo'
+                                    : _dinheiro(custo.toDouble()),
+                                style: estiloJogo(
+                                  custo == null ? 16 : 22,
+                                  cor: custo == null
+                                      ? kLaranja
+                                      : semDinheiro
+                                      ? kB54
+                                      : kLaranja,
+                                  peso: FontWeight.w900,
+                                ),
+                              ),
+                              if (custo != null)
+                                TextSpan(
+                                  text: '  pelo ${nivel + 1}º nível',
+                                  style: estiloJogo(
+                                    11,
+                                    cor: kB54,
+                                    peso: FontWeight.w700,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          key: Key('preco_${ev.name}'),
+                          maxLines: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      _botaoEvoluir(ev, custo, semDinheiro),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _botaoEvoluir(int? custo, bool semDinheiro) {
+  /// Apagado quando não dá; tocado assim, acende em laranja por 2 s, e o rodapé diz por quê.
+  Widget _botaoEvoluir(Evolucao ev, int? custo, bool semDinheiro) {
     final falta = custo == null
         ? 0
         : (custo - widget.partida.dinheiroLivre(kJogador)).ceil();
@@ -2660,19 +2648,21 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
         ? 'faltam \$$falta'
         : 'EVOLUIR';
     final ativo = custo != null && !semDinheiro;
+    final aceso = custo == null || _negada == ev;
     return Container(
+      key: Key('botao_${ev.name}'),
       height: 30,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: ativo
             ? kVerde
-            : custo == null
+            : aceso
             ? kLaranja.withValues(alpha: 0.18)
             : kB08,
         borderRadius: BorderRadius.circular(10),
         border: ativo
             ? null
-            : Border.all(color: custo == null ? kLaranja : kB24, width: 1.5),
+            : Border.all(color: aceso ? kLaranja : kB24, width: 1.5),
       ),
       child: Text(
         texto,
@@ -2680,7 +2670,7 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
           13,
           cor: ativo
               ? const Color(0xFF08180F)
-              : custo == null
+              : aceso
               ? kLaranja
               : kB54,
           peso: FontWeight.w900,
@@ -2688,91 +2678,144 @@ class _EvolucoesDialogState extends State<_EvolucoesDialog> {
       ),
     );
   }
+}
 
-  /// Os 3 níveis ligados por uma trilha, com o ganho acumulado em cima de cada um: feito (cheio,
-  /// com ✓), o próximo (aceso, com o número) e os que faltam (vazios).
-  Widget _trilha(Evolucao ev, int nivel, Color cor) {
-    const w = 40.0;
-    Widget no(int k) {
-      final feito = k < nivel, prox = k == nivel;
-      return SizedBox(
-        width: w,
-        child: Center(
-          child: Container(
-            width: prox ? 30 : 26,
-            height: prox ? 30 : 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: feito ? cor : kNoite,
-              border: Border.all(
-                color: feito || prox ? cor : kB24,
-                width: prox ? 3 : 2,
-              ),
-              boxShadow: prox
-                  ? [
-                      BoxShadow(
-                        color: cor.withValues(alpha: 0.5),
-                        blurRadius: 8,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: feito
-                ? const Icon(Icons.check, size: 16, color: Color(0xFF08180F))
-                : Text(
-                    '${k + 1}',
-                    style: estiloJogo(
-                      12,
-                      cor: prox ? cor : kB54,
-                      peso: FontWeight.w900,
-                    ),
-                  ),
-          ),
-        ),
-      );
-    }
+/// Os 3 níveis ligados por uma trilha, com o ganho acumulado em cima de cada um: feito (cheio, com ✓), o
+/// próximo (aceso, com o número) e os que faltam (vazios). Comprado um nível, ela anda como num jogo
+/// (v0.38.1, pedido do dono): o ✓ entra, a ligação enche e o próximo acende.
+class _Trilha extends StatelessWidget {
+  const _Trilha({
+    super.key,
+    required this.nivel,
+    required this.cor,
+    required this.ganhos,
+  });
 
-    Widget liga(int k) => Expanded(
-      child: Container(
-        height: 5,
-        decoration: BoxDecoration(
-          color: k < nivel ? cor : kB12,
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
-    );
-    Widget rotulo(int k) => SizedBox(
-      width: w,
-      child: Center(
-        child: Text(
-          _ganho(ev, k + 1),
-          maxLines: 1,
-          style: estiloJogo(
-            11.5,
-            cor: k <= nivel ? Colors.white : kB54,
-            peso: FontWeight.w800,
-          ),
-        ),
-      ),
-    );
-    return Column(
+  final int nivel;
+  final Color cor;
+  final List<String> ganhos;
+
+  static const _w = 40.0;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    // sem começo, abre já no nível; comprando, vai do nível antigo ao novo
+    tween: Tween(end: nivel.toDouble()),
+    duration: const Duration(milliseconds: 800),
+    curve: Curves.easeInOut,
+    builder: (_, v, _) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
-            rotulo(0),
-            const Expanded(child: SizedBox()),
-            rotulo(1),
-            const Expanded(child: SizedBox()),
-            rotulo(2),
+            _rotulo(0, v),
+            const Spacer(),
+            _rotulo(1, v),
+            const Spacer(),
+            _rotulo(2, v),
           ],
         ),
         const SizedBox(height: 4),
-        Row(children: [no(0), liga(0), no(1), liga(1), no(2)]),
+        Row(
+          children: [_no(0, v), _liga(0, v), _no(1, v), _liga(1, v), _no(2, v)],
+        ),
       ],
+    ),
+  );
+
+  /// Do nível k ao k + 1: o ✓ entra no 1º terço, a ligação enche no meio e o próximo acende no fim.
+  static double _feito(int k, double v) => ((v - k) / 0.35).clamp(0.0, 1.0);
+  static double _cheia(int k, double v) =>
+      ((v - k - 0.25) / 0.5).clamp(0.0, 1.0);
+  static double _aceso(int k, double v) =>
+      ((v - k) / 0.25 + 1).clamp(0.0, 1.0) * (1 - _feito(k, v));
+
+  Widget _no(int k, double v) {
+    final feito = _feito(k, v), aceso = _aceso(k, v), lado = 26 + 4 * aceso;
+    return SizedBox(
+      width: _w,
+      height: 30,
+      child: Center(
+        child: Container(
+          width: lado,
+          height: lado,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color.lerp(kNoite, cor, feito),
+            border: Border.all(
+              color: Color.lerp(kB24, cor, math.max(feito, aceso))!,
+              width: 2 + aceso,
+            ),
+            boxShadow: [
+              if (aceso > 0)
+                BoxShadow(
+                  color: cor.withValues(alpha: 0.5 * aceso),
+                  blurRadius: 8,
+                ),
+            ],
+          ),
+          child: feito > 0
+              ? Transform.scale(
+                  scale: Curves.easeOutBack.transform(feito),
+                  child: const Icon(
+                    Icons.check,
+                    size: 16,
+                    color: Color(0xFF08180F),
+                  ),
+                )
+              : Text(
+                  '${k + 1}',
+                  style: estiloJogo(
+                    12,
+                    cor: Color.lerp(kB54, cor, aceso)!,
+                    peso: FontWeight.w900,
+                  ),
+                ),
+        ),
+      ),
     );
   }
+
+  Widget _liga(int k, double v) => Expanded(
+    child: Container(
+      height: 5,
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: kB12,
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: FractionallySizedBox(
+        widthFactor: _cheia(k, v),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: cor,
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    ),
+  );
+
+  Widget _rotulo(int k, double v) => SizedBox(
+    width: _w,
+    child: Center(
+      child: Text(
+        ganhos[k],
+        maxLines: 1,
+        style: estiloJogo(
+          11.5,
+          cor: Color.lerp(
+            kB54,
+            Colors.white,
+            math.max(_feito(k, v), _aceso(k, v)),
+          )!,
+          peso: FontWeight.w800,
+        ),
+      ),
+    ),
+  );
 }
 
 /// Economia: o banco. Sem dívida, oferece o empréstimo (até 1 min da renda, a 20%, 2 min de prazo);

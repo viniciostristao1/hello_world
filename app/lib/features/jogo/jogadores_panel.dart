@@ -235,7 +235,9 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
           _botaoAba('aliancas', 'Alianças', 1),
         ],
       ),
+      rolar: false,
       corpo: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_mensagem != null)
@@ -247,37 +249,58 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
                 style: estiloJogo(13, cor: kLaranja, peso: FontWeight.w800),
               ),
             ),
-          if (_aba == 1) ..._aliancas(),
-          if (_aba == 0) _cabecalho(),
-          if (_aba == 0)
-            for (var i = 0; i < vivos.length; i++)
-              _linha(
-                i + 1,
-                vivos[i],
-                grupoDe[vivos[i]],
-                borda[vivos[i]],
-                maior,
-              ),
-          if (_aba == 0 && mortos.isNotEmpty)
-            Padding(
-              key: const Key('eliminados'),
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4, bottom: 4),
-                    child: rotuloJogo('ELIMINADOS'),
+          // o placar dá a altura da janela nas duas abas: trocar de aba não muda o tamanho dela (pedido
+          // do dono, 01/01/2027)
+          Flexible(
+            child: Stack(
+              children: [
+                Visibility(
+                  visible: _aba == 0,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _cabecalho(),
+                        for (var i = 0; i < vivos.length; i++)
+                          _linha(
+                            i + 1,
+                            vivos[i],
+                            grupoDe[vivos[i]],
+                            borda[vivos[i]],
+                            maior,
+                          ),
+                        if (mortos.isNotEmpty) _eliminados(mortos, maior),
+                        if (p.realista || p.economia) _legendaTipos(),
+                      ],
+                    ),
                   ),
-                  for (final m in mortos) _linha(null, m, null, null, maior),
-                ],
-              ),
+                ),
+                if (_aba == 1) Positioned.fill(child: _aliancas()),
+              ],
             ),
-          if (_aba == 0 && (p.realista || p.economia)) _legendaTipos(),
+          ),
         ],
       ),
     );
   }
+
+  Widget _eliminados(List<int> mortos, int maior) => Padding(
+    key: const Key('eliminados'),
+    padding: const EdgeInsets.only(top: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          child: rotuloJogo('ELIMINADOS'),
+        ),
+        for (final m in mortos) _linha(null, m, null, null, maior),
+      ],
+    ),
+  );
 
   Widget _botaoAba(String chave, String texto, int i) {
     final ativa = _aba == i;
@@ -301,7 +324,7 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
 
   /// Aba Alianças: cada aliança (2 ou 3 jogadores vivos) com o total dos membros, da maior para a
   /// menor em territórios, para ver qual é a mais forte.
-  List<Widget> _aliancas() {
+  Widget _aliancas() {
     final vistos = <int>{};
     final lista = <List<int>>[];
     for (var f = 0; f < p.faccoes; f++) {
@@ -316,36 +339,45 @@ class _JogadoresPanelState extends State<JogadoresPanel> {
     int terr(List<int> m) => m.fold(0, (a, x) => a + p.contagem[x]);
     lista.sort((a, b) => terr(b).compareTo(terr(a)));
     if (lista.isEmpty) {
-      return [
-        Padding(
-          key: const Key('sem_aliancas'),
-          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 4),
-          child: Text(
-            'Nenhuma aliança formada ainda.',
-            style: estiloJogo(14, cor: kB70, peso: FontWeight.w700),
-          ),
-        ),
-      ];
-    }
-    final maior = terr(lista.first);
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 2, 8, 4),
-        child: Row(
+      return Center(
+        key: const Key('sem_aliancas'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(width: 20 + 8),
-            SizedBox(width: 220, child: rotuloJogo('ALIANÇA')),
-            Expanded(child: rotuloJogo('TERRITÓRIOS')),
-            const SizedBox(width: 10),
-            SizedBox(width: 62, child: rotuloJogo('AVIÕES')),
-            if (_dinheiroVisivel)
-              SizedBox(width: 96, child: rotuloJogo('DINHEIRO')),
+            const Icon(Icons.handshake, size: 48, color: kB24),
+            const SizedBox(height: 8),
+            Text(
+              'Nenhuma aliança formada ainda.',
+              style: estiloJogo(14, cor: kB70, peso: FontWeight.w700),
+            ),
           ],
         ),
+      );
+    }
+    final maior = terr(lista.first);
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 8, 4),
+            child: Row(
+              children: [
+                const SizedBox(width: 20 + 8),
+                SizedBox(width: 220, child: rotuloJogo('ALIANÇA')),
+                Expanded(child: rotuloJogo('TERRITÓRIOS')),
+                const SizedBox(width: 10),
+                SizedBox(width: 62, child: rotuloJogo('AVIÕES')),
+                if (_dinheiroVisivel)
+                  SizedBox(width: 96, child: rotuloJogo('DINHEIRO')),
+              ],
+            ),
+          ),
+          for (var i = 0; i < lista.length; i++)
+            _linhaAlianca(i + 1, lista[i], maior),
+        ],
       ),
-      for (var i = 0; i < lista.length; i++)
-        _linhaAlianca(i + 1, lista[i], maior),
-    ];
+    );
   }
 
   Widget _linhaAlianca(int pos, List<int> m, int maior) {
