@@ -20,7 +20,7 @@ f = R + '/game/bolsa.dart'
 s = open(f).read()
 troca = []
 for n in re.findall(r'static const (\w+) = [\d./ ]+;', s):
-    if n in ('intervalo', 'amostras', 'lote', 'loteAcoes'):
+    if n in ('intervalo', 'amostras', 'maxNegocios', 'lote', 'loteAcoes'):
         continue
     m = re.search(r'static const ' + n + r' = ([\d./ ]+);', s)
     t = 'double' if '.' in m.group(1) else 'int'

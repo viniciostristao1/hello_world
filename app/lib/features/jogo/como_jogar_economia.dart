@@ -224,9 +224,21 @@ class ComoJogarEconomia extends StatelessWidget {
                   icone: Icons.show_chart,
                   filhos: [
                     const _P(
-                      'Cada país produz petróleo, alimentos ou minérios: é o símbolo no meio dele. Atacaram ou '
-                      'tomaram um produtor? O preço dele sobe na hora, e os outros dois caem. Quando o povo '
-                      'volta, tudo volta. Nada é sorteado.',
+                      'Cada país produz petróleo, alimentos ou minérios: é o símbolo no meio dele. Há aviões a '
+                      'caminho de um produtor? O preço dele já sobe, e salta se o país cair; os outros dois '
+                      'descem. Quando o povo volta, tudo volta. Nada é sorteado.',
+                    ),
+                    const _Item(
+                      'O jogo segue com o Mercado aberto',
+                      'os preços e as propostas mudam na sua frente. O ⏸ de lá para tudo, e o escudo conta os '
+                          'segundos do ataque que vem. Verde subiu e vermelho caiu no último minuto; a linha '
+                          'tracejada do gráfico é o preço normal.',
+                    ),
+                    const _Item(
+                      'O que mexe no preço',
+                      'a guerra em quem produz, o que todos compram e vendem, e o uso: mais aviões no ar que o '
+                          'de sempre encarecem o petróleo, e mais evoluções, os minérios. Toque no gráfico: '
+                          'ele diz quanto vem de cada coisa.',
                     ),
                     _Item(
                       'Grandes produtores (anel dourado)',
@@ -263,8 +275,9 @@ class ComoJogarEconomia extends StatelessWidget {
                     _Item(
                       'Ações (aba Investir)',
                       'compre parte de uma empresa. Petroleira, Agrícola e Mineradora valem mais com o '
-                          'recurso caro; a Aviação, com a guerra; a Construtora, com as evoluções. Pagam uns '
-                          '${pct(NumerosBolsa.dividendo * 60)} por minuto. Cada país pode ter até '
+                          'recurso caro; a Aviação, com a guerra; a Construtora, com as evoluções. Os '
+                          'dividendos, de uns ${pct(NumerosBolsa.dividendo * 60)}, caem na conta a cada minuto. '
+                          'Cada país pode ter até '
                           '${NumerosBolsa.maximoPorPais}% de cada uma. Use o dinheiro que sobra das evoluções.',
                     ),
                     _Item(

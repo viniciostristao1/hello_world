@@ -347,6 +347,10 @@ class EstadoEconomia {
   /// Fatos do Mercado para os avisos da tela (propostas aceitas e novas da IA).
   final List<EventoMercado> eventosMercado = [];
 
+  /// As últimas trocas fechadas, de todos: a tela mostra quem levou cada proposta (v0.39.0; não vão para o
+  /// jogo salvo).
+  final List<TrocaFechada> fechadas = [];
+
   /// O jogador estava sob ataque no último segundo de jogo (para tirar da mesa, quando o ataque
   /// começa, a proposta dele que dá aviões). Não vai para o jogo salvo.
   bool jogadorSobAtaque = false;

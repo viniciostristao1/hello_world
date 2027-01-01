@@ -2,6 +2,16 @@
 
 Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as velhas vão para `docs/atualizacoes/`.
 
+## v0.39.0 — 2027-01-01
+- **O Mercado ao vivo (modo Economia):** ele abre com o jogo andando. Os preços piscam quando saltam, os gráficos correm, as propostas chegam e saem na sua frente. O ⏸ de dentro para tudo, e o escudo ao lado conta os segundos do ataque que vem. Só na primeira compra o jogo espera.
+- **Letreiro da Bolsa:** embaixo passa o que acabou de acontecer: quem tomou qual país e quanto o preço andou, o que cada rival comprou, vendeu ou trocou, e as cotações. Tocou, ele explica.
+- **Gráfico que conta a história:** mostra quem tomou um produtor, as descobertas, onde você comprou e vendeu, o preço normal e quanto você pagou. Tocou, ele diz o que está mexendo no preço.
+- **Cores de bolsa de verdade:** verde subiu e vermelho caiu no último minuto, também nos preços do alto do mapa. Quando um produtor cai, a alta aparece em cima do país.
+- **Preços mais reais:** o preço já sobe com os aviões a caminho do produtor, antes de ele cair. Muitos aviões no ar encarecem o petróleo, e muitas evoluções, os minérios.
+- **Dividendos a cada minuto:** as ações juntam o dinheiro à vista, com contagem, e ele cai na conta de uma vez, com som.
+- **Comprar e vender respondem:** o dinheiro que sai ou entra aparece ao lado do total, e a venda diz o lucro ou o prejuízo.
+- **Trocas sem susto:** cada proposta fica no lugar dela. Se outro levou, a linha apaga e mostra quem fechou.
+
 ## v0.38.2 — 2027-01-01
 - **Campanha com pelo menos 4 jogadores:** a 1ª missão (América do Sul) passou de 2 para 3 rivais. Para continuar fácil, você começa com 50 aviões a mais, e os rivais, sem aviões: só com a guarda.
 - **2ª e 3ª missões destravadas:** América do Norte e Europa são 4 países para 4 jogadores, e desde a guarda do último país ninguém conseguia atacar ninguém. Agora os rivais também começam só com a guarda, você com 50 aviões a mais (70 na Europa), e o tempo foi de 6 para 8 minutos. Vale atacar logo, antes de eles produzirem.
@@ -87,7 +97,3 @@ Topo = mais recente. Uma linha por versão visível. Passou de 15 entradas: as v
 - **Economia com 44 países:** só no modo Economia, os países grandes vêm divididos. A Rússia vem em 3 (Rússia Europeia, Sibéria e Extremo Oriente), e EUA, Canadá, Brasil, China e Austrália em 2 cada (Oeste e Leste, Norte e Sul). Há mais países para tomar, e cada parte começa com menos aviões que o país inteiro. O Simples, o Realista, a campanha e o desafio do dia continuam com o mapa de sempre.
 - **Partes geladas, de deserto ou de montanha são Remotas** (produzem menos e são duras de tomar): Canadá Norte, Sibéria, Extremo Oriente, China Oeste e Austrália Ocidental. EUA Oeste e Brasil Norte são Comuns; a parte principal fica com o tipo do país.
 - **Recordes comparáveis:** no Economia, cada um dos 44 países vale o que os 37 valiam juntos. O jogo salvo antes desta versão continua no mapa antigo.
-
-## v0.26.0 — 2026-12-16
-- **Mercado mais honesto:** ao montar a sua proposta, a caixa só fica verde se alguma IA aceita agora e você não sai perdendo. Quando ninguém aceita o preço, a tela diz quanto pede a IA mais barata ("a IA mais barata pede $166") ou até quanto paga a que paga mais.
-- **Sua proposta de aviões sai sozinha no ataque:** se um ataque contra você começa, a sua proposta que dava aviões sai do Mercado, com aviso: a defesa vem primeiro. A que você publicar já sob ataque fica.

@@ -585,7 +585,7 @@ void main() {
     );
     await tester.pump();
     expect(
-      texto(find.byKey(const Key('mercado_msg'))),
+      texto(find.byKey(const Key('bolsa_msg'))),
       'Preço de mercado · saem de Brasil 20',
     );
     // as regras ficam no ?
@@ -897,8 +897,8 @@ void main() {
         .map((x) => x.painter)
         .whereType<GraficoPreco>()
         .single
-        .pontos
-        .last;
+        .curva()
+        .valor;
     final antes = noGrafico();
     await tester.tap(find.byKey(const Key('comprar_petroleo')));
     await bomba(tester);

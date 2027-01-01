@@ -258,6 +258,7 @@ class JanelaJogo extends StatelessWidget {
     this.rodape,
     this.rolar = true,
     this.chaveFechar,
+    this.acoes = const [],
   });
 
   final IconData icone;
@@ -276,9 +277,13 @@ class JanelaJogo extends StatelessWidget {
   final bool rolar;
   final Key? chaveFechar;
 
+  /// Botões redondos ao lado do ✕. Com eles, em tela pequena o título dá lugar ao [extra].
+  final List<Widget> acoes;
+
   @override
   Widget build(BuildContext context) => Dialog(
-    backgroundColor: kNoiteJanela,
+    // com botões de jogo (o Mercado), a partida segue por baixo: cor cheia, para o mapa não mexer atrás
+    backgroundColor: acoes.isEmpty ? kNoiteJanela : kNoite,
     surfaceTintColor: Colors.transparent,
     insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     shape: RoundedRectangleBorder(
@@ -300,12 +305,14 @@ class JanelaJogo extends StatelessWidget {
               children: [
                 quadradoJogo(icone, cor),
                 const SizedBox(width: 10),
-                Text(titulo, style: estiloJogo(20)),
+                if (acoes.isEmpty || MediaQuery.sizeOf(context).width >= 760)
+                  Text(titulo, style: estiloJogo(20)),
                 if (extra != null) ...[
                   const SizedBox(width: 12),
                   Expanded(child: extra!),
                 ] else
                   const Spacer(),
+                ...acoes,
                 IconButton(
                   key: chaveFechar,
                   onPressed: () => Navigator.of(context).pop(),

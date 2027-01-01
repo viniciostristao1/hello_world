@@ -143,6 +143,19 @@ enum TipoEventoMercado {
   semDinheiro,
 }
 
+/// Uma troca que se fechou: [de] deu [da] a [com] e recebeu [quer].
+class TrocaFechada {
+  const TrocaFechada(this.id, this.de, this.com, this.da, this.quer, this.em);
+
+  /// O `id` da proposta que saiu da mesa.
+  final int id;
+  final int de;
+  final int com;
+  final Oferta da;
+  final Oferta quer;
+  final double em;
+}
+
 class EventoMercado {
   EventoMercado(this.tipo, this.em, this.faccao, this.proposta);
 
@@ -781,6 +794,8 @@ extension RegrasMercado on Partida {
     _em.mercadoAte[Partida._chave(p.de, f)] = tempo + _em.p.esperaMercado;
     _em.trocas[p.de]++;
     _em.trocas[f]++;
+    _em.fechadas.add(TrocaFechada(p.id, p.de, f, p.da, quer, tempo));
+    if (_em.fechadas.length > 20) _em.fechadas.removeAt(0);
     if (p.de == kJogador && avisar) {
       _em.eventosMercado.add(
         EventoMercado(TipoEventoMercado.aceita, tempo, f, p),

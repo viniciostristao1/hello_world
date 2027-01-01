@@ -182,7 +182,7 @@ class MapaPainter extends CustomPainter {
 
     efeitos.passo(partida);
     _emblemasETropas(canvas, size);
-    _descobertas(canvas);
+    _fatosDaBolsa(canvas);
     _selecionados(canvas);
     _avioes(canvas, size);
     _seta(canvas);
@@ -209,7 +209,13 @@ class MapaPainter extends CustomPainter {
       // no Economia o centro do país é o que ele produz; o emblema do dono vai ao lado do número
       final centro = eco ? raioRecurso(partida.grandeProdutor(i)) : r;
       if (eco) {
-        _recurso(canvas, pos, centro, partida.recursoDe(i), partida.grandeProdutor(i));
+        _recurso(
+          canvas,
+          pos,
+          centro,
+          partida.recursoDe(i),
+          partida.grandeProdutor(i),
+        );
       } else {
         desenharEmblema(
           canvas,
@@ -219,12 +225,12 @@ class MapaPainter extends CustomPainter {
           neutro ? Colors.white : Cores.emblema(e.dono),
         );
       }
-      if (!neutro &&
-          e.dono != kJogador &&
-          partida.aliados(kJogador, e.dono)) {
+      if (!neutro && e.dono != kJogador && partida.aliados(kJogador, e.dono)) {
         _sinalAliado(canvas, pos, centro);
       }
-      final re = eco && !neutro ? fonte * 0.42 : 0.0; // emblema ao lado do número
+      final re = eco && !neutro
+          ? fonte * 0.42
+          : 0.0; // emblema ao lado do número
       final visivel = partida.numeroVisivel(i);
       if (re > 0 && !visivel) {
         desenharEmblema(
@@ -419,25 +425,82 @@ class MapaPainter extends CustomPainter {
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
   }
 
-  /// Acharam uma jazida (Economia): por 4 s, um anel dourado abre em volta do recurso do país.
-  void _descobertas(Canvas canvas) {
+  /// A guerra mexe na Bolsa à vista de todos (Economia): sobre o país que fez o preço andar, o recurso e
+  /// quanto ele subiu ou caiu sobem e somem (v0.39.0); numa descoberta, um anel dourado abre em volta dele.
+  void _fatosDaBolsa(Canvas canvas) {
     if (!partida.economia) return;
     for (final n in partida.bolsa.noticias.reversed) {
       final t = partida.tempo - n.em;
       if (t > 4) return;
-      if (n.tipo != TipoNoticia.descoberta || !partida.aparece(n.territorio!)) {
+      final achou = n.tipo == TipoNoticia.descoberta;
+      if (!achou && n.tipo != TipoNoticia.conquista ||
+          !partida.aparece(n.territorio!)) {
         continue;
       }
-      final f = (t / 1.34) % 1;
-      canvas.drawCircle(
-        camera.paraTela(mundo.territorios[n.territorio!].ancora),
-        raioRecurso(true) + 24 * f,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4 - 2 * f
-          ..color = kLaranja.withValues(alpha: 1 - f),
-      );
+      final onde = camera.paraTela(mundo.territorios[n.territorio!].ancora);
+      if (achou) {
+        final f = (t / 1.34) % 1;
+        canvas.drawCircle(
+          onde,
+          raioRecurso(true) + 24 * f,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4 - 2 * f
+            ..color = kLaranja.withValues(alpha: 1 - f),
+        );
+      }
+      if (t < _duraEtiqueta) _etiqueta(canvas, n, onde, t / _duraEtiqueta);
     }
+  }
+
+  static const double _duraEtiqueta = 3;
+  static final Map<(Recurso, int), TextPainter> _etiquetas = {};
+
+  /// "(ícone) +22%", na cor da alta ou da queda.
+  void _etiqueta(Canvas canvas, Noticia n, Offset onde, double f) {
+    final v = (n.valor * 100).round(), r = n.recurso!, icone = iconeRecurso[r]!;
+    final texto = _etiquetas[(r, v)] ??= TextPainter(
+      text: TextSpan(
+        children: [
+          TextSpan(
+            text: String.fromCharCode(icone.codePoint),
+            style: TextStyle(
+              fontFamily: icone.fontFamily,
+              package: icone.fontPackage,
+              fontSize: 15,
+              height: 1,
+              color: corRecurso[r],
+            ),
+          ),
+          TextSpan(
+            text: v < 0 ? ' −${-v}%' : ' +$v%',
+            style: estiloJogo(
+              14,
+              cor: v < 0 ? const Color(0xFFFF7B72) : kVerdeClaro,
+            ),
+          ),
+        ],
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    // some no último terço
+    final some = ((1 - f) * 3).clamp(0.0, 1.0);
+    final centro = onde.translate(0, -30 - 16 * Curves.easeOut.transform(f));
+    final caixa = Rect.fromCenter(
+      center: centro,
+      width: texto.width + 14,
+      height: 24,
+    );
+    canvas.saveLayer(
+      caixa.inflate(2),
+      Paint()..color = Colors.white.withValues(alpha: some),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(caixa, const Radius.circular(12)),
+      Paint()..color = kHudFundo,
+    );
+    texto.paint(canvas, centro - Offset(texto.width / 2, texto.height / 2));
+    canvas.restore();
   }
 
   /// Sinal de aliado: bolinha azul com um visto, no canto do emblema (só nos países de aliados).

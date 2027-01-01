@@ -2,6 +2,15 @@
 
 Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro que custou caro vai para o `AGENTS.md` §2. Passou de 15 entradas: as velhas vão para `docs/aprendizados/`.
 
+## 2027-01-01 — v0.39.0 (o Mercado ao vivo)
+- **Causa:** o dono pediu o Mercado "impecável", fiel à realidade, e telas que mostrem "a dinâmica de mercado". Medido antes de mexer: os preços já andavam muito (6% em 10 s, 10 fatos por minuto), mas a janela pausava o jogo. Quem abria o Mercado via uma fotografia, sem o porquê de nada.
+- **Mudou (regras, `bolsa.dart`):** ameaça antes da queda (`medo`, `_ameacas`), uso de petróleo e minérios (`Ritmo voos`, `usoDe`), `porQueDoPreco`, `variacaoDe`, dividendos a cada 60 s (`aPagar`), negócios das empresas em `Negocio`, `TrocaFechada`. **Telas:** `pregao.dart` novo (letreiro, gráfico com fatos, `Pisca`, `Movimento`, `DinheiroVivo`); `_MercadoDialog` com relógio próprio; `_Vaga` nas Trocas; etiqueta do preço no mapa.
+- **Lição:** antes de mudar a regra, medir se ela é o problema. Aqui era a tela: as regras novas não deixaram o preço mais nervoso, e foi a janela andando que mudou tudo.
+- **Lição:** com o jogo andando por baixo, o botão promete uma coisa e o toque acontece um instante depois. A mensagem conta o que saiu de verdade (`_negociar`), e a linha que troca de dono trava o Aceitar por 0,6 s.
+- **Lição:** lista que se reordena sozinha embaixo do dedo faz aceitar a proposta errada. Cada proposta tem lugar fixo, e quem sai deixa o lugar apagado.
+- **Lição:** o `pump` de 100 ms do teste anda só 50 ms de jogo (o quadro tem teto): com o jogo andando, usar passos de 50.
+- **Conferido** por 402 testes, simulação e prévia em PNG (834×375 e 640×360), não em aparelho.
+
 ## 2027-01-01 — v0.38.2 (campanha com 4 jogadores, 2ª e 3ª missões destravadas)
 - **Causa:** o dono quis a 1ª missão com 4 jogadores (o mínimo dele desde a v0.38.0). Simulando antes de mudar, o 3º rival derrubava as vitórias de 92% para 12%. E a 2ª e a 3ª, com 4 países para 4 jogadores, davam 0% sem aliança desde a v0.29.0: todos começam no último país, com 50 de guarda mais 25 aviões, e nenhum ataque de um país só (teto 99) passa dessa conta.
 - **Mudou:** `Missao.bonus` (50, 50 e 70 nas três primeiras) e `Missao.avioesDosRivais` (0 nelas: só a guarda, que segue igual em todos os modos, decisão do dono de 18/12); 2ª e 3ª de 6 para 8 min (as 3 estrelas pediam 120 s, e a vitória mais rápida simulada leva uns 140); dica "Ataque logo". Robô comum, sem aliança, 300 partidas de cada: 98%, 87% e 72%.
@@ -111,9 +120,3 @@ Topo = mais recente. O agente lê só as ~5 do topo; a regra curta de um erro qu
 - **Lição:** cortar em lon/lat antes de projetar e de juntar os países pequenos deixa o contorno de fora intacto. O `mundo.json` regerado com o mesmo geojson saiu idêntico byte a byte, e é essa a prova de que o script não mudou o mapa de hoje.
 - **Lição:** Sutherland-Hodgman em anel côncavo deixa "pontes" de ida e volta sobre a reta. Quebrar as arestas da reta em todos os cruzamentos e costurar com o cancelamento de arestas opostas do `unir` resolve sem biblioteca.
 - **Lição:** a régua dos aviões neutros (`areaMax`) muda com o mapa. Dividir sem fixá-la dava a todos os neutros do mundo +47% de aviões, e as partidas ficavam mais curtas, não mais longas.
-
-## 2026-12-16 — v0.26.0 (M0 do Mercado)
-- **Causa:** o plano do Mercado vivo (`docs/ECONOMIA_PLANO.md` §15), conferido no código: a caixa da conferência ficava verde no "justo" que nenhuma IA aceitava, e a proposta do jogador que dava aviões ficava na mesa quando ele passava a estar sob ataque. O dono: "concordo com tudo".
-- **Mudou:** `TipoEventoMercado.retirada` e `EstadoEconomia.jogadorSobAtaque` (não vai para o salvo) em `_mercadoAvancar`; `_conferencia` e `_quantoPedem` na tela; textos do guia, das regras do Mercado, do AGENTS §2 e da skill `mercado-mundial` (as IAs aceitam propostas umas das outras).
-- **Lição:** "retirar quando passou a estar sob ataque" pede o estado de antes, não só o de agora. Sem isso, a proposta publicada já sob ataque sumiria no segundo seguinte.
-- **Lição:** a simulação com diplomacia ligada mostrou trocas entre IAs (2,5 a 13 por partida) que todos os textos negavam. Frase do tipo "isso nunca acontece" no doc pede uma medição que a sustente.

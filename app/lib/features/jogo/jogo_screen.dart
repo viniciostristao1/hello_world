@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show DisplayFeatureType, lerpDouble;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/scheduler.dart';
 
 import '../../game/campanha.dart';
@@ -23,6 +24,7 @@ import '../../theme/cores.dart';
 import 'camera.dart';
 import 'como_jogar_economia.dart';
 import 'continentes_bar.dart';
+import 'desenho.dart';
 import 'jogadores_panel.dart';
 import 'mapa_painter.dart';
 import 'estilo_jogo.dart';
@@ -30,6 +32,7 @@ import 'recados.dart';
 import 'relogio_sessao.dart';
 
 part 'bolsa_tela.dart';
+part 'pregao.dart';
 
 /// Velocidades escolhíveis no jogo (a de 1× é a padrão).
 const List<double> kVelocidades = [0.25, 0.5, 1, 1.5, 2, 3];
@@ -187,6 +190,10 @@ class JogoScreenState extends State<JogoScreen>
   /// A janela por cima do mapa para o relógio das mensagens: elas esperam o jogador voltar.
   ModalRoute<void>? _rota;
 
+  /// O Mercado está aberto, com o jogo andando por baixo: o que é dele passa no letreiro de lá, e o convite
+  /// de aliança aparece por cima da janela.
+  bool _mercadoAberto = false;
+
   /// O que está marcado (países e 100% ou 50%), há quantos segundos e quantas marcas esta partida já teve:
   /// a instrução passa na frente dos fatos nas primeiras [_marcasGuiadas] (depois o jogador já sabe) e
   /// sempre que ele escolhe 50%, que não aparece no mapa.
@@ -311,6 +318,7 @@ class JogoScreenState extends State<JogoScreen>
         );
       }
       for (final x in _depoisDe(e.eventosMercado, _ultimoNoMercado)) {
+        if (_mercadoAberto) break;
         _recados.por(
           Recado(
             textoDoEventoMercado(x),
@@ -324,16 +332,18 @@ class JogoScreenState extends State<JogoScreen>
               TipoEventoMercado.semDinheiro => const Color(0xE6B34700),
             },
             vez: Vez.seu,
-            aoTocar: () => _abrirMercado(_Aba.trocas),
+            aoTocar: () => _abrirMercado(AbaDoMercado.trocas),
           ),
         );
       }
       for (final n in _depoisDe(e.bolsa.noticias, _ultimaNoticia)) {
-        if (noticiaNaLinha(n)) {
+        if (n.tipo == TipoNoticia.dividendos) Som.tocar(Efeito.moeda);
+        if (!_mercadoAberto && noticiaNaLinha(n)) {
           _recados.por(recadoDaNoticia(partida, n, abrirMercado));
         }
       }
       for (final x in e.bolsa.encomendas) {
+        if (_mercadoAberto) break;
         if (x.expira > _ultimaEncomenda) _recados.por(_encomenda(x));
       }
     }
@@ -341,7 +351,7 @@ class JogoScreenState extends State<JogoScreen>
   }
 
   Recado _encomenda(Encomenda x) =>
-      recadoDaEncomenda(partida, x, () => _abrirMercado(_Aba.trocas));
+      recadoDaEncomenda(partida, x, () => _abrirMercado(AbaDoMercado.trocas));
 
   Recado get _instrucaoDoMarcado => Recado(
     _fracao < 1
@@ -516,6 +526,10 @@ class JogoScreenState extends State<JogoScreen>
     _quadro.value++;
     if (partida.acabou && !_avisouFim && mounted) {
       _avisouFim = true;
+      // acabou com o Mercado aberto: ele (e o que estiver por cima dele) sai da frente do placar
+      if (_mercadoAberto && _rota != null) {
+        Navigator.of(context).popUntil((r) => identical(r, _rota));
+      }
       JogoSalvo.apagar();
       Som.tocar(
         partida.resultado == Resultado.vitoria
@@ -790,15 +804,42 @@ class JogoScreenState extends State<JogoScreen>
     if (mounted) setState(() {});
   }
 
-  /// Economia: abre o Mercado (propostas na mesa e a sua) e pausa o jogo.
-  Future<void> abrirMercado() => _abrirMercado(_Aba.bolsa);
+  /// Economia: abre o Mercado, com o jogo como estava (v0.39.0: antes ele pausava sempre, e o Mercado era
+  /// uma fotografia). Só na primeira compra o jogo espera, porque há muito o que ler.
+  Future<void> abrirMercado() => _abrirMercado(AbaDoMercado.bolsa);
 
-  Future<void> _abrirMercado(_Aba aba) async {
-    setState(() => _pausado = true);
+  Future<void> _abrirMercado(AbaDoMercado aba) async {
+    final corria = !_pausado, espera = _guia;
+    setState(() {
+      _mercadoAberto = true;
+      if (espera) _pausado = true;
+    });
     await showDialog<void>(
       context: context,
-      builder: (_) => _MercadoDialog(partida: partida, guia: _guia, aba: aba),
+      builder: (_) => Stack(
+        children: [
+          _MercadoDialog(
+            partida: partida,
+            parado: () => _pausado,
+            aoParar: (v) => setState(() => _pausado = v),
+            guia: _guia,
+            aba: aba,
+          ),
+          Positioned(
+            left: 12,
+            bottom: 12,
+            child: _Convite(
+              partida: partida,
+              repaint: _quadro,
+              aoResponder: _responderConvite,
+            ),
+          ),
+        ],
+      ),
     );
+    _mercadoAberto = false;
+    if (!mounted) return;
+    if (espera && corria) _pausado = false;
     if (_guia && partida.bolsa.comprasDoJogador > 0) {
       _guia = false;
       unawaited(PrimeiraCompra.marcar());
@@ -1240,11 +1281,13 @@ class JogoScreenState extends State<JogoScreen>
                 left: 12,
                 // em cima do disquete (e do ?, no Economia) do canto
                 bottom: 12 + rodape + (partida.iniciada ? 56 : 0),
-                child: _Convite(
-                  partida: partida,
-                  repaint: _quadro,
-                  aoResponder: _responderConvite,
-                ),
+                child: _mercadoAberto
+                    ? const SizedBox.shrink()
+                    : _Convite(
+                        partida: partida,
+                        repaint: _quadro,
+                        aoResponder: _responderConvite,
+                      ),
               ),
               // na altura das mensagens (v0.36.0), entre as margens do coração: mais alto, o painel de
               // começar cobria a Argentina
@@ -3350,9 +3393,9 @@ int propostasParaVoce(Partida p) {
 /// Texto do aviso de um fato do Mercado.
 String textoDoEventoMercado(EventoMercado e) => switch (e.tipo) {
   TipoEventoMercado.aceita =>
-    '${nomeDe(e.faccao)} aceitou: você deu ${e.proposta.da} e recebeu ${e.proposta.quer}',
+    '${nomeDe(e.faccao)} aceitaram: você deu ${e.proposta.da} e recebeu ${e.proposta.quer}',
   TipoEventoMercado.nova =>
-    '${nomeDe(e.faccao)} pôs uma proposta no Mercado: dá ${e.proposta.da}, quer ${e.proposta.quer}',
+    '${nomeDe(e.faccao)} dão ${e.proposta.da} e querem ${e.proposta.quer}: está no Mercado',
   TipoEventoMercado.retirada =>
     'Você está sob ataque: a sua proposta que dava ${e.proposta.da} saiu do Mercado',
   TipoEventoMercado.mercadoContra =>
@@ -3595,26 +3638,67 @@ String _textoOrigens(Partida p, List<(int, int)> o) =>
 /// falta e Aceitar; o toque na linha conta o resto. À direita, montar a sua: Dou e Quero pelos ícones, o
 /// seu ganho e quais IAs aceitariam.
 /// Regras do dono: aliado troca tudo; neutro, só nível por dinheiro; em guerra, nada; Educação nunca.
+/// Com o jogo andando (v0.39.0), cada proposta fica no lugar em que apareceu ([_Vaga]).
 class _Trocas extends StatefulWidget {
-  const _Trocas({required this.partida, required this.aoMudar});
+  const _Trocas({
+    required this.partida,
+    required this.relogio,
+    required this.faixa,
+    required this.aoDizer,
+    required this.aoMexer,
+    required this.aoExplicar,
+  });
 
   final Partida partida;
 
-  /// O dinheiro mudou: a janela mostra o novo, no alto.
-  final VoidCallback aoMudar;
+  /// Segundos de verdade com a janela aberta.
+  final ValueListenable<double> relogio;
+
+  /// O letreiro da janela, com a resposta do último toque por cima.
+  final Widget faixa;
+  final ValueChanged<String> aoDizer;
+
+  /// Entrou (ou saiu) dinheiro numa troca.
+  final ValueChanged<double> aoMexer;
+
+  /// Mostra uma janela por cima com o jogo parado.
+  final Future<void> Function(Future<void> Function()) aoExplicar;
 
   @override
   State<_Trocas> createState() => _TrocasState();
 }
 
-class _TrocasState extends State<_Trocas> {
-  String? _mensagem;
+/// Um lugar na mesa (v0.39.0). Quem sai deixa o lugar apagado por uns segundos, com quem levou a proposta, e
+/// a próxima entra nele: as outras linhas não se mexem embaixo do dedo.
+class _Vaga {
+  _Vaga(this.coisa, this.desde);
 
-  @override
-  void setState(VoidCallback fn) {
-    super.setState(fn);
-    widget.aoMudar();
-  }
+  /// O `id` da proposta ou a encomenda.
+  Object coisa;
+
+  /// Quando entrou e quando saiu, no relógio da janela.
+  double desde;
+  double? saiu;
+
+  /// Quem propôs, para a linha apagada.
+  int de = kJogador;
+
+  static const double apagada = 2.5;
+  bool livre(double agora) => saiu != null && agora - saiu! > apagada;
+}
+
+class _TrocasState extends State<_Trocas> {
+  final List<_Vaga> _vagas = [];
+  bool _abriu = false;
+
+  /// A conferência da proposta montada, refeita até 3 vezes por segundo: pergunta o preço a cada IA.
+  Object? _conferida;
+  Widget? _conferencia;
+
+  /// Altura de uma linha da mesa: cinco cabem inteiras na tela deitada.
+  double _alturaLinha = 49;
+
+  void _dizer(String texto) => widget.aoDizer(texto);
 
   // padrão: dinheiro por 1 nível de Fábrica, com o preço posto sozinho (`_ajustarPreco`)
   ItemMercado _da = ItemMercado.dinheiro, _quer = ItemMercado.fabrica;
@@ -3716,6 +3800,9 @@ class _TrocasState extends State<_Trocas> {
               Flexible(
                 child: LayoutBuilder(
                   builder: (context, c) {
+                    _alturaLinha = c.maxWidth < 560 || !c.hasBoundedHeight
+                        ? 49
+                        : ((c.maxHeight - 1) / 5).floorToDouble().clamp(40, 49);
                     final mesa = _mesa(p);
                     final nova = _nova(p);
                     if (c.maxWidth < 560) {
@@ -3748,23 +3835,15 @@ class _TrocasState extends State<_Trocas> {
                   },
                 ),
               ),
-              // rodapé fixo: o último resultado (ou os preços de mercado), as regras e o botão de pôr na
-              // mesa, que não pode sumir embaixo quando o corpo rola
+              // rodapé fixo: os preços de mercado, o letreiro (ou o último resultado), as regras e o botão de
+              // pôr na mesa, que não pode sumir embaixo quando o corpo rola
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: _mensagem == null
-                          ? _precos(p)
-                          : Text(
-                              _mensagem!,
-                              key: const Key('mercado_msg'),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: estiloJogo(13, peso: FontWeight.w700),
-                            ),
-                    ),
+                    _precos(p),
+                    const SizedBox(width: 8),
+                    Expanded(child: widget.faixa),
                     IconButton(
                       key: const Key('regras_mercado'),
                       tooltip: 'Como funciona',
@@ -3780,13 +3859,21 @@ class _TrocasState extends State<_Trocas> {
                       onPressed: _da == _quer || p.acabou
                           ? null
                           : () => setState(() {
+                              final antes = p.eco!.dinheiro[kJogador];
                               final r = p.publicarProposta(kJogador, da, quer);
                               final com = r == RespostaMercado.publicada
                                   ? p.fecharAgora()
                                   : null;
-                              _mensagem = com == null
-                                  ? _textoPublicar(r)
-                                  : 'Troca feita com ${nomeDe(com)}: você deu $da e recebeu $quer.';
+                              _dizer(
+                                com == null
+                                    ? _textoPublicar(r)
+                                    : 'Troca feita com ${nomeDe(com)}: você deu $da e recebeu $quer.',
+                              );
+                              if (com != null) {
+                                widget.aoMexer(
+                                  p.eco!.dinheiro[kJogador] - antes,
+                                );
+                              }
                             }),
                       child: Text(agora ? 'Trocar agora' : 'Pôr na mesa'),
                     ),
@@ -3806,16 +3893,12 @@ class _TrocasState extends State<_Trocas> {
   Widget _precos(Partida p) {
     final e = p.eco!;
     List<Widget> um(IconData icone, String valor, double v, double normal) => [
-      const SizedBox(width: 12),
+      const SizedBox(width: 8),
       Icon(icone, size: 16, color: kB70),
-      const SizedBox(width: 4),
+      const SizedBox(width: 3),
       Text(valor, style: estiloJogo(13, cor: kB70)),
-      if ((v - normal).abs() > 0.005)
-        Icon(
-          v > normal ? Icons.arrow_upward : Icons.arrow_downward,
-          size: 14,
-          color: v > normal ? kLaranja : kVerdeClaro,
-        ),
+      const SizedBox(width: 2),
+      SetaDoPreco(v / normal - 1, lado: 7),
     ];
     final f = p.indiceDe(ItemMercado.fabrica),
         i = p.indiceDe(ItemMercado.infra);
@@ -3829,6 +3912,7 @@ class _TrocasState extends State<_Trocas> {
         alignment: Alignment.centerLeft,
         child: Row(
           key: const Key('precos_mercado'),
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.sell, size: 16, color: kOuro),
             ...um(
@@ -3857,7 +3941,7 @@ class _TrocasState extends State<_Trocas> {
       (Icons.lock, 'O dinheiro da sua proposta fica reservado. Ela sai da mesa se o mercado andar ${_pct(e.p.retiradaMercado)} contra você.'),
       (Icons.flight_takeoff, 'Os aviões que você dá saem dos seus 2 países com mais aviões, até a metade de cada, e voam de verdade.'),
     ];
-    showDialog<void>(
+    widget.aoExplicar(() => showDialog<void>(
       context: context,
       builder: (_) => JanelaJogo(
         icone: Icons.help_outline,
@@ -3888,34 +3972,55 @@ class _TrocasState extends State<_Trocas> {
           ],
         ),
       ),
-    );
+    ));
   }
 
-  /// A mesa: as encomendas, as propostas dos outros (as que dá para aceitar primeiro) e as suas.
-  Widget _mesa(Partida p) {
-    final e = p.eco!;
-    final outras =
-        [
-          for (final x in e.propostas)
-            if (x.de != kJogador) x,
-        ]..sort((a, b) {
-          final ra = p.podeAceitar(a, kJogador) == RespostaMercado.trocou
-              ? 0
-              : 1;
-          final rb = p.podeAceitar(b, kJogador) == RespostaMercado.trocou
-              ? 0
-              : 1;
-          return ra.compareTo(rb);
-        });
-    final minhas = [
-      for (final x in e.propostas)
-        if (x.de == kJogador) x,
+  /// Quem está na mesa agora: as encomendas, as propostas dos outros (as que dá para aceitar primeiro) e as
+  /// suas. É a ordem ao abrir; depois, cada uma fica no lugar dela.
+  List<(Object, int)> _naMesa(Partida p) {
+    final propostas = p.eco!.propostas;
+    int ordem(Proposta x) => x.de == kJogador
+        ? 2
+        : p.podeAceitar(x, kJogador) == RespostaMercado.trocou
+        ? 0
+        : 1;
+    return [
+      for (final x in p.bolsa.encomendas) (x, x.de),
+      for (var k = 0; k < 3; k++)
+        for (final x in propostas)
+          if (ordem(x) == k) (x.id, x.de),
     ];
+  }
+
+  /// Quem saiu apaga a linha dele; quem chegou entra na primeira livre ou no fim.
+  void _arrumar(Partida p) {
+    final agora = widget.relogio.value;
+    final mesa = _naMesa(p), ids = {for (final (x, _) in mesa) x};
+    for (final v in _vagas) {
+      if (!ids.contains(v.coisa)) v.saiu ??= agora;
+    }
+    final postas = {for (final v in _vagas) v.coisa};
+    for (final (x, de) in mesa) {
+      if (postas.contains(x)) continue;
+      // as que já estavam na mesa ao abrir não são novidade
+      final nova = _Vaga(x, _abriu ? agora : -9)..de = de;
+      final i = _vagas.indexWhere((v) => v.livre(agora));
+      i < 0 ? _vagas.add(nova) : _vagas[i] = nova;
+    }
+    _abriu = true;
+    while (_vagas.isNotEmpty && _vagas.last.livre(agora)) {
+      _vagas.removeLast();
+    }
+  }
+
+  /// A mesa: uma linha por lugar.
+  Widget _mesa(Partida p) {
+    _arrumar(p);
+    final propostas = {for (final x in p.eco!.propostas) x.id: x};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final x in p.bolsa.encomendas) _encomenda(p, x),
-        if (outras.isEmpty && minhas.isEmpty && p.bolsa.encomendas.isEmpty)
+        if (_vagas.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Text(
@@ -3923,14 +4028,73 @@ class _TrocasState extends State<_Trocas> {
               style: TextStyle(fontSize: 13, color: kB70),
             ),
           ),
-        for (final x in [...outras, ...minhas]) _linha(p, x),
+        for (final v in _vagas)
+          SizedBox(
+            height: _alturaLinha,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: switch (v.coisa) {
+                final Encomenda x when v.saiu == null => _encomenda(p, x, v),
+                final int id when v.saiu == null => _linha(p, propostas[id]!, v),
+                _ => _saiu(p, v),
+              },
+            ),
+          ),
       ],
+    );
+  }
+
+  /// A linha de quem saiu: quem levou a proposta, apagada, até outra entrar no lugar.
+  Widget _saiu(Partida p, _Vaga v) {
+    final t = p.eco!.fechadas.where((t) => t.id == v.coisa).lastOrNull;
+    return Opacity(
+      opacity: v.livre(widget.relogio.value) ? 0.25 : 0.55,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: kB08,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: kB12),
+        ),
+        child: v.livre(widget.relogio.value)
+            ? null
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: t == null
+                      ? [
+                          EmblemaIcone(v.de, tamanho: 26),
+                          const SizedBox(width: 8),
+                          Text('saiu da mesa', style: estiloJogo(13, cor: kB70)),
+                        ]
+                      : [
+                          EmblemaIcone(t.de, tamanho: 26),
+                          const SizedBox(width: 8),
+                          _Ficha(t.da.item, _qtdDaOferta(t.da)),
+                          const SizedBox(width: 5),
+                          const Icon(Icons.swap_horiz, size: 18, color: kB54),
+                          const SizedBox(width: 5),
+                          _Ficha(t.quer.item, _qtdDaOferta(t.quer)),
+                          const SizedBox(width: 8),
+                          EmblemaIcone(t.com, tamanho: 26),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.check, size: 18, color: kVerdeClaro),
+                          const SizedBox(width: 3),
+                          Text(
+                            'fechada',
+                            style: estiloJogo(13, cor: kVerdeClaro),
+                          ),
+                        ],
+                ),
+              ),
+      ),
     );
   }
 
   /// Uma proposta na mesa: quem, o quê, o seu ganho, o tempo e o botão. O toque na linha conta onde o nível
   /// cai ou de onde saem os seus aviões; o botão apagado diz por que não dá.
-  Widget _linha(Partida p, Proposta x) {
+  Widget _linha(Partida p, Proposta x, _Vaga v) {
     final e = p.eco!;
     final minha = x.de == kJogador;
     final r = minha ? RespostaMercado.naoPode : p.podeAceitar(x, kJogador);
@@ -3963,6 +4127,7 @@ class _TrocasState extends State<_Trocas> {
       recebe: minha ? x.quer : x.da,
     );
     return _cartaoDaMesa(
+      vaga: v,
       chave: Key('proposta_${x.id}'),
       cor: minha
           ? kAzul
@@ -4000,9 +4165,11 @@ class _TrocasState extends State<_Trocas> {
             disabledColor: kB24,
             onPressed: ajustavel
                 ? () => setState(() {
-                    _mensagem = p.ajustarProposta(x.id)
-                        ? 'Proposta no preço de mercado.'
-                        : 'Não deu para ajustar: falta dinheiro livre.';
+                    _dizer(
+                      p.ajustarProposta(x.id)
+                          ? 'Proposta no preço de mercado.'
+                          : 'Não deu para ajustar: falta dinheiro livre.',
+                    );
                   })
                 : null,
             icon: const Icon(Icons.sync),
@@ -4014,7 +4181,7 @@ class _TrocasState extends State<_Trocas> {
             color: Colors.white,
             onPressed: () => setState(() {
               p.retirarProposta(x.id, kJogador);
-              _mensagem = 'Proposta retirada.';
+              _dizer('Proposta retirada.');
             }),
             icon: const Icon(Icons.delete_outline),
           ),
@@ -4025,11 +4192,17 @@ class _TrocasState extends State<_Trocas> {
             soAlianca ? null : 'Aceitar',
             pode,
             () => setState(() {
-              _mensagem = !pode
-                  ? '${_motivoMercado(p, x, r)}.'
-                  : p.aceitarProposta(x.id, kJogador) == RespostaMercado.trocou
-                  ? 'Troca feita: você deu $quer e recebeu ${x.da}.'
-                  : 'Não deu para trocar.';
+              if (_acabouDeEntrar(v)) return;
+              if (!pode) return _dizer('${_motivoMercado(p, x, r)}.');
+              final antes = p.eco!.dinheiro[kJogador];
+              final feita =
+                  p.aceitarProposta(x.id, kJogador) == RespostaMercado.trocou;
+              _dizer(
+                feita
+                    ? 'Troca feita: você deu $quer e recebeu ${x.da}.'
+                    : 'Não deu para trocar.',
+              );
+              if (feita) widget.aoMexer(p.eco!.dinheiro[kJogador] - antes);
             }),
           ),
       ],
@@ -4038,13 +4211,14 @@ class _TrocasState extends State<_Trocas> {
 
   /// Uma encomenda (v0.35.0): quem precisa, quanto paga ⇄ o recurso (com o que você já tem), o ganho contra
   /// vender na Bolsa, o tempo e Entregar.
-  Widget _encomenda(Partida p, Encomenda x) {
+  Widget _encomenda(Partida p, Encomenda x, _Vaga v) {
     final pode = p.podeEntregar(x) == RespostaBolsa.feito;
     final nome = x.recurso.nome.toLowerCase();
     final tem = p.estoqueDe(kJogador, x.recurso), falta = x.qtd - tem;
     final ganho = _porCento(p.ganhoDaEncomenda(x), x.paga.toDouble());
     final semEstoque = 'Faltam $falta de $nome no seu armazém: compre na aba Bolsa.';
     return _cartaoDaMesa(
+      vaga: v,
       chave: Key('encomenda_${x.de}'),
       cor: pode ? kVerde : kOuro,
       quem: _EmblemaMercado(x.de, aliado: p.aliados(kJogador, x.de)),
@@ -4070,9 +4244,13 @@ class _TrocasState extends State<_Trocas> {
           'Entregar',
           pode,
           () => setState(() {
-            _mensagem = p.entregar(x) == RespostaBolsa.feito
-                ? 'Entrega feita: ${nomeDe(x.de)} pagaram \$${x.paga}.'
-                : semEstoque;
+            final feita = p.entregar(x) == RespostaBolsa.feito;
+            _dizer(
+              feita
+                  ? 'Entrega feita: ${nomeDe(x.de)} pagaram \$${x.paga}.'
+                  : semEstoque,
+            );
+            if (feita) widget.aoMexer(x.paga.toDouble());
           }),
         ),
       ],
@@ -4091,7 +4269,7 @@ class _TrocasState extends State<_Trocas> {
     final pequena = MediaQuery.sizeOf(context).width < 760;
     return SizedBox(
       width: pequena ? 46 : 84,
-      height: 36,
+      height: math.min(36, _alturaLinha - 12),
       child: FilledButton(
         key: chave,
         style: _estiloBotao(kVerde, apagado: !pode).copyWith(
@@ -4118,6 +4296,7 @@ class _TrocasState extends State<_Trocas> {
   /// Uma linha da mesa: quem, o que dá ⇄ o que quer, o seu ganho, o tempo que falta e os botões. O toque
   /// mostra o [detalhe] embaixo. [cor]: a borda de quem dá para fechar agora.
   Widget _cartaoDaMesa({
+    required _Vaga vaga,
     required Key chave,
     required Color? cor,
     required Widget quem,
@@ -4129,23 +4308,31 @@ class _TrocasState extends State<_Trocas> {
     required double prazo,
     required List<Widget> botoes,
     required String detalhe,
-  }) => Padding(
-    padding: const EdgeInsets.only(top: 5),
-    child: Material(
+  }) {
+    // quem acabou de chegar acende e vai apagando
+    final novo = (1 - (widget.relogio.value - vaga.desde) / 1.2).clamp(0.0, 1.0);
+    final fundo = cor?.withValues(alpha: 0.16) ?? kB08;
+    return Material(
       key: chave,
-      color: cor?.withValues(alpha: 0.16) ?? kB08,
+      color: Color.lerp(fundo, kB54, novo * 0.6),
       textStyle: DefaultTextStyle.of(
         context,
       ).style.copyWith(color: Colors.white),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: cor?.withValues(alpha: 0.7) ?? kB12),
+        side: BorderSide(
+          color: Color.lerp(
+            cor?.withValues(alpha: 0.7) ?? kB12,
+            Colors.white,
+            novo,
+          )!,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => setState(() => _mensagem = detalhe),
+        onTap: () => _dizer(detalhe),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 6, 4),
+          padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
           child: Row(
             children: [
               Expanded(
@@ -4190,8 +4377,11 @@ class _TrocasState extends State<_Trocas> {
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  /// Entrou no lugar de outra agora mesmo: um toque neste instante era para a que saiu.
+  bool _acabouDeEntrar(_Vaga v) => widget.relogio.value - v.desde < 0.6;
 
   /// Nível na troca: onde ele cai ou de onde sai e a vantagem de verdade, contra construir ou refazer
   /// (v0.35.0: o selo só compara com o preço de mercado).
@@ -4289,9 +4479,27 @@ class _TrocasState extends State<_Trocas> {
           maximo: noQuero == true ? preco?.teto : null,
         ),
         const SizedBox(height: 8),
-        _conferencia(p),
+        _conferir(p),
       ],
     );
+  }
+
+  /// A conferência de há pouco, se nada mudou na montagem; os preços das IAs andam com o jogo, então ela se
+  /// refaz 3 vezes por segundo.
+  Widget _conferir(Partida p) {
+    final agora = Object.hash(
+      _da,
+      _qtdDa,
+      _quer,
+      _qtdQuer,
+      (widget.relogio.value * 3).floor(),
+      p.eco!.trocas[kJogador],
+    );
+    if (agora != _conferida || _conferencia == null) {
+      _conferida = agora;
+      _conferencia = _montarConferencia(p);
+    }
+    return _conferencia!;
   }
 
   /// Por que a proposta nem dá para pôr na mesa (itens iguais, você não tem, sem lugar); null = dá.
@@ -4333,7 +4541,7 @@ class _TrocasState extends State<_Trocas> {
 
   /// O seu ganho com a proposta e, embaixo, cada IA que pode fazer a troca: acesa com o anel verde
   /// se aceita agora; apagada com o quanto pediria (ou "—" se nada a faz aceitar).
-  Widget _conferencia(Partida p) {
+  Widget _montarConferencia(Partida p) {
     final bloqueio = _bloqueio(p);
     if (bloqueio != null) {
       return Container(
@@ -4541,17 +4749,16 @@ class _TrocasState extends State<_Trocas> {
     ({int f, bool aceita, int? darPeloMenos, int? receberAte}) x,
   ) => setState(() {
     final n = precoNoQuero(_da, _quer) == true ? x.receberAte : x.darPeloMenos;
-    _mensagem = null;
     if (n == null || n < 1 || precoNoQuero(_da, _quer) == null) {
-      _mensagem =
-          '${nomeDe(x.f)} não aceitam essa troca por preço nenhum agora.';
+      _dizer('${nomeDe(x.f)} não aceitam essa troca por preço nenhum agora.');
     } else if (precoNoQuero(_da, _quer) == true) {
       _qtdQuer = n;
     } else if (p.temParaTrocar(kJogador, Oferta(_da, n))) {
       _qtdDa = n;
     } else {
-      _mensagem =
-          '${nomeDe(x.f)} pedem ${Oferta(_da, n)}, mais do que você tem livre.';
+      _dizer(
+        '${nomeDe(x.f)} pedem ${Oferta(_da, n)}, mais do que você tem livre.',
+      );
     }
   });
 

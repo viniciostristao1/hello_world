@@ -108,7 +108,109 @@ void main() {
     expect(n.territorio, sau);
     expect(n.valor, greaterThan(NumerosBolsa.minNoticia));
     passar(p, 70);
-    expect(p.bolsa.indice(pet), closeTo(1, 0.02));
+    expect(p.porQueDoPreco(pet).producao, closeTo(0, 0.02));
+  });
+
+  // v0.39.0: a procura também vem do que se usa, e o preço anda antes da notícia
+  group('o mercado vivo (v0.39.0)', () {
+    /// Uma batalha grande e longa: 90 aviões no ar por uns 30 s.
+    void voar(Partida p) {
+      p.estado[bra].tropas = 90;
+      p.enviar([bra], sau, kJogador);
+    }
+
+    test('o preço sobe com o ataque ainda no ar, salta quando o país cai e volta se o ataque não '
+        'chega', () {
+      final p = nova();
+      p.estado[sau].tropas = 5;
+      voar(p);
+      passar(p, 8);
+      expect(p.bolsa.ameaca[sau], 1);
+      final boato = p.bolsa.indice(pet);
+      expect(boato, greaterThan(1.05));
+      expect(p.bolsa.noticias, isEmpty, reason: 'ainda é só o boato');
+      while (p.estado[sau].dono != kJogador) {
+        p.avancar(0.1);
+      }
+      expect(p.bolsa.indice(pet), greaterThan(boato * 1.05));
+      // a notícia conta a alta inteira, desde antes do ataque
+      expect(p.bolsa.noticias.single.valor, greaterThan(boato - 1));
+
+      final q = nova();
+      voar(q);
+      passar(q, 8);
+      expect(q.bolsa.indice(pet), greaterThan(1.01));
+      q.esquadroes.clear();
+      passar(q, 20);
+      expect(q.bolsa.ameaca[sau], 0);
+      expect(q.porQueDoPreco(pet).producao, closeTo(0, 0.005));
+    });
+
+    test('reforço de aliado não é ameaça', () {
+      final p = nova();
+      p.estado[sau].dono = kJogador;
+      p.recontarParaTeste();
+      voar(p);
+      passar(p, 5);
+      expect(p.bolsa.ameaca[sau], 0);
+      expect(p.porQueDoPreco(pet).producao, closeTo(0, 0.005));
+    });
+
+    test('mais aviões no ar que o de sempre encarecem o petróleo; com o céu vazio, ele barateia', () {
+      final p = nova();
+      passar(p, 120);
+      expect(p.usoDe(pet), closeTo(1, 1e-9));
+      // entre países seus: não há ameaça, só consumo
+      p.estado[sau].dono = kJogador;
+      p.recontarParaTeste();
+      voar(p);
+      passar(p, 15);
+      expect(p.usoDe(pet), greaterThan(1.02));
+      expect(p.porQueDoPreco(pet).uso, greaterThan(0.02));
+      expect(p.usoDe(ali), 1);
+      passar(p, 120);
+      expect(p.esquadroes, isEmpty);
+      expect(p.usoDe(pet), lessThan(1));
+    });
+
+    test('mais evoluções que o de sempre encarecem os minérios', () {
+      final p = nova();
+      passar(p, 120);
+      p.eco!.dinheiro[kJogador] = 5000;
+      for (final ev in [Evolucao.fabrica, Evolucao.infra]) {
+        for (var k = 0; k < 2; k++) {
+          expect(p.evoluir(bra, ev, kJogador), isTrue);
+        }
+      }
+      expect(p.usoDe(mine), greaterThan(1.02));
+      expect(p.usoDe(pet), closeTo(1, 1e-9));
+    });
+
+    test('o porquê do preço explica o preço inteiro', () {
+      final p = nova();
+      p.eco!.dinheiro[kJogador] = 1000;
+      for (var k = 0; k < 4; k++) {
+        expect(p.comprarRecurso(kJogador, pet), ok);
+      }
+      tomar(p, sau);
+      final q = p.porQueDoPreco(pet);
+      expect(q.producao, greaterThan(0.1));
+      expect(q.negocios, greaterThan(0));
+      expect(
+        (1 + q.producao) * (1 + q.uso) * (1 + q.negocios),
+        closeTo(p.bolsa.indice(pet), 1e-9),
+      );
+    });
+
+    test('a variação é contra o preço de 1 minuto atrás', () {
+      final p = nova(), b = p.bolsa;
+      passar(p, 90);
+      expect(b.variacaoDe(pet), closeTo(0, 1e-9));
+      final antes = b.indice(pet);
+      tomar(p, sau);
+      expect(b.variacaoDe(pet), closeTo(b.indice(pet) / antes - 1, 0.02));
+      expect(b.variacaoDe(ali), lessThan(0));
+    });
   });
 
   test('comprar e vender em seguida perde as duas taxas, nem mais nem menos, uma vez ou enchendo o '
@@ -219,7 +321,10 @@ void main() {
       expect(b.alimentoAte[1], greaterThan(p.tempo), reason: 'comprou e usou');
       expect(b.encomendas.where((x) => x.recurso == ali), isEmpty);
       expect(
-        [for (final n in b.negocios) (n.de, n.recurso, n.qtd)],
+        [
+          for (final n in b.negocios)
+            if (n.recurso != null) (n.de, n.recurso, n.qtd),
+        ],
         [(1, ali, 20), (1, mine, -10)],
       );
     });
@@ -297,7 +402,12 @@ void main() {
     for (var k = 0; k < 4; k++) {
       expect(p.comprarRecurso(kJogador, pet), ok);
     }
-    tomar(p, sau);
+    p.estado[bra].tropas = 90;
+    p.estado[sau].tropas = 5;
+    p.enviar([bra], sau, kJogador);
+    while (p.estado[sau].dono != kJogador) {
+      p.avancar(0.1);
+    }
     for (var k = 0; k < 4; k++) {
       expect(p.venderRecurso(kJogador, pet), ok);
     }
@@ -634,7 +744,8 @@ void main() {
       expect(b.lucro, closeTo(e.dinheiro[kJogador] - 5000, 1e-6));
     });
 
-    test('pagam por segundo a cada dono; quem sai do jogo larga as ações', () {
+    test('os dividendos juntam por segundo e caem na conta de cada dono a cada minuto, com aviso; quem '
+        'sai do jogo larga as ações', () {
       final p = nova();
       final e = p.eco!, b = p.bolsa;
       e.dinheiro[kJogador] = 1000;
@@ -644,13 +755,31 @@ void main() {
       expect(p.comprarAcoes(1, petroleira), ok);
       expect([b.comDono(petroleira), b.acoesAVenda(petroleira)], [15, 85]);
       expect(p.rendaDoMercado(), closeTo(10 * p.dividendoDa(petroleira), 1e-9));
+      // as compras de ações também aparecem no movimento do dia
+      expect(
+        [for (final n in b.negocios) (n.de, n.empresa, n.qtd)],
+        [(kJogador, petroleira, 10), (1, petroleira, 5)],
+      );
       final j = e.dinheiro[kJogador], d = e.dinheiro[1], lucro = b.lucro;
-      p.avancar(1);
+      final ganho = p.resultadoNoMercado();
+      p.avancar(0.1);
+      expect(b.proximoDividendo, closeTo(p.tempo + 60, 1e-6));
+      passar(p, 30);
+      final meio = b.aPagar[kJogador];
+      expect(meio, greaterThan(0));
+      expect(b.aPagar[1], closeTo(meio / 2, 1e-9));
+      expect(e.dinheiro[kJogador], j, reason: 'só junta');
+      expect(p.resultadoNoMercado(), closeTo(ganho + meio, 0.5));
+      passar(p, 30.2);
       final pago =
-          10 * NumerosBolsa.precoAcao * NumerosBolsa.dividendo;
-      expect(e.dinheiro[kJogador] - j, closeTo(pago, pago * 0.02));
-      expect(e.dinheiro[1] - d, closeTo(pago / 2, pago * 0.02));
-      expect(b.lucro - lucro, closeTo(pago, pago * 0.02));
+          10 * NumerosBolsa.precoAcao * NumerosBolsa.dividendo * 60;
+      expect(e.dinheiro[kJogador] - j, closeTo(pago, pago * 0.05));
+      expect(e.dinheiro[1] - d, closeTo(pago / 2, pago * 0.05));
+      expect(b.lucro - lucro, closeTo(pago, pago * 0.05));
+      expect(b.aPagar[kJogador], lessThan(meio / 10));
+      final n = b.noticias.single;
+      expect(n.tipo, TipoNoticia.dividendos);
+      expect(n.valor, closeTo(pago, pago * 0.05));
       for (final i in mundo.jogaveis) {
         if (p.estado[i].dono == 1) p.estado[i].dono = kNeutro;
       }
@@ -786,9 +915,11 @@ void main() {
     // salvo pela v0.37.0: a folga mexia menos no preço, e o preço tem de abrir igual
     final eco37 = (jsonDecode(jsonEncode(j)) as Map<String, dynamic>)..['x'] = 0;
     final b37 = (eco37['eco'] as Map<String, dynamic>)['bolsa'] as Map<String, dynamic>;
-    for (final k in ['mun', 'bus', 'jaz']) {
+    for (final k in ['mun', 'bus', 'jaz', 'apg', 'pdv']) {
       expect(b37.remove(k), isNotNull, reason: k);
     }
+    // antes da v0.39.0, só dois ritmos: o dos aviões no ar começa do zero
+    (b37['rit'] as List).removeLast();
     b37['fol'] = [0.25, 1, 1];
     final n = Partida.deJson(mundo, eco37)!.bolsa;
     expect(n.indice(pet), closeTo(p.bolsa.oferta[pet.index] * 2, 1e-9));
@@ -798,6 +929,7 @@ void main() {
     final velha = eco['bolsa'] as Map<String, dynamic>;
     for (final k in [
       'cp', 'ali', 'enc', 'espE', 'fol', 'ac', 'cac', 'hac', 'rit', 'mun', 'bus', 'jaz', //
+      'apg', 'pdv', //
     ]) {
       expect(velha.remove(k), isNotNull, reason: k);
     }

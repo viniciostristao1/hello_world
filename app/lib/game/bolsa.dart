@@ -1,14 +1,15 @@
 part of 'partida.dart';
 
-// Bolsa do modo Economia (v0.34.0; revista na v0.35.0, na v0.37.0 e na v0.38.0; plano
-// docs/ECONOMIA_PLANO.md §16 a §19; skill `mercado-mundial`). Cada país produz petróleo, alimentos ou
+// Bolsa do modo Economia (v0.34.0; revista na v0.35.0, na v0.37.0, na v0.38.0 e na v0.39.0; plano
+// docs/ECONOMIA_PLANO.md §16 a §20; skill `mercado-mundial`). Cada país produz petróleo, alimentos ou
 // minérios. O preço sai da oferta do mundo: país produtor atingido ou conquistado produz menos, e o preço
 // sobe na hora, enquanto o dos outros recursos cai (o mundo consome menos); quando o povo volta, tudo
-// volta. Os grandes produtores mexem mais no preço. Nada é sorteado: toda notícia é um fato da partida. O
-// mundo tem uma quantidade à venda de cada recurso, a mesma para você e para os rivais: quem compra faz o
-// preço subir e quem vende faz cair; caro, o mundo procura e acha mais (descobertas). Uma IA com pressa
-// encomenda um recurso e paga acima da Bolsa. Mais dois investimentos: ações de empresas e acordos
-// comerciais.
+// volta. O mercado se antecipa: com os aviões ainda a caminho, o preço já anda. E o uso conta: aviões no ar
+// gastam petróleo, evoluções gastam minérios. Os grandes produtores mexem mais no preço. Nada é sorteado:
+// toda notícia é um fato da partida. O mundo tem uma quantidade à venda de cada recurso, a mesma para você
+// e para os rivais: quem compra faz o preço subir e quem vende faz cair; caro, o mundo procura e acha mais
+// (descobertas). Uma IA com pressa encomenda um recurso e paga acima da Bolsa. Mais dois investimentos:
+// ações de empresas, que pagam dividendos a cada minuto, e acordos comerciais.
 
 enum Recurso {
   petroleo('Petróleo', 6),
@@ -120,6 +121,15 @@ abstract final class NumerosBolsa {
   static const producaoSobFogo = 0.6;
   static const segundosSobFogo = 10.0;
 
+  /// O mercado se antecipa (v0.39.0): aviões inimigos a caminho de um produtor já contam como até [medo] a
+  /// menos de produção, na medida da força deles contra a defesa do país. O ataque falhou: o preço volta.
+  static const medo = 0.25;
+
+  /// O uso mexe na procura (v0.39.0; antes ela era igual para os três): com mais aviões no ar que o de
+  /// sempre, mais petróleo; com mais evoluções, mais minérios. Procura × ritmo^[usoPetroleo].
+  static const usoPetroleo = 0.15;
+  static const usoMinerios = 0.25;
+
   /// Unidades por segundo de um país Comum com povo cheio (Potência ×1,5; Remoto ×0,5).
   static const producao = 0.04;
 
@@ -164,6 +174,10 @@ abstract final class NumerosBolsa {
   /// não acompanha. Lei antimonopólio (v0.38.0): cada país tem no máximo [maximoPorPais]% de cada uma.
   static const precoAcao = 12.0;
   static const dividendo = 0.001;
+
+  /// Os dividendos juntam e caem na conta de todos ao mesmo tempo, a cada tantos segundos (v0.39.0: um fio
+  /// por segundo ninguém via). Quem vende antes não perde o que já juntou.
+  static const segundosDividendo = 60.0;
   static const loteAcoes = 5;
   static const altaPorDono = 0.6;
   static const maximoPorPais = 25;
@@ -224,13 +238,14 @@ class Encomenda {
   final double expira;
 }
 
-/// Uma compra ([qtd] positiva) ou venda (negativa) de recurso na Bolsa, para a tela mostrar quem mexeu no
-/// preço.
+/// Uma compra ([qtd] positiva) ou venda (negativa) na Bolsa, de um recurso ou de ações (em %), para a tela
+/// mostrar quem mexeu no preço.
 class Negocio {
-  Negocio(this.de, this.recurso, this.qtd, this.em);
+  Negocio(this.de, this.qtd, this.em, {this.recurso, this.empresa});
 
   final int de;
-  final Recurso recurso;
+  final Recurso? recurso;
+  final Empresa? empresa;
   int qtd;
   double em;
 }
@@ -260,7 +275,8 @@ class Ritmo {
   double get calor {
     if (_tempo <= 0) return 1;
     double m(double v, double meia) => v / (1 - math.pow(0.5, _tempo / meia));
-    return (m(_curto, meiaVidaCurta) + base) / (m(_longo, meiaVidaLonga) + base);
+    return (m(_curto, meiaVidaCurta) + base) /
+        (m(_longo, meiaVidaLonga) + base);
   }
 
   List<double> toJson() => [_curto, _longo, _tempo];
@@ -287,6 +303,9 @@ enum TipoNoticia {
 
   /// O seu acordo acabou (`valor`: 0 = guerra, 1 = você atacou, 2 = ela atacou, 3 = ela saiu do jogo).
   acordoRompido,
+
+  /// As suas empresas pagaram (`valor`: quanto caiu na conta).
+  dividendos,
 }
 
 /// Um fato da partida que mexeu no Mercado.
@@ -306,7 +325,7 @@ class Noticia {
   final int? territorio;
   final int? faccao;
 
-  /// Variação do preço (0,18 = +18%) ou o motivo do acordo rompido.
+  /// Variação do preço (0,18 = +18%), o motivo do acordo rompido ou o dinheiro dos dividendos.
   final double valor;
 }
 
@@ -337,7 +356,9 @@ class EstadoBolsa {
       alimentoAte = List.filled(faccoes, -1.0),
       desconto = List.filled(faccoes, false),
       atingidoEm = List.filled(territorios, double.negativeInfinity),
+      ameaca = List.filled(territorios, 0.0),
       _indiceAntes = List.filled(territorios, 1.0),
+      aPagar = List.filled(faccoes, 0.0),
       acoes = [for (final _ in Empresa.values) List.filled(faccoes, 0)],
       esperaAcordo = List.filled(faccoes, 0.0),
       esperaEncomenda = List.filled(faccoes, 0.0);
@@ -354,8 +375,10 @@ class EstadoBolsa {
   /// A próxima evolução de cada facção sai com desconto.
   final List<bool> desconto;
 
-  /// Quando cada território foi atingido por aviões inimigos, e o preço antes do ataque.
+  /// Quando cada território foi atingido por aviões inimigos, a força dos que ainda vêm contra a defesa dele
+  /// (de 0 a 1) e o preço antes do ataque.
   final List<double> atingidoEm;
+  final List<double> ameaca;
   final List<double> _indiceAntes;
 
   /// Preço pela oferta dos produtores (1 = normal), por recurso.
@@ -374,8 +397,9 @@ class EstadoBolsa {
   /// Quanto há à venda contra o que haveria sem ninguém comprar nem vender (1 = igual), por recurso.
   final List<double> folga = List.filled(Recurso.values.length, 1.0);
 
-  /// As últimas compras e vendas de recursos, de todos (não vão para o jogo salvo).
+  /// As últimas compras e vendas de recursos e de ações, de todos (não vão para o jogo salvo).
   final List<Negocio> negocios = [];
+  static const maxNegocios = 80;
 
   /// Amostras do preço (índice) a cada [intervalo] s, para o gráfico (as últimas [amostras]).
   final List<List<double>> historico = [for (final _ in Recurso.values) []];
@@ -383,14 +407,36 @@ class EstadoBolsa {
   static const amostras = 60;
   double _proxima = 0;
 
+  /// Quando (tempo de jogo) saiu a última amostra.
+  double get ultimaAmostra => _proxima - intervalo;
+
+  /// Quanto um preço andou no último minuto (0,04 = subiu 4%), como a variação de uma bolsa de verdade;
+  /// [curva] são as amostras dele, e [agora] o índice deste instante.
+  static double variacao(List<double> curva, double agora) {
+    if (curva.isEmpty) return 0;
+    const minuto = 60 ~/ intervalo;
+    return agora / curva[math.max(0, curva.length - minuto)] - 1;
+  }
+
+  double variacaoDe(Recurso r) => variacao(historico[r.index], indice(r));
+
   /// Quantos % de cada empresa cada facção tem, quanto o jogador pagou pelos dele e as amostras do preço
   /// (índice) para o gráfico.
   final List<List<int>> acoes;
   final List<double> custoAcoes = List.filled(Empresa.values.length, 0.0);
-  final List<List<double>> historicoAcoes = [for (final _ in Empresa.values) []];
+  final List<List<double>> historicoAcoes = [
+    for (final _ in Empresa.values) [],
+  ];
 
-  /// Aviões derrubados e evoluções feitas no mundo inteiro: o lucro da Aviação e da Construtora.
-  final Ritmo guerra = Ritmo(30, 180, 3), obras = Ritmo(60, 240, 0.2);
+  /// Dividendos já juntados por cada facção, e quando caem na conta (negativo: ainda não se marcou).
+  final List<double> aPagar;
+  double proximoDividendo = -1;
+
+  /// Aviões derrubados e evoluções feitas no mundo inteiro: o lucro da Aviação e da Construtora. Aviões no
+  /// ar e evoluções também mexem na procura por petróleo e minérios ([RegrasBolsa.usoDe]).
+  final Ritmo guerra = Ritmo(30, 180, 3),
+      obras = Ritmo(60, 240, 0.2),
+      voos = Ritmo(20, 180, 60);
 
   /// Potências com acordo comercial com o jogador, e até quando esperar para refazer um rompido.
   final Set<int> acordos = {};
@@ -434,11 +480,19 @@ class EstadoBolsa {
 
   double preco(Recurso r) => r.base * indice(r);
 
-  void _negocio(int de, Recurso r, int qtd, double em) {
+  /// Uma compra ou venda de [qtd]; a mesma repetida em seguida conta como uma só.
+  void _negocio(
+    int de,
+    int qtd,
+    double em, {
+    Recurso? recurso,
+    Empresa? empresa,
+  }) {
     final u = negocios.lastOrNull;
     if (u != null &&
         u.de == de &&
-        u.recurso == r &&
+        u.recurso == recurso &&
+        u.empresa == empresa &&
         u.qtd.sign == qtd.sign &&
         em - u.em < 3) {
       u
@@ -446,8 +500,8 @@ class EstadoBolsa {
         ..em = em;
       return;
     }
-    negocios.add(Negocio(de, r, qtd, em));
-    if (negocios.length > 30) negocios.removeAt(0);
+    negocios.add(Negocio(de, qtd, em, recurso: recurso, empresa: empresa));
+    if (negocios.length > maxNegocios) negocios.removeAt(0);
   }
 
   /// % da empresa que tem dono, e quantos ainda há à venda.
@@ -473,7 +527,9 @@ class EstadoBolsa {
     'ac': acoes,
     'cac': custoAcoes,
     'hac': historicoAcoes,
-    'rit': [guerra.toJson(), obras.toJson()],
+    'rit': [guerra.toJson(), obras.toJson(), voos.toJson()],
+    'apg': aPagar,
+    'pdv': proximoDividendo,
     'aco': acordos.toList(),
     'espA': esperaAcordo,
     'cm': custoMedio,
@@ -534,12 +590,21 @@ class EstadoBolsa {
     if (j['ac'] != null) {
       final ac = j['ac'] as List;
       for (final e in Empresa.values) {
-        acoes[e.index].setAll(0, [for (final v in ac[e.index] as List) v as int]);
+        acoes[e.index].setAll(0, [
+          for (final v in ac[e.index] as List) v as int,
+        ]);
       }
       nums('cac', custoAcoes);
       curvas('hac', historicoAcoes);
-      guerra.carregar((j['rit'] as List)[0] as List);
-      obras.carregar((j['rit'] as List)[1] as List);
+      final rit = j['rit'] as List;
+      guerra.carregar(rit[0] as List);
+      obras.carregar(rit[1] as List);
+      if (rit.length > 2) voos.carregar(rit[2] as List);
+    }
+    // até a v0.38.2 os dividendos caíam a cada segundo: começa a juntar agora
+    if (j['apg'] != null) {
+      nums('apg', aPagar);
+      proximoDividendo = (j['pdv'] as num).toDouble();
     }
     acordos
       ..clear()
@@ -591,33 +656,47 @@ extension RegrasBolsa on Partida {
   /// Parte da produção normal do país [i] agora: povo, evoluções e ataque.
   double _producaoRelativa(int i) {
     final e = eco!;
-    final fogo = tempo - e.bolsa.atingidoEm[i] < NumerosBolsa.segundosSobFogo;
     return e.povo[i] *
         (1 +
             0.10 * e.nivel(Evolucao.fabrica, i) +
             0.05 * e.educacaoEfetiva[i]) *
-        (fogo ? NumerosBolsa.producaoSobFogo : 1);
+        (_sobFogo(i) ? NumerosBolsa.producaoSobFogo : 1);
   }
 
+  bool _sobFogo(int i) =>
+      tempo - bolsa.atingidoEm[i] < NumerosBolsa.segundosSobFogo;
+
+  /// Quanto o uso mexe na procura por [r] (1 = o de sempre): os aviões no ar gastam petróleo, e as
+  /// evoluções, minérios.
+  double usoDe(Recurso r) => switch (r) {
+    Recurso.petroleo =>
+      math.pow(bolsa.voos.calor, NumerosBolsa.usoPetroleo).toDouble(),
+    Recurso.minerios =>
+      math.pow(bolsa.obras.calor, NumerosBolsa.usoMinerios).toDouble(),
+    Recurso.alimentos => 1,
+  };
+
   /// Para onde vai o preço de cada recurso: (procura ÷ oferta)^[NumerosBolsa.choque]. A oferta é a dos
-  /// produtores dele; a procura, a força do mundo inteiro (quem perde o povo também consome menos). Por
-  /// isso a guerra num produtor sobe o recurso dele e derruba os outros: comprar é aposta, para os dois
-  /// lados.
+  /// produtores dele, já com o [NumerosBolsa.medo] do ataque que vem; a procura, a força do mundo inteiro
+  /// (quem perde o povo também consome menos) e o uso ([usoDe]). Por isso a guerra num produtor sobe o
+  /// recurso dele e derruba os outros: comprar é aposta, para os dois lados.
   List<double> _alvos() {
-    final n = Recurso.values.length;
+    final n = Recurso.values.length, b = bolsa;
     final s = List.filled(n, 0.0), cheio = List.filled(n, 0.0);
     for (final i in mundo.jogaveis) {
       final p = _pesoDe(i), k = _recursos[i].index;
+      // debaixo de fogo, a produção já caiu mais do que o medo
+      final medo = _sobFogo(i) ? 0.0 : NumerosBolsa.medo * b.ameaca[i];
       cheio[k] += p;
-      s[k] += p * _producaoRelativa(i);
+      s[k] += p * _producaoRelativa(i) * (1 - medo);
     }
     double soma(List<double> l) => l.fold(0, (a, b) => a + b);
-    final procura = soma(s) / soma(cheio);
+    final procura = math.max(soma(s) / soma(cheio), 0.01);
     return [
-      for (var k = 0; k < n; k++)
+      for (final r in Recurso.values)
         math
             .pow(
-              math.max(procura, 0.01) / math.max(s[k] / cheio[k], 0.01),
+              procura * usoDe(r) / math.max(s[r.index] / cheio[r.index], 0.01),
               NumerosBolsa.choque,
             )
             .toDouble()
@@ -625,10 +704,46 @@ extension RegrasBolsa on Partida {
     ];
   }
 
+  /// O que mexe no preço de [r] agora, cada parte em relação ao normal (0,18 = +18%): a falta (ou a sobra)
+  /// na produção, o uso, e o que todos compraram e venderam.
+  ({double producao, double uso, double negocios}) porQueDoPreco(Recurso r) {
+    final uso = math.pow(usoDe(r), NumerosBolsa.choque).toDouble();
+    return (
+      producao: bolsa.oferta[r.index] / uso - 1,
+      uso: uso - 1,
+      negocios:
+          math
+              .pow(
+                math.max(bolsa.folga[r.index], 0.05),
+                -NumerosBolsa.elasticidade,
+              )
+              .toDouble() -
+          1,
+    );
+  }
+
+  /// Quem está sendo atacado neste instante: o preço anda com os aviões ainda no ar.
+  void _ameacas() {
+    final b = bolsa, vem = List.filled(estado.length, 0);
+    for (final s in esquadroes) {
+      if (!aliados(s.dono, estado[s.destino].dono)) {
+        vem[s.destino] += s.quantidade;
+      }
+    }
+    for (final i in mundo.jogaveis) {
+      if (vem[i] > 0 && b.ameaca[i] == 0 && !_sobFogo(i)) {
+        b._indiceAntes[i] = b.oferta[_recursos[i].index];
+      }
+      b.ameaca[i] = vem[i] == 0
+          ? 0
+          : math.min(1, vem[i] / math.max(1, forcaDefesa(i)));
+    }
+  }
+
   /// Aviões inimigos tocaram [i]: o país produz menos por uns segundos.
   void _atingido(int i) {
     final b = bolsa;
-    if (tempo - b.atingidoEm[i] >= NumerosBolsa.segundosSobFogo) {
+    if (b.ameaca[i] == 0 && !_sobFogo(i)) {
       b._indiceAntes[i] = b.oferta[_recursos[i].index];
     }
     b.atingidoEm[i] = tempo;
@@ -637,6 +752,7 @@ extension RegrasBolsa on Partida {
   /// O país [i] mudou de dono (a revolta já derrubou o povo): o preço reage na hora e sai a notícia.
   void _noticiaDeConquista(int i) {
     final b = bolsa, r = _recursos[i];
+    b.ameaca[i] = 0;
     b.oferta.setAll(0, _alvos());
     final novo = b.oferta[r.index];
     final v = novo / b._indiceAntes[i] - 1;
@@ -759,7 +875,8 @@ extension RegrasBolsa on Partida {
 
   /// Quantos lotes de [r] ainda dá para comprar no mundo.
   int lotesAVenda(Recurso r) =>
-      ((bolsa.aVenda(r) - NumerosBolsa.ultimasAVenda) / NumerosBolsa.lote + 1e-9)
+      ((bolsa.aVenda(r) - NumerosBolsa.ultimasAVenda) / NumerosBolsa.lote +
+              1e-9)
           .floor()
           .clamp(0, 99);
 
@@ -783,7 +900,10 @@ extension RegrasBolsa on Partida {
 
   ({int lotes, double valor}) contaDaVenda(int f, Recurso r, int n) {
     final k = math.min(n, estoqueDe(f, r) ~/ NumerosBolsa.lote);
-    return (lotes: k, valor: valorVendendo(r, (k * NumerosBolsa.lote).toDouble()));
+    return (
+      lotes: k,
+      valor: valorVendendo(r, (k * NumerosBolsa.lote).toDouble()),
+    );
   }
 
   RespostaBolsa podeComprar(int f, Recurso r) {
@@ -810,7 +930,7 @@ extension RegrasBolsa on Partida {
       b.comprado[k] = tinha + q;
     }
     b.folga[k] -= _passoDe(r);
-    b._negocio(f, r, q, tempo);
+    b._negocio(f, q, tempo, recurso: r);
     f == kJogador ? b.comprasDoJogador++ : b.negociosDasIAs++;
     return RespostaBolsa.feito;
   }
@@ -820,7 +940,7 @@ extension RegrasBolsa on Partida {
     if (estoqueDe(f, r) < NumerosBolsa.lote) return RespostaBolsa.semEstoque;
     final b = bolsa, k = r.index, v = valorDoLote(r);
     b.folga[k] += _passoDe(r);
-    b._negocio(f, r, -NumerosBolsa.lote, tempo);
+    b._negocio(f, -NumerosBolsa.lote, tempo, recurso: r);
     eco!.dinheiro[f] += v;
     b.estoque[f][k] = math.max(0, b.estoque[f][k] - NumerosBolsa.lote);
     if (f == kJogador) {
@@ -1024,6 +1144,10 @@ extension RegrasBolsa on Partida {
 
   double precoDaAcao(Empresa e) => NumerosBolsa.precoAcao * indiceDaAcao(e);
 
+  /// Quanto a ação andou no último minuto.
+  double variacaoDaAcao(Empresa e) =>
+      EstadoBolsa.variacao(bolsa.historicoAcoes[e.index], indiceDaAcao(e));
+
   /// O que 1% da empresa paga por segundo.
   double dividendoDa(Empresa e) =>
       NumerosBolsa.precoAcao * NumerosBolsa.dividendo * lucroDa(e);
@@ -1067,8 +1191,7 @@ extension RegrasBolsa on Partida {
       NumerosBolsa.precoAcao * _indiceDaAcao(e, dono) * NumerosBolsa.loteAcoes;
 
   /// Quanto as suas ações de [e] valem agora, vendidas.
-  double valorDasAcoes(int f, Empresa e) =>
-      contaVendendoAcoes(f, e, 100).valor;
+  double valorDasAcoes(int f, Empresa e) => contaVendendoAcoes(f, e, 100).valor;
 
   RespostaBolsa podeComprarAcoes(int f, Empresa e) {
     if (acabou || !iniciada) return RespostaBolsa.acabou;
@@ -1089,6 +1212,7 @@ extension RegrasBolsa on Partida {
     final c = contaDasAcoes(f, e, 1).valor;
     eco!.dinheiro[f] -= c;
     bolsa.acoes[e.index][f] += NumerosBolsa.loteAcoes;
+    bolsa._negocio(f, NumerosBolsa.loteAcoes, tempo, empresa: e);
     if (f == kJogador) bolsa.custoAcoes[e.index] += c;
     return RespostaBolsa.feito;
   }
@@ -1100,6 +1224,7 @@ extension RegrasBolsa on Partida {
     final v = contaVendendoAcoes(f, e, 1).valor;
     eco!.dinheiro[f] += v;
     b.acoes[k][f] -= NumerosBolsa.loteAcoes;
+    b._negocio(f, -NumerosBolsa.loteAcoes, tempo, empresa: e);
     if (f == kJogador) {
       final custo = b.custoAcoes[k] * NumerosBolsa.loteAcoes / tem;
       b.lucro += v - custo;
@@ -1214,10 +1339,10 @@ extension RegrasBolsa on Partida {
   double ganhoNasAcoes(Empresa e) =>
       valorDasAcoes(kJogador, e) - bolsa.custoAcoes[e.index];
 
-  /// O resultado do jogador no Mercado: o já realizado mais o que o estoque e as ações dariam agora contra
-  /// o que custaram.
+  /// O resultado do jogador no Mercado: o já realizado, os dividendos que vão cair e o que o estoque e as
+  /// ações dariam agora contra o que custaram.
   double resultadoNoMercado() {
-    var s = bolsa.lucro;
+    var s = bolsa.lucro + bolsa.aPagar[kJogador];
     for (final r in Recurso.values) {
       s += ganhoNoRecurso(r);
     }
@@ -1235,6 +1360,14 @@ extension RegrasBolsa on Partida {
     final b = bolsa, e = eco!;
     final volta = math.pow(0.5, dt / NumerosBolsa.meiaVidaAVenda).toDouble();
     final segue = 1 - math.pow(0.5, dt / 1.5).toDouble();
+    var noAr = 0;
+    for (final s in esquadroes) {
+      noAr += s.quantidade;
+    }
+    b.voos
+      ..soma(noAr * dt)
+      ..passa(dt);
+    _ameacas();
     final alvos = _alvos();
     for (final r in Recurso.values) {
       final k = r.index;
@@ -1305,11 +1438,17 @@ extension RegrasBolsa on Partida {
         // quem saiu do jogo larga as ações: voltam a ficar à venda
         if (f != kJogador && !viva(f)) {
           donos[f] = 0;
+          b.aPagar[f] = 0;
           continue;
         }
-        e.dinheiro[f] += v * donos[f];
-        if (f == kJogador) b.lucro += v * donos[f];
+        b.aPagar[f] += v * donos[f];
       }
+    }
+    if (b.proximoDividendo < 0) {
+      b.proximoDividendo = tempo + NumerosBolsa.segundosDividendo;
+    } else if (tempo >= b.proximoDividendo) {
+      b.proximoDividendo += NumerosBolsa.segundosDividendo;
+      _pagarDividendos();
     }
     for (var f = 1; f < faccoes; f++) {
       if (!b.acordos.contains(f)) continue;
@@ -1321,6 +1460,20 @@ extension RegrasBolsa on Partida {
       e.dinheiro[kJogador] += v;
       e.dinheiro[f] += v;
       b.lucro += v;
+    }
+  }
+
+  /// Dia de dividendos: o que cada um juntou cai na conta.
+  void _pagarDividendos() {
+    final b = bolsa;
+    for (var f = 0; f < faccoes; f++) {
+      final v = b.aPagar[f];
+      if (v <= 0) continue;
+      b.aPagar[f] = 0;
+      eco!.dinheiro[f] += v;
+      if (f != kJogador) continue;
+      b.lucro += v;
+      b._noticia(Noticia(TipoNoticia.dividendos, tempo, valor: v));
     }
   }
 

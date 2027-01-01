@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Os sons e vibrações do jogo.
-enum Efeito { conquista, perda, alerta, vitoria, derrota }
+enum Efeito { conquista, perda, alerta, vitoria, derrota, moeda }
 
 /// Sons sintéticos (ondas geradas em código, sem arquivos) e vibração do aparelho. Um interruptor só
 /// liga e desliga os dois (guardado em `shared_preferences`). Nos testes nada toca: `ativo` só vira
@@ -59,6 +59,7 @@ abstract final class Som {
     Efeito.alerta: ([880, 0, 880], 90),
     Efeito.vitoria: ([523, 659, 784, 1047], 150),
     Efeito.derrota: ([392, 330, 262, 196], 190),
+    Efeito.moeda: ([988, 1319, 1319], 55),
   };
 
   /// WAV de 16 bits, 22050 Hz, mono, com a envoltória caindo em cada nota.
@@ -138,6 +139,8 @@ abstract final class Som {
           HapticFeedback.heavyImpact();
         case Efeito.derrota:
           HapticFeedback.vibrate();
+        case Efeito.moeda:
+          HapticFeedback.selectionClick();
       }
     } catch (_) {}
   }
